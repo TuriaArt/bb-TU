@@ -1,7 +1,7 @@
 import { t } from "@bb/i18n";
 import { useTranslation } from "@bb/i18n/react";
 import { Button } from "@bb/shared-ui/button";
-import { Icon } from "@bb/shared-ui/icon";
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { ProviderRequirementBanner } from "./ProviderRequirementBanner";
 
 interface ProviderCliBannerProps {
@@ -112,7 +112,7 @@ export function ProviderCliBanner({
           >
             {actionRunning ? (
               <>
-                <Icon name="Spinner" className="animate-spin" />
+                <ActivityMotion motion="spin" icon="Spinner" />
                 {installed
                   ? t("promptbox.banner.providerCli.updating", "Updating…")
                   : t("promptbox.banner.providerCli.installing", "Installing…")}

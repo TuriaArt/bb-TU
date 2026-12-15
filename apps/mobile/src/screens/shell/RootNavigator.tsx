@@ -19,6 +19,8 @@ const GLASS_HEADER = IS_IOS && IOS_SYSTEM_BAR;
 
 const renderHeaderGlass = () => <HeaderGlass />;
 
+const singleWebViewScreen = () => "webview";
+
 export function RootNavigator() {
   const { t } = useTranslation();
   const { tokens, mode } = useTheme();
@@ -81,6 +83,7 @@ export function RootNavigator() {
         <Stack.Screen name="index" options={hiddenHeader} />
         <Stack.Screen
           name="webview"
+          dangerouslySingular={singleWebViewScreen}
           options={{ ...hiddenHeader, gestureEnabled: false }}
         />
         <Stack.Screen

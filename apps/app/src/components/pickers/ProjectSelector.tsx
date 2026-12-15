@@ -44,6 +44,8 @@ interface ProjectSelectorProps {
   value: string | null;
   onChange: (projectId: string | null) => void;
   allowNoProject?: boolean;
+  noProjectLabel?: string;
+  noProjectIcon?: string;
   allProjectsValue?: string;
   variant?: "ghost" | "outline";
   createProject?: ProjectSelectorCreateProjectConfig;
@@ -60,6 +62,8 @@ export function ProjectSelector({
   value,
   onChange,
   allowNoProject = false,
+  noProjectLabel,
+  noProjectIcon = "FolderMinus",
   allProjectsValue,
   variant = "ghost",
   createProject,
@@ -120,7 +124,7 @@ export function ProjectSelector({
         ? t("pickers.project.allProjects", "All projects")
         : undefined) ??
       (noProjectSelected
-        ? t("pickers.project.noProject", "No project")
+        ? (noProjectLabel ?? t("pickers.project.noProject", "No project"))
         : t("pickers.project.workInProject", "Work in a project")));
   const compactTriggerLabel = isLoading
     ? t("pickers.project.loadingShort", "Loading…")
@@ -128,12 +132,14 @@ export function ProjectSelector({
       fallback?.name ??
       (allProjectsSelected
         ? t("pickers.project.allProjects", "All projects")
-        : t("pickers.project.noProject", "No project")));
+        : noProjectSelected && noProjectLabel !== undefined
+          ? noProjectLabel
+          : t("pickers.project.noProject", "No project")));
   const triggerIcon =
     isLoading || selected || fallback || allProjectsSelected
       ? "Folder"
       : noProjectSelected
-        ? "FolderMinus"
+        ? noProjectIcon
         : "FolderPlus";
   const createProjectAction = createProject;
   const createProjectLabel = createProjectAction?.isCreating
@@ -349,14 +355,15 @@ export function ProjectSelector({
                       className={PROJECT_PICKER_ITEM_CLASS_NAME}
                     >
                       <Icon
-                        name="FolderMinus"
+                        name={noProjectIcon}
                         className="size-4 text-muted-foreground"
                         aria-hidden
                       />
-                      {t(
-                        "pickers.project.dontWorkInProject",
-                        "Don't work in a project",
-                      )}
+                      {noProjectLabel ??
+                        t(
+                          "pickers.project.dontWorkInProject",
+                          "Don't work in a project",
+                        )}
                       <Icon
                         name="Check"
                         className={cn(

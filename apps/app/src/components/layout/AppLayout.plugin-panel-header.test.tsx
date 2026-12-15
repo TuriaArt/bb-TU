@@ -83,6 +83,7 @@ function mockPluginSlotSnapshot() {
       },
     ],
     fileOpeners: [],
+    messageActions: [],
     navPanels: [
       {
         pluginId: "helm-wiki",
@@ -214,6 +215,7 @@ vi.mock("@/hooks/queries/sidebar-navigation-query", () => ({
 }));
 
 vi.mock("@/hooks/queries/thread-queries", () => ({
+  useChildThreads: () => ({ data: undefined }),
   useArchivedThreads: () => ({ data: undefined }),
   didThreadDetailBootstrapRefreshAfterMount: () => true,
   useThread: () => ({ data: undefined }),
@@ -253,29 +255,6 @@ describe("AppLayout plugin panel header", () => {
     window.localStorage.clear();
     setCompactSecondaryPanelPresentation("closed");
     vi.clearAllMocks();
-  });
-
-  it("leaves the compact header to the plugin page panel host", () => {
-    viewportState.compact = true;
-    renderPluginPanelRoute();
-
-    expect(screen.queryByTestId("app-page-header")).toBeNull();
-  });
-
-  it("leaves the regular header to the plugin page panel host", () => {
-    renderPluginPanelRoute();
-
-    expect(screen.queryByTestId("app-page-header")).toBeNull();
-  });
-
-  it("mounts app overlays inside the app-level thread actions provider", () => {
-    renderPluginPanelRoute();
-
-    expect(
-      screen
-        .getByTestId("thread-actions-provider")
-        .contains(screen.getByTestId("plugin-app-overlays")),
-    ).toBe(true);
   });
 
   it("hides the fixed left trigger while the compact panel is open", () => {

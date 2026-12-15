@@ -9,6 +9,7 @@ import { Input } from "@bb/shared-ui/input";
 import { Switch } from "@bb/shared-ui/switch";
 import { SettingsSection } from "@bb/shared-ui/settings-section";
 import { appToast } from "@/components/ui/app-toast";
+import { SettingsInfoNote } from "./SettingsInfoNote";
 import {
   ConfirmDeleteDialog,
   ConfirmDeleteDialogContent,
@@ -21,7 +22,7 @@ import {
   removePluginMarketplace,
   setPluginMarketplaceEnabled,
   usePluginMarketplaces,
-} from "@/hooks/queries/plugin-catalog-queries";
+} from "@/hooks/queries/plugin-management-queries";
 
 const SOURCE_PLACEHOLDER = "https://example.com/marketplace.json";
 
@@ -201,11 +202,19 @@ export function MarketplacesSettingsSection() {
 
   return (
     <SettingsSection
-      title={t("settings.marketplaces.title", "Plugin marketplaces")}
-      description={t(
-        "settings.marketplaces.description",
-        "bb reads plugin catalogs from these marketplaces. Adding one validates and caches its catalog; it never installs, updates, or runs plugin code.",
-      )}
+      banner={
+        <SettingsInfoNote
+          ariaLabel="About plugin marketplaces"
+          title="How marketplaces work"
+        >
+          <p>
+            {t(
+              "settings.marketplaces.description",
+              "bb reads plugin catalogs from these marketplaces. Adding one validates and caches its catalog; it never installs, updates, or runs plugin code.",
+            )}
+          </p>
+        </SettingsInfoNote>
+      }
       bodyClassName="border-0 bg-transparent p-0"
     >
       <div className="space-y-1.5">

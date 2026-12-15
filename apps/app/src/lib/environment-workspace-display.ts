@@ -9,7 +9,8 @@ import { resolveEnvironmentDisplayProvider } from "@bb/core-ui";
 import type { SystemEnvironmentProvider } from "@bb/server-contract";
 import type { IconName } from "@bb/shared-ui/icon";
 import { pluginIconName } from "@/components/plugin/PluginIcon";
-import { PersistentHostIconName } from "@/lib/host-display";
+import { persistentHostIconName } from "@/lib/host-display";
+import type { MachineIconInput } from "@bb/domain/machine-icon";
 import type { MachineLabelHost } from "@/components/machines/MachineLabel";
 import type { MachineProviderPresentation } from "@/components/plugin/MachineProviderIcon";
 
@@ -39,6 +40,7 @@ interface EnvironmentWorkspaceLabelArgs {
 }
 
 interface EnvironmentWorkspaceSummaryDisplayArgs extends EnvironmentWorkspaceLabelArgs {
+  machine: MachineIconInput | null;
   hostType: Host["type"] | null;
   hasMultipleMachines: boolean;
   hostName: string | null;
@@ -57,6 +59,7 @@ interface EnvironmentWorkspaceLabelWithLocalityArgs extends EnvironmentWorkspace
 
 interface EnvironmentWorkspaceInfoDisplayArgs extends EnvironmentWorkspaceLabelWithLocalityArgs {
   hostName: string | null;
+  machine: MachineIconInput | null;
 }
 
 interface EnvironmentWorkspaceInfoDisplay {
@@ -147,6 +150,7 @@ function getEnvironmentWorkspaceLabel({
 export function getEnvironmentWorkspaceSummaryDisplay({
   display,
   providerLookup,
+  machine,
   hasMultipleMachines,
   hostType,
   hostName,
@@ -174,7 +178,7 @@ export function getEnvironmentWorkspaceSummaryDisplay({
     return {
       label,
       compactLabel: label,
-      icon: getEnvironmentLabelIconName(providerLookup),
+      icon: getEnvironmentLabelIconName(providerLookup, machine),
       providerName: getEnvironmentProviderDisplayName(providerLookup),
     };
   }
@@ -185,7 +189,7 @@ export function getEnvironmentWorkspaceSummaryDisplay({
     return {
       label: hostName,
       compactLabel: hostName,
-      icon: getEnvironmentLabelIconName(providerLookup),
+      icon: getEnvironmentLabelIconName(providerLookup, machine),
       providerName: getEnvironmentProviderDisplayName(providerLookup),
     };
   }
@@ -195,7 +199,7 @@ export function getEnvironmentWorkspaceSummaryDisplay({
     : {
         label: providerDisplayName,
         compactLabel: providerDisplayName,
-        icon: getEnvironmentLabelIconName(providerLookup),
+        icon: getEnvironmentLabelIconName(providerLookup, machine),
         providerName: getEnvironmentProviderDisplayName(providerLookup),
       };
 }
@@ -203,6 +207,7 @@ export function getEnvironmentWorkspaceSummaryDisplay({
 export function getEnvironmentWorkspaceInfoDisplay({
   display,
   providerLookup,
+  machine,
   hostName,
   locality,
 }: EnvironmentWorkspaceInfoDisplayArgs): EnvironmentWorkspaceInfoDisplay {
@@ -212,7 +217,7 @@ export function getEnvironmentWorkspaceInfoDisplay({
       providerLookup,
       locality,
     }),
-    icon: getEnvironmentLabelIconName(providerLookup),
+    icon: getEnvironmentLabelIconName(providerLookup, machine),
     machineName: hostName,
   };
 }
@@ -226,9 +231,11 @@ export function getEnvironmentDisplayIconName(
 
 export function getEnvironmentLabelIconName(
   providerLookup: EnvironmentDisplayProviderLookup,
+  machine: MachineIconInput | null,
 ): IconName {
   return (
-    getEnvironmentDisplayIconName(providerLookup) ?? PersistentHostIconName
+    getEnvironmentDisplayIconName(providerLookup) ??
+    persistentHostIconName(machine)
   );
 }
 
@@ -260,6 +267,7 @@ export function getEnvironmentSummaryChrome({
     hasMultipleMachines,
     hostName: host?.name ?? null,
     hostType: host?.type ?? null,
+    machine: host,
   });
   const summaryHost =
     host !== null && summary?.label === host.name ? host : undefined;

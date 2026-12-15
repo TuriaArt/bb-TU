@@ -7,7 +7,7 @@ export function getFollowUpPromptPlaceholder(
 ): string {
   switch (displayStatus) {
     case "provisioning":
-      return t("promptbox.followUp.provisioning", "Setting up workspace...");
+      return t("promptbox.followUp.provisioning", "Setting up environment...");
     case "starting":
       return t("promptbox.followUp.starting", "Starting thread...");
     case "stopping":
@@ -21,10 +21,7 @@ export function getFollowUpPromptPlaceholder(
         "Queue a message for when the host reconnects",
       );
     case "error":
-      return t(
-        "promptbox.followUp.error",
-        "Retry by sending a follow-up message",
-      );
+      return t("promptbox.followUp.error", "Send a follow-up message");
     case "pending":
     case "idle":
     case "active":

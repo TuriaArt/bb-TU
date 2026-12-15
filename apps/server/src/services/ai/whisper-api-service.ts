@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { appSettingsValues, type AppDatabase } from "@bb/db";
+import { appSettingsValues, type DbConnection as AppDatabase } from "@bb/db";
 import type { AiServiceRegistration } from "./ai-service-registry.js";
 
 export type WhisperApiProvider = "groq" | "openai" | "custom";
@@ -198,9 +198,7 @@ export function createWhisperApiRegistration(
   return {
     pluginId: "bb--core",
     id: "whisper-api",
-    name: "Groq / Whisper API",
-    description:
-      "Cloud Whisper speech-to-text via Groq or any OpenAI-compatible API key",
+    displayName: "Groq / Whisper API",
     builtin: true,
     complete: null,
     status: async () => {

@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import type { ExperimentalProviderIconProps } from "@get-bb/plugin-sdk/app";
 import { Button } from "@bb/shared-ui/button";
 import { Checkbox } from "@bb/shared-ui/checkbox";
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon } from "@bb/shared-ui/icon";
 import { CONTROL_HOVER_TRANSITION } from "@bb/shared-ui/motion";
 import { ResourceBrowseGrid } from "@bb/shared-ui/resource-list";
@@ -203,7 +204,7 @@ export function OnboardingLayout({
                 onClick={onPrimary}
               >
                 {primaryBusy ? (
-                  <Icon name="Spinner" aria-hidden className="animate-spin" />
+                  <ActivityMotion motion="spin" icon="Spinner" aria-hidden />
                 ) : null}
                 {primaryLabel}
                 {primaryBusy ? null : <Icon name="ArrowRight" aria-hidden />}
@@ -339,7 +340,12 @@ function AgentActionButton({
   return (
     <Button size="sm" variant="outline" disabled={busy} onClick={onClick}>
       {busy ? (
-        <Icon name="Spinner" aria-hidden className="size-4 animate-spin" />
+        <ActivityMotion
+          motion="spin"
+          icon="Spinner"
+          iconClassName="size-4"
+          aria-hidden
+        />
       ) : (
         <ProviderIcon
           providerKind="agent"
@@ -370,7 +376,12 @@ function RetryButton({
   return (
     <Button size="sm" variant="outline" disabled={retrying} onClick={onClick}>
       {retrying ? (
-        <Icon name="Spinner" aria-hidden className="size-4 animate-spin" />
+        <ActivityMotion
+          motion="spin"
+          icon="Spinner"
+          iconClassName="size-4"
+          aria-hidden
+        />
       ) : null}
       {t("common.retry", "Retry")}
     </Button>
@@ -391,26 +402,32 @@ function AgentRow({
   const statusSubline = hasSubline ? null : agentSubline(state, setup);
   const hasSubtitle = hasSubline || statusSubline !== null;
   const inProgress = state.status === "signingIn" && hasSubtitle;
+  const errorLog = agentErrorLog(agent);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   return (
     <li className="px-3 py-3" data-agent-id={agent.id}>
-      <div className="flex items-center gap-3">
-        <ProviderIcon
-          providerKind="agent"
-          provider={agent.provider}
-          className={cn(
-            "size-6",
-            state.status === "install" && "text-muted-foreground",
-          )}
-        />
+      <div className="flex min-h-6 items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">{agent.name}</span>
+          <span className="flex items-center gap-3">
+            <ProviderIcon
+              providerKind="agent"
+              provider={agent.provider}
+              className={cn(
+                "-my-0.5 size-6 shrink-0",
+                state.status === "install" && "text-muted-foreground",
+              )}
+            />
+            <span className="text-sm font-medium">{agent.name}</span>
+          </span>
           {hasSubtitle ? (
-            <span className="flex min-w-0 items-center gap-1.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 pl-9">
               {inProgress ? (
-                <Icon
-                  name="Spinner"
+                <ActivityMotion
+                  motion="spin"
+                  icon="Spinner"
+                  className="shrink-0 text-subtle-foreground"
+                  iconClassName="size-3.5"
                   aria-hidden
-                  className="size-3.5 shrink-0 animate-spin text-subtle-foreground"
                 />
               ) : null}
               {hasSubline ? (
@@ -427,6 +444,18 @@ function AgentRow({
                 >
                   {statusSubline}
                 </ExpandableText>
+              )}
+              {errorLog === null ? null : (
+                <span className="-my-0.5 -ml-1 shrink-0 text-xs">
+                  <DisclosureToggle
+                    expanded={detailsOpen}
+                    onToggle={() => setDetailsOpen(!detailsOpen)}
+                  >
+                    {detailsOpen
+                      ? t("onboarding.agent.hideDetails", "Hide details")
+                      : t("onboarding.agent.showDetails", "Show details")}
+                  </DisclosureToggle>
+                </span>
               )}
             </span>
           ) : null}
@@ -491,11 +520,8 @@ function AgentRow({
         </div>
       </div>
       {agent.expanded}
-      {state.status === "installFailed" && agent.installLog !== undefined ? (
-        <AgentInstallErrorDetails log={agent.installLog} />
-      ) : null}
-      {state.status === "checkFailed" && state.detail !== null ? (
-        <AgentInstallErrorDetails log={state.detail} />
+      {errorLog !== null && detailsOpen ? (
+        <AgentErrorLog log={errorLog} />
       ) : null}
     </li>
   );
@@ -642,7 +668,12 @@ export function ProjectsStep({
     return (
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Icon name="Spinner" aria-hidden className="size-3.5 animate-spin" />
+          <ActivityMotion
+            motion="spin"
+            icon="Spinner"
+            iconClassName="size-3.5"
+            aria-hidden
+          />
           {t(
             "onboarding.projects.scanning",
             "Looking for git repos you've touched recently…",
@@ -894,31 +925,25 @@ export function OnboardingPluginCard({
   );
 }
 
-export function AgentInstallErrorDetails({ log }: { log: string }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const text = terminalOutputToPlainText(log);
-  if (text.trim().length === 0) return null;
+function agentErrorLog(agent: OnboardingAgent): string | null {
+  const log =
+    agent.state.status === "installFailed"
+      ? (agent.installLog ?? null)
+      : agent.state.status === "checkFailed"
+        ? agent.state.detail
+        : null;
+  if (log === null) return null;
+  const text = terminalOutputToPlainText(log).trim();
+  return text.length > 0 ? text : null;
+}
+
+function AgentErrorLog({ log }: { log: string }) {
   return (
     <div className="mt-3">
-      <InlinePanel
-        hasBody={false}
-        toggles={
-          <DisclosureToggle expanded={open} onToggle={() => setOpen(!open)}>
-            {open
-              ? t("onboarding.agent.hideDetails", "Hide details")
-              : t("onboarding.agent.showDetails", "Show details")}
-          </DisclosureToggle>
-        }
-        expanded={
-          open ? (
-            <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap wrap-anywhere px-3 pb-3 pt-1 font-mono text-xs text-muted-foreground">
-              {text}
-            </pre>
-          ) : null
-        }
-      >
-        {null}
+      <InlinePanel>
+        <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap wrap-anywhere font-mono text-xs text-muted-foreground">
+          {log}
+        </pre>
       </InlinePanel>
     </div>
   );

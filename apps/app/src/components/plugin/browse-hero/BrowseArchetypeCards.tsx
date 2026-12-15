@@ -1,12 +1,11 @@
-import { useMemo } from "react";
 import { useTranslation } from "@bb/i18n/react";
 import { TooltipProvider } from "@bb/shared-ui/tooltip";
 import { ShowcaseExampleCard } from "@/components/showcase-hero/ShowcaseArchetypeCards";
 import {
-  getBrowseArchetypes,
-  getUtilityExamples,
+  BROWSE_ARCHETYPES,
+  UTILITY_EXAMPLES,
   briefPrompt,
-} from "./browse-hero-archetypes";
+} from "@bb/client-core";
 
 export function BrowseArchetypeCards({
   onCreate,
@@ -14,8 +13,8 @@ export function BrowseArchetypeCards({
   onCreate: (prompt: string) => void;
 }) {
   const { t } = useTranslation();
-  const archetypes = useMemo(() => getBrowseArchetypes(t), [t]);
-  const utilityExamples = useMemo(() => getUtilityExamples(t), [t]);
+  const archetypes = BROWSE_ARCHETYPES;
+  const utilityExamples = UTILITY_EXAMPLES;
   return (
     <TooltipProvider delayDuration={250}>
       <section>

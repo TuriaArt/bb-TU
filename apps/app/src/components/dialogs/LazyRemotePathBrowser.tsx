@@ -9,7 +9,7 @@ function LazyRemotePathBrowserLoading() {
   return (
     <EmptyState
       icon="Spinner"
-      iconClassName="animate-spin"
+      iconMotion="spin"
       message={t("dialogs.remotePathBrowser.loadingFolders", "Loading folders…")}
       className="px-2 py-3"
     />

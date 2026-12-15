@@ -29,7 +29,7 @@ export type SettingsSearchCondition =
 interface SettingsSearchSetting {
   keywords: readonly string[];
   title: string;
-  titleKey: TranslationKey;
+  titleKey?: TranslationKey;
   when?: SettingsSearchCondition;
 }
 
@@ -75,11 +75,6 @@ export const SETTINGS_SEARCH_INDEX: Record<
         title: "Show messages from before a context clear",
         titleKey: "settings.general.keepHistoryAfterContextClear.label",
         keywords: ["history", "clear context"],
-      },
-      {
-        title: "Setup guide",
-        titleKey: "settings.general.setupGuide.label",
-        keywords: ["onboarding", "getting started", "welcome"],
       },
       {
         title: "App links",
@@ -284,9 +279,15 @@ export const SETTINGS_SEARCH_INDEX: Record<
     keywords: ["editor", "open with"],
     settings: [
       {
-        title: "File preferences",
+        title: "Default apps",
         titleKey: "settings.files.title",
-        keywords: ["editor", "directory default", "file default", "open with"],
+        keywords: [
+          "editor",
+          "directory default",
+          "file default",
+          "open with",
+          "file preferences",
+        ],
         when: "filePreferences",
       },
       {
@@ -314,6 +315,25 @@ export const SETTINGS_SEARCH_INDEX: Record<
   mobile: {
     keywords: ["phone", "ios", "iphone", "android", "testflight", "apk"],
     settings: [],
+  },
+  devices: {
+    keywords: [
+      "sign in",
+      "sign out",
+      "pairing code",
+      "access",
+      "revoke",
+      "browsers",
+      "lan",
+      "tailscale",
+    ],
+    settings: [
+      {
+        title: "Sign in another device",
+        keywords: ["pair", "qr code", "pairing code"],
+      },
+      { title: "Signed-in devices", keywords: ["revoke", "sign out"] },
+    ],
   },
   "environment-variables": {
     keywords: ["env", "secrets", "tokens", "gh_token"],
@@ -352,6 +372,10 @@ export const SETTINGS_SEARCH_INDEX: Record<
         keywords: ["beta", "opt in", "preview"],
       },
       {
+        title: "Sidebar pagination",
+        keywords: ["custom", "thread list", "desktop", "mobile", "load more"],
+      },
+      {
         title: "Server performance diagnostics",
         titleKey: "settings.experiments.performanceDiagnostics.label",
         keywords: ["cpu profile", "logs"],
@@ -367,6 +391,15 @@ export const SETTINGS_SEARCH_INDEX: Record<
   community: {
     keywords: ["help", "support", "feedback"],
     settings: [
+      {
+        title: "Setup guide",
+        titleKey: "settings.general.setupGuide.label",
+        keywords: ["onboarding", "getting started", "welcome"],
+      },
+      {
+        title: "Report a bug",
+        keywords: ["issue", "feedback", "github", "problem"],
+      },
       {
         title: "Discord",
         titleKey: "settings.community.discord.label",
@@ -440,7 +473,9 @@ export function buildSettingsSearchItems(
               setting.when === undefined || args.conditions.has(setting.when),
           )
           .map((setting) => {
-            const settingTitle = translate(setting.titleKey, setting.title);
+            const settingTitle = setting.titleKey
+              ? translate(setting.titleKey, setting.title)
+              : setting.title;
             return {
               anchor: settingTitle,
               context: sectionLabel,

@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { t } from "@bb/i18n";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { PluginUpdateJob } from "@bb/server-contract";
-import { usePluginUpdateJobs } from "@/hooks/queries/plugin-update-job-queries";
 import {
   invalidatePluginList,
   invalidatePluginCatalogSearch,
@@ -85,14 +84,17 @@ export function reportPluginUpdateJobs({
   }
 }
 
-export function PluginUpdateJobsHost() {
+export function PluginUpdateJobsHost({
+  jobs,
+}: {
+  jobs: readonly PluginUpdateJob[];
+}) {
   const action = usePluginNotificationAction();
   const queryClient = useQueryClient();
-  const { data: jobs } = usePluginUpdateJobs();
   const seen = useRef(new Map<string, string>());
   useEffect(() => {
     reportPluginUpdateJobs({
-      jobs: jobs ?? [],
+      jobs,
       seen: seen.current,
       queryClient,
       action,

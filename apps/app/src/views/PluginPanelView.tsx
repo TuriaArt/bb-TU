@@ -12,12 +12,14 @@ interface PluginPanelViewProps {
   pluginId: string;
   panelPath: string;
   subPath: string;
+  search?: string;
 }
 
 export function PluginPanelView({
   pluginId,
   panelPath,
   subPath,
+  search,
 }: PluginPanelViewProps) {
   const { t } = useTranslation();
   const isBentoCompassActive = useIsBentoCompassActive();
@@ -60,7 +62,7 @@ export function PluginPanelView({
         slotKind="navPanel"
         slotId={panel.id}
       >
-        <panel.component subPath={subPath} />
+        <panel.component subPath={subPath} experimental_search={search} />
       </PluginSlotMount>
     </div>
   );

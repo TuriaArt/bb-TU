@@ -13,7 +13,7 @@ import {
 } from "@bb/shared-ui/tooltip";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { useSendThreadMessage } from "@/hooks/mutations/thread-runtime-mutations";
-import { useThreadTimeline } from "@/hooks/queries/thread-panel-queries";
+import { useThreadTimeline } from "@/hooks/queries/thread-detail-queries";
 import { useThread } from "@/hooks/queries/thread-queries";
 import { useOpenNewThread } from "@/hooks/useOpenNewThread";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
@@ -59,17 +59,19 @@ export function BentoThreadHandoffButton({
 
   const contextPercent = useMemo(() => {
     const usage = timelineQuery.data?.contextWindowUsage;
+    const contextWindowTokens =
+      usage?.snapshot?.contextWindowTokens ?? usage?.modelContextWindow;
     if (
       !usage ||
       typeof usage.usedTokens !== "number" ||
-      typeof usage.contextWindowTokens !== "number" ||
-      usage.contextWindowTokens <= 0
+      typeof contextWindowTokens !== "number" ||
+      contextWindowTokens <= 0
     ) {
       return null;
     }
     return Math.min(
       100,
-      Math.max(0, Math.round((usage.usedTokens / usage.contextWindowTokens) * 100)),
+      Math.max(0, Math.round((usage.usedTokens / contextWindowTokens) * 100)),
     );
   }, [timelineQuery.data?.contextWindowUsage]);
 

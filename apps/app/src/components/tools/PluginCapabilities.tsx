@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@bb/shared-ui/button";
 import type { PluginCapability } from "@bb/server-contract";
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
 import {
   ResourceActionButton,
@@ -27,10 +28,8 @@ import { formatAbsoluteDate } from "@/components/plugin/management/plugin-ui";
 import type { PluginRuntimeStatusPresentation } from "@/components/plugin/management/plugin-status";
 import { appToast } from "@/components/ui/app-toast";
 import { invalidatePluginList } from "@/hooks/cache-owners/plugin-cache-owner";
-import {
-  reloadPlugin,
-  type PluginListItem,
-} from "@/hooks/queries/plugin-settings-queries";
+import { type PluginListItem } from "@/hooks/queries/plugin-settings-queries";
+import { reloadPlugin } from "@/hooks/queries/plugin-management-queries";
 import {
   usePluginSlotKind,
   usePluginSlots,
@@ -40,7 +39,8 @@ import {
   getPluginPanelRoutePath,
   getRootComposeRoutePath,
   getSkillDetailRoutePath,
-  getSkillsRoutePath,
+  SKILLS_PLUGIN_ID,
+  getSkillsLibraryRoutePath,
 } from "@/lib/route-paths";
 import { getPluginHomepageSectionAnchor } from "@/lib/plugin-homepage-section";
 import { projectSkillsQueryKey } from "@/hooks/queries/query-keys";
@@ -51,19 +51,22 @@ function pluginActivityIcon(state: "running" | "ok" | "error" | null): {
   name: IconName;
   className: string;
   label: string;
+  shine: boolean;
 } {
   if (state === null) {
     return {
       name: "Clock",
       className: "text-muted-foreground",
       label: t("tools.pluginCapabilities.activity.scheduled", "Scheduled"),
+      shine: false,
     };
   }
   if (state === "running") {
     return {
       name: "Clock",
-      className: "animate-shine-icon text-muted-foreground",
+      className: "text-muted-foreground",
       label: t("tools.pluginCapabilities.activity.running", "Running"),
+      shine: true,
     };
   }
   if (state === "ok") {
@@ -71,6 +74,7 @@ function pluginActivityIcon(state: "running" | "ok" | "error" | null): {
       name: "CircleCheck",
       className: "text-success",
       label: t("tools.pluginCapabilities.activity.succeeded", "Succeeded"),
+      shine: false,
     };
   }
   if (state === "error") {
@@ -78,32 +82,34 @@ function pluginActivityIcon(state: "running" | "ok" | "error" | null): {
       name: "CircleX",
       className: "text-destructive",
       label: t("tools.pluginCapabilities.activity.failed", "Failed"),
+      shine: false,
     };
   }
   return {
     name: "Clock",
     className: "text-muted-foreground",
     label: t("tools.pluginCapabilities.activity.scheduled", "Scheduled"),
+    shine: false,
   };
 }
 
 function pluginServiceStatus(state: "running" | "backoff" | "stopped"): {
   label: string;
-  labelClassName?: string;
+  shine?: boolean;
   statusClassName?: string;
   tone: ResourceStatusTone;
 } {
   if (state === "running") {
     return {
       label: t("tools.pluginCapabilities.service.running", "Running"),
-      labelClassName: "animate-shine",
+      shine: true,
       tone: "success",
     };
   }
   if (state === "backoff") {
     return {
       label: t("tools.pluginCapabilities.service.restarting", "Restarting"),
-      labelClassName: "animate-shine",
+      shine: true,
       tone: "muted",
     };
   }
@@ -125,6 +131,7 @@ function PluginActivityState({
       icon={icon.name}
       label={icon.label}
       className={icon.className}
+      shine={icon.shine}
     />
   );
 }
@@ -375,7 +382,9 @@ function pluginAppSurfaceItems(
     ),
     ...namedSlotItems(
       pluginId,
-      slots.threadContextSegments,
+      slots.threadContextItems.flatMap(({ pluginId, id, banner }) =>
+        banner === null ? [] : [{ pluginId, id, title: banner.title }],
+      ),
       "thread-context",
       t(
         "tools.pluginCapabilities.surface.threadContext",
@@ -447,7 +456,7 @@ function pluginAppSurfaceItems(
     ),
     ...namedSlotItems(
       pluginId,
-      slots.threadContextCardRows,
+      slots.threadContextItems.filter(({ card }) => card?.kind === "row"),
       "thread-context-card-row",
       t(
         "tools.pluginCapabilities.surface.threadContextCardRow",
@@ -456,7 +465,7 @@ function pluginAppSurfaceItems(
     ),
     ...namedSlotItems(
       pluginId,
-      slots.threadContextCardSections,
+      slots.threadContextItems.filter(({ card }) => card?.kind === "section"),
       "thread-context-card-section",
       t(
         "tools.pluginCapabilities.surface.threadContextCardSection",
@@ -554,7 +563,7 @@ function pluginAppSurfaceItems(
           getSettingsTargetPath({ section: "files" }),
         ),
         detail:
-          slot.extensions.length === 0 ? (
+          slot.extensions.length + slot.filenames.length === 0 ? (
             <span>
               {t(
                 "tools.pluginCapabilities.surface.fileOpenerGeneric",
@@ -569,9 +578,21 @@ function pluginAppSurfaceItems(
                   "Opens these files in a plugin-provided viewer:",
                 )}
               </span>
-              <span className="font-mono">
-                {slot.extensions.map((extension) => `.${extension}`).join(", ")}
-              </span>
+              {slot.extensions.length > 0 ? (
+                <span className="font-mono">
+                  {slot.extensions
+                    .map((extension) => `.${extension}`)
+                    .join(", ")}
+                </span>
+              ) : null}
+              {slot.filenames.length > 0 ? (
+                <>
+                  <span>
+                    {slot.extensions.length > 0 ? "and files named" : "named"}
+                  </span>
+                  <span className="font-mono">{slot.filenames.join(", ")}</span>
+                </>
+              ) : null}
             </span>
           ),
       })),
@@ -621,14 +642,18 @@ export function PluginIncludes({
   }).data;
   const appItems = pluginAppSurfaceItems(plugin, slots, configurationPath);
 
-  const skillDestination = (capabilityId: string): string => {
+  const hasSkillsPanel = slots.navPanels.some(
+    (panel) => panel.pluginId === SKILLS_PLUGIN_ID && panel.path === "library",
+  );
+  const skillDestination = (capabilityId: string): string | undefined => {
+    if (!hasSkillsPanel) return undefined;
     const installedSkill = cachedSkills?.skills.find((skill) => {
       if (skill.pluginId !== plugin.id) return false;
       const segments = skill.filePath.split(/[\\/]/u);
       return segments.at(-2) === capabilityId || skill.name === capabilityId;
     });
     return installedSkill === undefined
-      ? `${getSkillsRoutePath()}?view=library`
+      ? getSkillsLibraryRoutePath()
       : getSkillDetailRoutePath({ skillId: installedSkill.id });
   };
 
@@ -925,9 +950,12 @@ export function PluginServices({ plugin }: { plugin: PluginListItem }) {
                   )}
                 >
                   <ResourceStatus tone={status.tone}>
-                    <span className={status.labelClassName}>
+                    <ActivityMotion
+                      motion="shine"
+                      active={status.shine === true}
+                    >
                       {status.label}
-                    </span>
+                    </ActivityMotion>
                   </ResourceStatus>
                 </td>
                 <th

@@ -11,7 +11,10 @@ import { composerRendererProviderAtom } from "@/components/promptbox/composer-pr
 import { sidebarNavigationProviderAtom } from "@/components/sidebar/sidebarNavigationProvider";
 import { threadListProviderAtom } from "@/components/sidebar/threadListProvider";
 import { SettingsSection } from "@bb/shared-ui/settings-section";
-import { fileOpenerPreferenceAtom } from "@/lib/file-opener-preference";
+import {
+  fileOpenerByFilenameAtom,
+  fileOpenerPreferenceAtom,
+} from "@/lib/file-opener-preference";
 import {
   codeFencePicksAtom,
   messageDirectivePicksAtom,
@@ -89,6 +92,7 @@ function groupByKey<Registration extends { pluginId: string; id: string }>(
 export interface PluginChoices {
   slots: readonly SlotChoice[];
   fileOpeners: KeyedChoice;
+  fileOpenerFilenames: KeyedChoice;
   codeFences: KeyedChoice;
   directives: KeyedChoice;
 }
@@ -264,6 +268,16 @@ export function usePluginChoices(): PluginChoices {
       ),
     },
   };
+  const fileOpenerFilenames: KeyedChoice = {
+    ...fileOpeners,
+    noun: (keys) => `Files named ${keys.join(", ")}`,
+    claimantsByKey: groupByKey(
+      fileOpenerSlots,
+      (opener) => opener.filenames,
+      (opener) => opener,
+    ),
+    atom: fileOpenerByFilenameAtom,
+  };
   const codeFences: KeyedChoice = {
     kind: "keyed",
     noun: (keys) =>
@@ -325,6 +339,7 @@ export function usePluginChoices(): PluginChoices {
       (slot) => slot.claimants.length + (slot.builtIn === null ? 0 : 1) >= 2,
     ),
     fileOpeners,
+    fileOpenerFilenames,
     codeFences,
     directives,
   };
@@ -343,8 +358,10 @@ export function PluginSlotChoiceRows() {
 
 export function FileOpenerChoicesSection() {
   const { t } = useTranslation();
-  const { fileOpeners } = usePluginChoices();
-  if (!hasKeyedChoices(fileOpeners)) return null;
+  const { fileOpeners, fileOpenerFilenames } = usePluginChoices();
+  if (!hasKeyedChoices(fileOpeners) && !hasKeyedChoices(fileOpenerFilenames)) {
+    return null;
+  }
   return (
     <SettingsSection
       title={t("settings.files.openers.title", FILE_OPENERS_TITLE)}
@@ -355,6 +372,7 @@ export function FileOpenerChoicesSection() {
     >
       <div className="space-y-5">
         <KeyedChoiceRows choice={fileOpeners} />
+        <KeyedChoiceRows choice={fileOpenerFilenames} />
       </div>
     </SettingsSection>
   );

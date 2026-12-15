@@ -206,7 +206,7 @@ export function DownloadPage() {
         <DownloadRows
           kinds={COMPUTER_KINDS.filter((kind) => kind !== platform)}
         />
-        <h2 className="dl-h2">
+        <h2 className="dl-h2" id="phones">
           {translate("web.download.phonesHeading", "Phones")}
         </h2>
         <DownloadRows kinds={PHONE_KINDS} />

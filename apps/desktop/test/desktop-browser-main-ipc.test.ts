@@ -119,6 +119,10 @@ interface SendBrowserIpcArgs {
 class RecordingDesktopBrowserViewManager implements DesktopBrowserViewManager {
   setServerOrigin(): void {}
 
+  getVisibleTabWebContents(): null {
+    return null;
+  }
+
   createTab(): never {
     throw new Error("Not used by renderer IPC");
   }

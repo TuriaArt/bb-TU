@@ -1,7 +1,10 @@
 import { t, tp } from "@bb/i18n";
 import { useTranslation } from "@bb/i18n/react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { isBackgroundAgentTaskType } from "@bb/domain";
+import {
+  isBackgroundAgentTaskType,
+  isBackgroundScriptTaskType,
+} from "@bb/domain";
 import type { TimelineWorkflowWorkRow } from "@bb/server-contract";
 import {
   PROMPT_STACK_CARD_HEADER_BUTTON_CLASS,
@@ -12,11 +15,10 @@ import { LiveDurationText } from "@/components/thread/timeline/LiveDurationText"
 import { Icon } from "@bb/shared-ui/icon";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
 import { observeSharedResize } from "@bb/shared-ui/lib/shared-resize-observer";
+import { ActivityRowIcon, ActivityRowText } from "@bb/shared-ui/activity-row";
 import {
-  activityIconClass,
   activityMetaClass,
   activityRowClass,
-  activityTextClass,
 } from "@bb/shared-ui/activity-row-styles";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
@@ -44,16 +46,55 @@ function isCompactPromptShellWidth(width: number): boolean {
   return width <= COMPACT_PROMPT_SHELL_MAX_WIDTH_REM * rootFontSize;
 }
 
+type BackgroundActivityKind = "agent" | "command" | "script";
+
 interface BackgroundActivityDisplay {
-  icon: "Terminal" | "UserRoundPlus";
+  icon: "Code" | "Terminal" | "UserRoundPlus";
   label: string;
   runningPrefix: string;
+}
+
+const BACKGROUND_ACTIVITY_DISPLAY: Record<
+  BackgroundActivityKind,
+  BackgroundActivityDisplay & { groupLabel: string; noun: string }
+> = {
+  agent: {
+    icon: "UserRoundPlus",
+    label: "Background agent",
+    runningPrefix: "Running background agent:",
+    groupLabel: "Background agents",
+    noun: "background agent",
+  },
+  command: {
+    icon: "Terminal",
+    label: "Background command",
+    runningPrefix: "Running background command:",
+    groupLabel: "Background commands",
+    noun: "background command",
+  },
+  script: {
+    icon: "Code",
+    label: "Background script",
+    runningPrefix: "Running background script:",
+    groupLabel: "Background scripts",
+    noun: "background script",
+  },
+};
+
+function backgroundActivityKind(
+  row: TimelineWorkflowWorkRow,
+): BackgroundActivityKind {
+  if (isBackgroundAgentTaskType(row.taskType)) {
+    return "agent";
+  }
+  return isBackgroundScriptTaskType(row.taskType) ? "script" : "command";
 }
 
 function backgroundActivityDisplay(
   row: TimelineWorkflowWorkRow,
 ): BackgroundActivityDisplay {
-  if (isBackgroundAgentTaskType(row.taskType)) {
+  const kind = backgroundActivityKind(row);
+  if (kind === "agent") {
     return {
       icon: "UserRoundPlus",
       label: t("promptbox.banner.bg.agent", "Background agent"),
@@ -63,29 +104,98 @@ function backgroundActivityDisplay(
       ),
     };
   }
-  return {
-    icon: "Terminal",
-    label: t("promptbox.banner.bg.command", "Background command"),
-    runningPrefix: t(
-      "promptbox.banner.bg.runningCommand",
-      "Running background command:",
-    ),
-  };
+  if (kind === "command") {
+    return {
+      icon: "Terminal",
+      label: t("promptbox.banner.bg.command", "Background command"),
+      runningPrefix: t(
+        "promptbox.banner.bg.runningCommand",
+        "Running background command:",
+      ),
+    };
+  }
+  return BACKGROUND_ACTIVITY_DISPLAY[kind];
+}
+
+function sharedBackgroundActivityKind(
+  rows: readonly TimelineWorkflowWorkRow[],
+): BackgroundActivityKind | null {
+  const kinds = new Set(rows.map(backgroundActivityKind));
+  const [only] = kinds;
+  return kinds.size === 1 && only !== undefined ? only : null;
 }
 
 function backgroundActivityGroupLabel(
   rows: readonly TimelineWorkflowWorkRow[],
 ): string {
-  const hasAgent = rows.some((row) => isBackgroundAgentTaskType(row.taskType));
-  const hasCommand = rows.some(
-    (row) => !isBackgroundAgentTaskType(row.taskType),
-  );
-  if (hasAgent && hasCommand) {
+  const kind = sharedBackgroundActivityKind(rows);
+  if (kind === null) {
     return t("promptbox.banner.bg.activity", "Background activity");
   }
-  return hasAgent
-    ? t("promptbox.banner.bg.agents", "Background agents")
-    : t("promptbox.banner.bg.commands", "Background commands");
+  if (kind === "agent") {
+    return t("promptbox.banner.bg.agents", "Background agents");
+  }
+  if (kind === "command") {
+    return t("promptbox.banner.bg.commands", "Background commands");
+  }
+  return BACKGROUND_ACTIVITY_DISPLAY[kind].groupLabel;
+}
+
+function BackgroundScriptDetails({ row }: { row: TimelineWorkflowWorkRow }) {
+  const script = row.script;
+  const outputRef = useRef<HTMLPreElement>(null);
+  const output = script?.outputTail ?? null;
+  useLayoutEffect(() => {
+    const element = outputRef.current;
+    if (element !== null) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [output]);
+  if (script === null) {
+    return null;
+  }
+  const quiet =
+    script.currentCall === null &&
+    script.lastNotice === null &&
+    output === null;
+  return (
+    <div
+      className="ml-5 flex min-w-0 flex-col gap-0.5 pb-1 pr-3 text-xs text-muted-foreground"
+      aria-label={`What ${row.description} is doing`}
+    >
+      {script.currentCall === null ? null : (
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <span className="shrink-0 text-subtle-foreground">Waiting for</span>
+          <span
+            className="min-w-0 truncate font-mono text-2xs"
+            title={script.currentCall}
+          >
+            {script.currentCall}
+          </span>
+        </div>
+      )}
+      {script.lastNotice === null ? null : (
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <span className="shrink-0 text-subtle-foreground">Said</span>
+          <span className="min-w-0 line-clamp-2 break-words">
+            {script.lastNotice}
+          </span>
+        </div>
+      )}
+      {output === null ? null : (
+        <pre
+          ref={outputRef}
+          className="max-h-24 min-w-0 overflow-auto whitespace-pre-wrap break-all rounded-sm bg-muted/40 px-2 py-1 font-mono text-2xs leading-snug text-muted-foreground"
+          aria-label={`Output of ${row.description}`}
+        >
+          {output}
+        </pre>
+      )}
+      {quiet ? (
+        <span className="text-subtle-foreground">Nothing printed yet</span>
+      ) : null}
+    </div>
+  );
 }
 
 function backgroundActivityModel(row: TimelineWorkflowWorkRow): string | null {
@@ -109,26 +219,26 @@ function backgroundActivityAriaLabel(
 function compactBackgroundActivityLabel(
   rows: readonly TimelineWorkflowWorkRow[],
 ): string {
-  const agentCount = rows.filter((row) =>
-    isBackgroundAgentTaskType(row.taskType),
-  ).length;
-  const commandCount = rows.length - agentCount;
-  if (commandCount === 0) {
-    return tp("promptbox.banner.bg.runningAgents", agentCount, {
+  const kind = sharedBackgroundActivityKind(rows);
+  if (kind === null) {
+    return tp("promptbox.banner.bg.runningActivities", rows.length, {
+      one: "Running {count} background activity",
+      other: "Running {count} background activities",
+    });
+  }
+  if (kind === "agent") {
+    return tp("promptbox.banner.bg.runningAgents", rows.length, {
       one: "Running {count} background agent",
       other: "Running {count} background agents",
     });
   }
-  if (agentCount === 0) {
-    return tp("promptbox.banner.bg.runningCommands", commandCount, {
+  if (kind === "command") {
+    return tp("promptbox.banner.bg.runningCommands", rows.length, {
       one: "Running {count} background command",
       other: "Running {count} background commands",
     });
   }
-  return tp("promptbox.banner.bg.runningActivities", rows.length, {
-    one: "Running {count} background activity",
-    other: "Running {count} background activities",
-  });
+  return `Running ${rows.length} ${BACKGROUND_ACTIVITY_DISPLAY[kind].noun}${rows.length === 1 ? "" : "s"}`;
 }
 
 function BackgroundActivitySummary({ row }: { row: TimelineWorkflowWorkRow }) {
@@ -145,12 +255,13 @@ function BackgroundActivitySummary({ row }: { row: TimelineWorkflowWorkRow }) {
       >
         {display.runningPrefix}
       </span>
-      <span
-        className={cn("min-w-0 truncate", activityTextClass("active"))}
+      <ActivityRowText
+        state="active"
+        className="min-w-0 truncate"
         title={row.description}
       >
         {row.description}
-      </span>
+      </ActivityRowText>
       {model ? (
         <span
           className={cn(
@@ -203,7 +314,7 @@ function BackgroundActivityTrailing({
   return (
     <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-subtle-foreground">
       <span className="tabular-nums">
-        <LiveDurationText startedAt={row.startedAt} />
+        <LiveDurationText startedAt={row.script?.startedAt ?? row.startedAt} />
       </span>
       {row.stoppable ? (
         <>
@@ -232,6 +343,28 @@ export function ThreadBackgroundCommandsCard({
   onToggle,
   onStop,
 }: ThreadBackgroundCommandsCardProps) {
+  const newest = commands[0];
+  if (!newest) {
+    return null;
+  }
+  return (
+    <BackgroundCommandsCard
+      commands={commands}
+      newest={newest}
+      isExpanded={isExpanded}
+      onToggle={onToggle}
+      onStop={onStop}
+    />
+  );
+}
+
+function BackgroundCommandsCard({
+  commands,
+  newest,
+  isExpanded,
+  onToggle,
+  onStop,
+}: ThreadBackgroundCommandsCardProps & { newest: TimelineWorkflowWorkRow }) {
   const isCompactViewport = useIsCompactViewport();
   const cardRef = useRef<HTMLElement>(null);
   const [isCompactCard, setIsCompactCard] = useState<boolean | null>(null);
@@ -250,16 +383,16 @@ export function ThreadBackgroundCommandsCard({
   }, []);
   const { triggerRef, collapseRef, onTriggerClick, onCollapseClick } =
     useDisclosureFocusHandoff(isExpanded, onToggle);
-  const newest = commands[0];
-  if (!newest) {
-    return null;
-  }
   const isCompact = isCompactCard ?? isCompactViewport;
-  const canExpand = commands.length > 1 || isCompact;
+  const hasScript = commands.some(
+    (row) => backgroundActivityKind(row) === "script",
+  );
+  const canExpand = commands.length > 1 || isCompact || hasScript;
   const summaryLabel = compactBackgroundActivityLabel(commands);
   const showNewestInSummary = !isCompact && !isExpanded;
   const newestDisplay = backgroundActivityDisplay(newest);
   const groupLabel = backgroundActivityGroupLabel(commands);
+  const showNewestTrailing = showNewestInSummary && commands.length === 1;
 
   return (
     <PromptStackCard
@@ -292,10 +425,10 @@ export function ThreadBackgroundCommandsCard({
               PROMPT_STACK_DISCLOSURE_TRIGGER_CLASS,
             )}
           >
-            <Icon
+            <ActivityRowIcon
+              state="active"
               name={newestDisplay.icon}
-              className={activityIconClass("active", "size-3.5 shrink-0")}
-              aria-hidden="true"
+              className="size-3.5 shrink-0"
             />
             <span className="flex min-w-0 flex-1 items-center gap-1 text-left">
               <span
@@ -328,15 +461,21 @@ export function ThreadBackgroundCommandsCard({
             </span>
             <PromptStackHoverChevron isExpanded={isExpanded} />
           </button>
-        ) : (
+        ) : null}
+        {canExpand && showNewestTrailing ? (
+          <span className="shrink-0 pr-3 text-xs">
+            <BackgroundActivityTrailing row={newest} onStop={onStop} />
+          </span>
+        ) : null}
+        {canExpand ? null : (
           <div
             className="flex min-h-8 w-full min-w-0 cursor-default items-center gap-1.5 rounded-none px-3 py-1.5 text-xs text-foreground"
             aria-label={backgroundActivityAriaLabel(newest)}
           >
-            <Icon
+            <ActivityRowIcon
+              state="active"
               name={newestDisplay.icon}
-              className={activityIconClass("active", "size-3.5 shrink-0")}
-              aria-hidden="true"
+              className="size-3.5 shrink-0"
             />
             <BackgroundActivitySummary row={newest} />
             <BackgroundActivityTrailing row={newest} onStop={onStop} />
@@ -360,44 +499,46 @@ export function ThreadBackgroundCommandsCard({
               const display = backgroundActivityDisplay(row);
               const model = backgroundActivityModel(row);
               return (
-                <div
-                  key={row.id}
-                  className={cn(
-                    "flex min-w-0 gap-1.5 px-3 py-0.5 text-xs",
-                    isCompact ? "items-start" : "items-center",
-                  )}
-                >
-                  <span className="flex h-[1lh] shrink-0 items-center">
-                    <Icon
-                      name={display.icon}
-                      className="size-3.5 text-muted-foreground/60"
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <span
+                <div key={row.id} className="flex min-w-0 flex-col">
+                  <div
                     className={cn(
-                      "min-w-0 flex-1 text-muted-foreground",
-                      isCompact ? "line-clamp-2 break-all" : "truncate",
+                      "flex min-w-0 gap-1.5 px-3 py-0.5 text-xs",
+                      isCompact ? "items-start" : "items-center",
                     )}
-                    title={row.description}
                   >
-                    {row.description}
-                  </span>
-                  {model ? (
-                    <span
-                      className="shrink-0 whitespace-nowrap font-mono text-2xs text-subtle-foreground"
-                      title={t(
-                        "promptbox.banner.bg.modelTitle",
-                        "Model: {model}",
-                        { model },
-                      )}
-                    >
-                      {model}
+                    <span className="flex h-[1lh] shrink-0 items-center">
+                      <Icon
+                        name={display.icon}
+                        className="size-3.5 text-muted-foreground/60"
+                        aria-hidden="true"
+                      />
                     </span>
-                  ) : null}
-                  {isExpanded ? (
-                    <BackgroundActivityTrailing row={row} onStop={onStop} />
-                  ) : null}
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 text-muted-foreground",
+                        isCompact ? "line-clamp-2 break-all" : "truncate",
+                      )}
+                      title={row.description}
+                    >
+                      {row.description}
+                    </span>
+                    {model ? (
+                      <span
+                        className="shrink-0 whitespace-nowrap font-mono text-2xs text-subtle-foreground"
+                        title={t(
+                          "promptbox.banner.bg.modelTitle",
+                          "Model: {model}",
+                          { model },
+                        )}
+                      >
+                        {model}
+                      </span>
+                    ) : null}
+                    {isExpanded ? (
+                      <BackgroundActivityTrailing row={row} onStop={onStop} />
+                    ) : null}
+                  </div>
+                  {isExpanded ? <BackgroundScriptDetails row={row} /> : null}
                 </div>
               );
             })}

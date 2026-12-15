@@ -1,15 +1,12 @@
 import { useTranslation } from "@bb/i18n/react";
-import { useMemo, type RefObject } from "react";
+import { useMemo } from "react";
 import type { ExperimentalSidebarNavigationPlacement } from "@get-bb/plugin-sdk";
-import { PopoverContent } from "@bb/shared-ui/popover";
 import type { SidebarVisibilityItem } from "@bb/shared-ui/sidebar-visibility-customize";
 import { SidebarVisibilityCustomize } from "./SidebarVisibilityControls";
 import {
   SidebarNavigationIcon,
   useSidebarNavigationModel,
 } from "./SidebarNavigationModel";
-
-const CUSTOMIZE_SIDE_OFFSET = 12;
 
 export function SidebarNavigationCustomize({
   title,
@@ -54,41 +51,5 @@ export function SidebarNavigationCustomize({
         onVisibleChange={arrangement.setVisible}
       />
     </div>
-  );
-}
-
-export function SidebarNavigationCustomizePopoverContent({
-  testId,
-  placement,
-  focusReturnRef,
-  onClose,
-}: {
-  testId: string;
-  placement: ExperimentalSidebarNavigationPlacement;
-  focusReturnRef: RefObject<HTMLElement | null>;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const title = t("sidebar.nav.customizeTitle", "Customize navigation");
-  return (
-    <PopoverContent
-      side="right"
-      align="start"
-      sideOffset={CUSTOMIZE_SIDE_OFFSET}
-      aria-label={title}
-      mobileTitle={title}
-      data-testid={testId}
-      className="flex max-h-(--radix-popover-content-available-height) flex-col p-2 md:w-64"
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        focusReturnRef.current?.focus();
-      }}
-    >
-      <SidebarNavigationCustomize
-        title={title}
-        placement={placement}
-        onClose={onClose}
-      />
-    </PopoverContent>
   );
 }

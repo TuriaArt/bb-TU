@@ -47,7 +47,7 @@ import { stripProjectThreads } from "@/hooks/queries/project-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import { useSystemConfig } from "@/hooks/queries/system-queries";
 import { useThreadDefaultExecutionOptions } from "@/hooks/queries/thread-default-execution-options-query";
-import { useThreadTimeline } from "@/hooks/queries/thread-panel-queries";
+import { useThreadTimeline } from "@/hooks/queries/thread-detail-queries";
 import { useThread } from "@/hooks/queries/thread-queries";
 import { useThreadCreationOptions } from "@/hooks/useThreadCreationOptions";
 import {
@@ -517,9 +517,12 @@ export function BentoOrchestratorWidget({
       });
       const parsed = parseEnvironmentValue(effectiveValue);
       if (parsed?.type === "reuse" && parsed.environmentId !== null) {
-        return { environmentId: parsed.environmentId };
+        return { query: { environmentId: parsed.environmentId }, newMachine: false };
       }
-      return primaryHostId !== null ? { hostId: primaryHostId } : {};
+      return {
+        query: primaryHostId !== null ? { hostId: primaryHostId } : {},
+        newMachine: false,
+      };
     },
     [
       environmentProviders,
@@ -572,7 +575,7 @@ export function BentoOrchestratorWidget({
     [creationOptions.modelOptions, creationOptions.moreModelOptions],
   );
   const activeModelDisplayLabel =
-    creationOptions.activeModel?.label ||
+    creationOptions.activeModel?.displayName ||
     allModelOptions.find((option) => option.value === creationOptions.selectedModel)
       ?.label ||
     creationOptions.selectedModel ||

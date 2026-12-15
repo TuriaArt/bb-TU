@@ -1,5 +1,8 @@
 import type { ToolCallResponse } from "@bb/domain";
-import type { HostDaemonContributedEnvEntry } from "@bb/host-daemon-contract";
+import type {
+  HostDaemonContributedEnvEntry,
+  HostDaemonMcpServer,
+} from "@bb/host-daemon-contract";
 import type { ExperimentalPluginProviderEnvContext } from "@get-bb/plugin-sdk";
 import type {
   PluginAgentConfigurationContext,
@@ -26,6 +29,7 @@ type PluginAgentContributions = Pick<
     Pick<
       PluginService,
       | "resolveAgentConfiguration"
+      | "resolveAgentMcpServers"
       | "resolveProviderEnv"
       | "resolveProviderEnvHealth"
     >
@@ -71,6 +75,14 @@ export async function resolvePluginAgentConfiguration(args: {
   return active.resolveAgentConfiguration(args);
 }
 
+export async function resolvePluginMcpServers(args: {
+  context: Omit<PluginAgentConfigurationContext, "pluginMetadata">;
+}): Promise<HostDaemonMcpServer[]> {
+  const active = contributions;
+  if (!active?.resolveAgentMcpServers) return [];
+  return active.resolveAgentMcpServers(args);
+}
+
 export function listPluginInstructionContributions(): Array<{
   pluginId: string;
   provider: (ctx: { threadId: string; projectId: string }) => string | null;
@@ -90,6 +102,7 @@ export async function resolvePluginProviderEnv(args: {
           value: entry.value,
           source: entry.source,
           reason: entry.reason,
+          recordValue: entry.recordValue,
         }))
       : [];
   const proxyEntries = providerProxyEnvResolver

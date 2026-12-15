@@ -21,6 +21,7 @@ const WORKSPACE_OPEN_TARGET_FALLBACK_LABELS: Record<
   iterm2: "iTerm2",
   phpstorm: "PhpStorm",
   pycharm: "PyCharm",
+  rex: "Rex",
   rider: "Rider",
   rustrover: "RustRover",
   "sublime-text": "Sublime Text",
@@ -61,6 +62,7 @@ export function getWorkspaceOpenTargetFallbackIcon(
     case "terminal":
     case "iterm2":
     case "ghostty":
+    case "rex":
     case "warp":
       return { kind: "symbol", name: "terminal" };
     default:

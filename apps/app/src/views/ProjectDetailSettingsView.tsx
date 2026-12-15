@@ -1,4 +1,8 @@
-import { ScopedMachineEnvironmentSettings } from "@/components/settings/MachineEnvironmentSettings";
+import {
+  ENVIRONMENT_VARIABLES_SCOPE_DESCRIPTION,
+  ScopedMachineEnvironmentSettings,
+} from "@/components/settings/MachineEnvironmentSettings";
+import { getSettingsSectionLabel } from "@/components/settings/settings-sections";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "@bb/i18n/react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -12,6 +16,7 @@ import {
 } from "@bb/domain";
 import { Button } from "@bb/shared-ui/button";
 import { Icon } from "@bb/shared-ui/icon";
+import { persistentHostIconName } from "@/lib/host-display";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { ResourceOverflowMenu } from "@bb/shared-ui/resource-list";
 import { ProjectPathDialog } from "@/components/dialogs/ProjectPathDialog";
@@ -33,6 +38,7 @@ import {
 } from "@/components/dialogs/ProjectSourceDeleteDialog";
 import { formatGitRemote } from "@/components/settings/ProjectsSettingsSection";
 import { PageShell } from "@/components/ui/page-shell.js";
+import { PageHeaderActions } from "@/components/layout/page-header-actions";
 import {
   SettingsBadge,
   SettingsDetailRow,
@@ -46,14 +52,16 @@ import {
 } from "@bb/shared-ui/settings-section";
 import {
   useAddLocalProjectSource,
+  useDeleteProject,
+  useUpdateProject,
+} from "@/hooks/mutations/project-mutations";
+import {
   useAddProjectSourceFolder,
   useDeleteLocalProjectSource,
   useRemoveProjectSourceFolder,
   useUpdateProjectSourceFolder,
-  useDeleteProject,
   useUpdateLocalProjectSource,
-  useUpdateProject,
-} from "@/hooks/mutations/project-mutations";
+} from "@/hooks/mutations/project-settings-mutations";
 import {
   isHostPathMissing,
   useHostPathExistence,
@@ -282,7 +290,7 @@ function MachineItem({
     <SettingsListItem
       leading={
         <Icon
-          name="Laptop"
+          name={persistentHostIconName(host)}
           className={cn(
             "size-4 text-muted-foreground",
             !connected && "opacity-60",
@@ -358,19 +366,9 @@ function MachineItem({
 }
 
 function LoadingShell({ children }: { children: ReactNode }) {
-  const { t } = useTranslation();
   return (
     <PageShell contentClassName="pt-4 md:pt-5">
-      <div className="mx-auto w-full max-w-3xl space-y-3">
-        <Link
-          to={getSettingsTargetPath({ section: "projects" })}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <Icon name="ChevronLeft" className="size-3.5" />
-          {t("settings.projectDetail.backLink", "Projects")}
-        </Link>
-        {children}
-      </div>
+      <div className="mx-auto w-full max-w-3xl">{children}</div>
     </PageShell>
   );
 }
@@ -564,82 +562,63 @@ export function ProjectDetailSettingsView() {
   return (
     <PageShell contentClassName="pt-4 md:pt-5">
       <div className="mx-auto w-full max-w-3xl space-y-6 pb-10">
-        <div className="space-y-3">
-          <Link
-            to={getSettingsTargetPath({ section: "projects" })}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <Icon name="ChevronLeft" className="size-3.5" />
-            {t("settings.projectDetail.backLink", "Projects")}
-          </Link>
-          <div className="flex min-w-0 items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-2">
-                <Icon
-                  name="FolderGit"
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-                <h1 className="min-w-0 truncate text-sm font-semibold text-foreground">
-                  {project.name}
-                </h1>
-                {configuredCount === 0 ? (
-                  <SettingsBadge>
-                    {t("settings.projects.needsSetupBadge", "needs setup")}
-                  </SettingsBadge>
-                ) : null}
-              </div>
-              <p className="mt-1 min-w-0 truncate text-xs text-subtle-foreground/75">
-                {remoteLabel ??
-                  t("settings.projects.noGitRemote", "No git remote")}
-                {" · "}
-                {hosts.length > 1
-                  ? t(
-                      "settings.projects.machinesConfiguredOfTotal",
-                      "{configured} of {total}",
-                      {
-                        configured: configuredCount,
-                        total: tp(
-                          "settings.projects.machinesOfTotalCount",
-                          hosts.length,
-                          { one: "{count} machine", other: "{count} machines" },
-                          { count: hosts.length },
-                        ),
-                      },
-                    )
-                  : tp(
-                      "settings.projects.machinesCount",
-                      configuredCount,
-                      { one: "{count} machine", other: "{count} machines" },
-                      { count: configuredCount },
-                    )}
-                {" · "}
-                {tp(
-                  "settings.projects.threadsCount",
-                  project.threads.length,
-                  { one: "{count} thread", other: "{count} threads" },
-                  { count: project.threads.length },
-                )}
-              </p>
-            </div>
-            <ResourceOverflowMenu
-              label={t("settings.projects.actionsAria", "{name} actions", {
-                name: project.name,
-              })}
-              items={[
-                {
-                  label: t("settings.projects.rename", "Rename"),
-                  icon: "Edit",
-                  onSelect: () => {
-                    updateProject.reset();
-                    setRenameTarget({
-                      id: project.id,
-                      currentName: project.name,
-                    });
-                  },
+        <PageHeaderActions>
+          <ResourceOverflowMenu
+            label={t("settings.projects.actionsAria", "{name} actions", {
+              name: project.name,
+            })}
+            items={[
+              {
+                label: t("settings.projects.rename", "Rename"),
+                icon: "Edit",
+                onSelect: () => {
+                  updateProject.reset();
+                  setRenameTarget({
+                    id: project.id,
+                    currentName: project.name,
+                  });
                 },
-              ]}
-            />
-          </div>
+              },
+            ]}
+          />
+        </PageHeaderActions>
+        <div className="flex min-w-0 items-center gap-2">
+          {configuredCount === 0 ? (
+            <SettingsBadge>
+              {t("settings.projects.needsSetupBadge", "needs setup")}
+            </SettingsBadge>
+          ) : null}
+          <p className="min-w-0 truncate text-sm leading-5 text-muted-foreground">
+            {remoteLabel ?? t("settings.projects.noGitRemote", "No git remote")}
+            {" · "}
+            {hosts.length > 1
+              ? t(
+                  "settings.projects.machinesConfiguredOfTotal",
+                  "{configured} of {total}",
+                  {
+                    configured: configuredCount,
+                    total: tp(
+                      "settings.projects.machinesOfTotalCount",
+                      hosts.length,
+                      { one: "{count} machine", other: "{count} machines" },
+                      { count: hosts.length },
+                    ),
+                  },
+                )
+              : tp(
+                  "settings.projects.machinesCount",
+                  configuredCount,
+                  { one: "{count} machine", other: "{count} machines" },
+                  { count: configuredCount },
+                )}
+            {" · "}
+            {tp(
+              "settings.projects.threadsCount",
+              project.threads.length,
+              { one: "{count} thread", other: "{count} threads" },
+              { count: project.threads.length },
+            )}
+          </p>
         </div>
 
         <SettingsSection
@@ -844,7 +823,11 @@ export function ProjectDetailSettingsView() {
           </SettingsRowList>
         </SettingsSection>
 
-        <ScopedMachineEnvironmentSettings projectId={project.id} />
+        <ScopedMachineEnvironmentSettings
+          projectId={project.id}
+          title={getSettingsSectionLabel("environment-variables")}
+          description={ENVIRONMENT_VARIABLES_SCOPE_DESCRIPTION}
+        />
 
         <SettingsSection
           title={t("settings.projectDetail.dangerTitle", "Danger zone")}

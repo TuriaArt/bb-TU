@@ -1,6 +1,7 @@
 import { ApplicationLinkApprovalsSettings } from "@/components/settings/ApplicationLinkApprovalsSettings";
 import { useOpenNewThread } from "@/hooks/useOpenNewThread";
 import { MobileAppSection } from "@/components/settings/MobileAppSection";
+import { DevicesSettingsSection } from "@/components/settings/DevicesSettingsSection";
 import { MachineEnvironmentSettings } from "@/components/settings/MachineEnvironmentSettings";
 import { MachineAccessSettings } from "@/components/settings/MachineAccessSettings";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -64,6 +65,10 @@ import {
 } from "@/components/settings/PluginChoiceSettings";
 import { SplitDimmingSetting } from "@/components/settings/SplitDimmingSetting";
 import { useSettingsNavState } from "@/components/settings/settings-nav";
+import {
+  SettingsPage,
+  settingsPageOwnsHeader,
+} from "@/components/settings/SettingsPage";
 import { useRevealSettingsSearchTarget } from "@/components/settings/useRevealSettingsSearchTarget";
 import { PluginsOverview } from "@/components/plugin/PluginsOverview";
 import { PluginDetailPaneView } from "@/views/ToolsView";
@@ -82,11 +87,11 @@ import { ArchivedThreadsSettingsSection } from "@/components/settings/ArchivedTh
 import { CliCommandSettingsSection } from "@/components/settings/CliCommandSettingsSection";
 import { CliSkillsSettingsSection } from "@/components/settings/CliSkillsSettingsSection";
 import { MarketplacesSettingsSection } from "@/components/settings/MarketplacesSettingsSection";
+import { useUpdateGeneralSettings } from "@/hooks/mutations/settings-mutations";
 import {
-  useUpdateGeneralSettings,
   useUpdateAppearance,
   useUpdateExperiments,
-} from "@/hooks/mutations/settings-mutations";
+} from "@/hooks/mutations/settings-page-mutations";
 import { useSystemConfig } from "@/hooks/queries/system-queries";
 import { useWorkspaceOpenTargets } from "@/hooks/useWorkspaceOpenTargets";
 import { useIsDesktopLocalServerActive } from "@/hooks/useServerChoices";
@@ -184,7 +189,6 @@ interface GeneralSettingsSectionProps {
   onManagedBranchPrefixChange: (prefix: string) => Promise<void> | void;
   onNavigateToThreadAfterCreateChange: (enabled: boolean) => void;
   onOpenLinksInAppBrowserChange: (enabled: boolean) => void;
-  onReplaySetupGuide: () => void;
   onRewriteLocalhostLinksChange: (enabled: boolean) => void;
   onSteerActiveThreadOnEnterChange: (enabled: boolean) => void;
   onTerminalCopyOnSelectChange: (enabled: boolean) => void;
@@ -795,8 +799,8 @@ export function AppearanceSettingsSection({
   const currentThemeMeta = THEME_PREFERENCE_LABEL_KEYS[themePreference];
   const paletteLabel = t("settings.appearance.palette.label", "Palette");
   return (
-    <div className="space-y-6">
-      <SettingsSection title={t("settings.appearance.title", "Appearance")}>
+    <>
+      <SettingsSection title={t("settings.appearance.theme.label", "Theme")}>
         <div className="space-y-5">
           <SettingsWithControl label={themeLabel}>
             <DropdownMenu>
@@ -933,7 +937,6 @@ export function AppearanceSettingsSection({
             faviconColor={faviconColor}
             onFaviconColorChange={onFaviconColorChange}
           />
-          <SplitDimmingSetting />
         </div>
       </SettingsSection>
       <ThemeBuilderSection
@@ -945,12 +948,13 @@ export function AppearanceSettingsSection({
         title={t("settings.appearance.interface.title", "Interface")}
       >
         <div className="space-y-5">
+          <SplitDimmingSetting />
           <PluginSlotChoiceRows />
           <SidebarFooterSettings />
         </div>
       </SettingsSection>
       <MarkdownRendererChoicesSection />
-    </div>
+    </>
   );
 }
 
@@ -973,7 +977,6 @@ export function GeneralSettingsSection({
   onManagedBranchPrefixChange,
   onNavigateToThreadAfterCreateChange,
   onOpenLinksInAppBrowserChange,
-  onReplaySetupGuide,
   onRewriteLocalhostLinksChange,
   onSteerActiveThreadOnEnterChange,
   onTerminalCopyOnSelectChange,
@@ -1080,7 +1083,7 @@ export function GeneralSettingsSection({
         </SettingsWithControl>
       </SettingsSection>
       <SettingsSection
-        title={t("settings.general.threadsAndEditing.title", "Threads & editing")}
+        title={t("settings.general.threadsAndEditing.title", "Threads")}
       >
         <div className="space-y-5">
           <SettingsWithControl label={navigateToThreadLabel}>
@@ -1226,24 +1229,6 @@ export function GeneralSettingsSection({
               onCheckedChange={onSummarizeShellCommandsChange}
               aria-label={summarizeShellLabel}
             />
-          </SettingsWithControl>
-
-          <SettingsWithControl
-            label={t("settings.general.setupGuide.label", "Setup guide")}
-            description={t(
-              "settings.general.setupGuide.description",
-              "Walk through connecting an agent, adding projects, plugins, and devices again.",
-            )}
-          >
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={generalSettingsDisabled}
-              onClick={onReplaySetupGuide}
-            >
-              {t("settings.general.setupGuide.button", "Show setup guide")}
-            </Button>
           </SettingsWithControl>
         </div>
       </SettingsSection>
@@ -1395,9 +1380,9 @@ const EXPERIMENT_DEFINITIONS: Record<
   ExperimentKey,
   {
     description: string;
-    descriptionKey: TranslationKey;
+    descriptionKey?: TranslationKey;
     label: string;
-    labelKey: TranslationKey;
+    labelKey?: TranslationKey;
   }
 > = {
   compactExpiredCache: {
@@ -1422,11 +1407,36 @@ const EXPERIMENT_DEFINITIONS: Record<
     descriptionKey: "settings.experiments.pluginUpdates.description",
   },
   serverRoutes: {
-    label: "Reach machines over several routes",
+    label: "Multiple server routes and device sign-in",
     labelKey: "settings.experiments.serverRoutes.label",
     description:
-      "Machines learn every route in Settings → Machines (such as bb connect, Tailscale, the local network or your own address) and connect over the highest one in your order that answers, moving to the next when it stops working. Lets you add a Local network route. Applies when each machine next connects.",
+      "Machines learn every route in Settings → Machines (such as bb connect, Tailscale, the local network or your own address) and connect over the highest one in your order that answers. Adds Settings → Devices, where you sign in other browsers, phones and computers and can require sign-in, which the Local network route needs. Turning this off also turns off Require sign-in.",
     descriptionKey: "settings.experiments.serverRoutes.description",
+  },
+  inlineVisEmbedAssets: {
+    label: "Show images in remote inline visualizations",
+    description:
+      "Inline visualizations of HTML files carry the images, stylesheets, scripts and media they reference, so those load when you use bb through bb connect. A page with many or large files takes longer to appear.",
+  },
+  replyToThreads: {
+    label: "Reply to several threads",
+    description:
+      "Select threads in the sidebar and choose Reply to N threads to send one follow-up to all of them from a single composer. Threads that are working queue it or take it now, following your follow-up setting.",
+  },
+  bbHarness: {
+    label: "bb harness",
+    description:
+      "An agent that runs inside the bb server and reaches your machines through its tools, so a thread needs no project and no machine to start. Adds bb harness to the model picker; sign in to a model provider under Settings → Plugins → bb harness. While this is off, bb harness threads can be read but not continued.",
+  },
+  mcpGateway: {
+    label: "MCP connections",
+    description:
+      "Connect an MCP server to bb once and its tools are there for agents. Manage connections with bb mcp-gateway; header values such as API keys are stored encrypted on this server and are never shown again.",
+  },
+  sidebarPagination: {
+    label: "Sidebar pagination",
+    description:
+      "Load the Custom thread list in pages on desktop and mobile when using default sorting and grouping. Pinned threads are always shown.",
   },
   serverMove: {
     label: "Server move",
@@ -1462,11 +1472,6 @@ export function ExperimentsSettingsSection({
   return (
     <>
       <SettingsSection
-        title={t("settings.experiments.title", "Experiments")}
-        description={t(
-          "settings.experiments.description",
-          "Early features that are off by default. Opt in to try them.",
-        )}
         banner={
           <section
             data-settings-anchor={earlyAdopterBadge}
@@ -1507,7 +1512,9 @@ export function ExperimentsSettingsSection({
           {visibleExperimentKeys(performanceDiagnosticsAvailable).map(
             (experimentKey) => {
               const definition = EXPERIMENT_DEFINITIONS[experimentKey];
-              const label = t(definition.labelKey, definition.label);
+              const label = definition.labelKey
+                ? t(definition.labelKey, definition.label)
+                : definition.label;
               return (
                 <SettingsWithControl
                   key={experimentKey}
@@ -1517,10 +1524,11 @@ export function ExperimentsSettingsSection({
                       ? earlyAdopterBadge
                       : undefined
                   }
-                  description={t(
-                    definition.descriptionKey,
-                    definition.description,
-                  )}
+                  description={
+                    definition.descriptionKey
+                      ? t(definition.descriptionKey, definition.description)
+                      : definition.description
+                  }
                 >
                   <Switch
                     checked={experiments[experimentKey]}
@@ -1575,6 +1583,12 @@ export function SettingsView() {
     useSettingsNavState();
   useRevealSettingsSearchTarget();
   if (hasUnknownSection) {
+    return <Navigate to={SETTINGS_ROUTE_PATH} replace />;
+  }
+  if (
+    activeSection === "devices" &&
+    systemConfigQuery.data?.experiments.serverRoutes === false
+  ) {
     return <Navigate to={SETTINGS_ROUTE_PATH} replace />;
   }
 
@@ -1674,10 +1688,9 @@ export function SettingsView() {
     content = <ProjectsSettingsSection />;
   } else if (activeSection === "machines") {
     content = (
-      <>
-        <MachinesSettingsSection />
+      <MachinesSettingsSection>
         <MachineAccessSettings />
-      </>
+      </MachinesSettingsSection>
     );
   } else if (activeSection === "environment-variables") {
     content = <MachineEnvironmentSettings />;
@@ -1685,6 +1698,8 @@ export function SettingsView() {
     content = <UpdatesSettingsSection />;
   } else if (activeSection === "mobile") {
     content = <MobileAppSection />;
+  } else if (activeSection === "devices") {
+    content = <DevicesSettingsSection />;
   } else if (activeSection === "experiments") {
     content = (
       <ExperimentsSettingsSection
@@ -1705,7 +1720,17 @@ export function SettingsView() {
   } else if (activeSection === "marketplaces") {
     content = <MarketplacesSettingsSection />;
   } else if (activeSection === "community") {
-    content = <CommunitySettingsSection />;
+    content = (
+      <CommunitySettingsSection
+        setupGuideDisabled={systemConfigQuery.data === undefined}
+        onReplaySetupGuide={() =>
+          updateGeneralSettingsMutation.mutate({
+            ...generalSettings,
+            onboardingCompletedAt: null,
+          })
+        }
+      />
+    );
   } else if (activeSection === "archived") {
     content = <ArchivedThreadsSettingsSection />;
   } else {
@@ -1744,12 +1769,6 @@ export function SettingsView() {
           onSummarizeShellCommandsChange={(enabled) =>
             updateGeneralSettingsMutation.mutate({
               summarizeShellCommands: enabled,
-            })
-          }
-          onReplaySetupGuide={() =>
-            updateGeneralSettingsMutation.mutate({
-              ...generalSettings,
-              onboardingCompletedAt: null,
             })
           }
           desktopBrowserAvailable={desktopBrowserAvailable}
@@ -1810,7 +1829,13 @@ export function SettingsView() {
 
   return (
     <PageShell contentClassName="pt-4 md:pt-5">
-      <div className="mx-auto w-full max-w-3xl space-y-10">{content}</div>
+      <div className="mx-auto w-full max-w-3xl pb-10">
+        {activeSection === null || settingsPageOwnsHeader(activeSection) ? (
+          content
+        ) : (
+          <SettingsPage section={activeSection}>{content}</SettingsPage>
+        )}
+      </div>
     </PageShell>
   );
 }

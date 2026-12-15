@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@bb/shared-ui/dialog";
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon } from "@bb/shared-ui/icon";
 import { usePluginNotificationAction } from "@/components/plugin/PluginNotificationDescription";
 import { appToast } from "@/components/ui/app-toast";
@@ -173,7 +174,7 @@ function UpdatePluginDialogContent({
               onClick={() => update.mutate({})}
             >
               {update.isPending ? (
-                <Icon name="Spinner" className="animate-spin" />
+                <ActivityMotion motion="spin" icon="Spinner" />
               ) : null}
               {t("pluginsUi.updateDialog.retryUpdate", "Retry update")}
             </Button>
@@ -249,7 +250,7 @@ function UpdatePluginDialogContent({
             onClick={() => update.mutate({})}
           >
             {update.isPending ? (
-              <Icon name="Spinner" className="animate-spin" />
+              <ActivityMotion motion="spin" icon="Spinner" />
             ) : (
               <Icon name={UPDATE_ACTION_ICON} aria-hidden />
             )}
@@ -377,7 +378,7 @@ function UpdatePluginDialogContent({
             }
           >
             {update.isPending ? (
-              <Icon name="Spinner" className="animate-spin" />
+              <ActivityMotion motion="spin" icon="Spinner" />
             ) : (
               <Icon name={UPDATE_ACTION_ICON} aria-hidden />
             )}

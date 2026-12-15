@@ -21,6 +21,7 @@ import {
   type ContentLink,
 } from "./content-links";
 import { DiscordLink, DownloadLink, GitHubLink, XLink } from "./cta";
+import { MobileAppLink } from "./mobile-app-link";
 import { useDesktopPlatform } from "./desktop-platform";
 import { DOWNLOAD_PAGE_PATH, GITHUB_STARS, formatStarCount } from "./site";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
@@ -330,6 +331,16 @@ export function SiteFooter({ current }: { current?: string }) {
           <DownloadLink placement="footer" platform={platform}>
             {t("web.nav.download", "Download")}
           </DownloadLink>
+        </li>
+        <li>
+          <MobileAppLink placement="footer" platform="ios">
+            iPhone app
+          </MobileAppLink>
+        </li>
+        <li>
+          <MobileAppLink placement="footer" platform="android">
+            Android app
+          </MobileAppLink>
         </li>
         <li>
           <a href="/marketplace">{t("web.nav.plugins", "Plugins")}</a>

@@ -40,6 +40,7 @@ export function useLiveFileOpenTargets(root: LiveFileRoot | null) {
       }
       void openPathInFileTarget({
         path: resolveLiveFilePath(resolved, path),
+        lineNumber: null,
         rememberTarget: false,
         targetId: fileManagerTarget.id,
       });

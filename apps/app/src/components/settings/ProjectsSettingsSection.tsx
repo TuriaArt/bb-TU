@@ -1,3 +1,4 @@
+import { SettingsPage } from "@/components/settings/SettingsPage";
 import { useMemo, useState } from "react";
 import { t as translate, tp as translatePlural } from "@bb/i18n";
 import { useTranslation } from "@bb/i18n/react";
@@ -30,9 +31,9 @@ import {
 } from "@bb/shared-ui/settings-section";
 import {
   useDeleteProject,
-  useReorderProject,
   useUpdateProject,
 } from "@/hooks/mutations/project-mutations";
+import { useReorderProject } from "@/hooks/mutations/project-settings-mutations";
 import { selectHosts, useHosts } from "@/hooks/queries/host-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import { useQuickCreateProject } from "@/hooks/useQuickCreateProject";
@@ -41,9 +42,6 @@ import {
   useSortableSettingsRow,
 } from "./sortable-settings-rows";
 import { getSettingsTargetPath } from "@/components/settings/settings-sections";
-
-const PROJECTS_SECTION_DESCRIPTION =
-  "Repositories bb can work in. Drag to change the order projects appear in the sidebar.";
 
 export function formatGitRemote(url: string): string {
   const sshMatch = /^[^@]+@([^:]+):(.+?)(?:\.git)?$/.exec(url);
@@ -331,27 +329,23 @@ export function ProjectsSettingsSection() {
   };
 
   return (
-    <>
-      <SettingsSection
-        title={t("settings.projects.title", "Projects")}
-        description={t(
-          "settings.projects.description",
-          PROJECTS_SECTION_DESCRIPTION,
-        )}
-        action={
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={
-              !quickCreateProject.isAvailable || quickCreateProject.isCreating
-            }
-            onClick={quickCreateProject.openCreateDialog}
-          >
-            <Icon name="Plus" className="size-3.5" />
-            {t("settings.projects.addButton", "Add a project")}
-          </Button>
-        }
-      >
+    <SettingsPage
+      section="projects"
+      action={
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={
+            !quickCreateProject.isAvailable || quickCreateProject.isCreating
+          }
+          onClick={quickCreateProject.openCreateDialog}
+        >
+          <Icon name="Plus" className="size-3.5" />
+          {t("settings.projects.addButton", "Add a project")}
+        </Button>
+      }
+    >
+      <SettingsSection>
         {sidebarNavigationQuery.isError ? (
           <p className="text-sm text-destructive" role="alert">
             {t("settings.projects.loadError", "Couldn't load projects.")}
@@ -433,6 +427,6 @@ export function ProjectsSettingsSection() {
           })
         }
       />
-    </>
+    </SettingsPage>
   );
 }

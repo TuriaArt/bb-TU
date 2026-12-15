@@ -6,7 +6,7 @@ import {
   type ThreadEventItemApprovalStatus,
   type ThreadEventItemStatus,
 } from "@bb/domain";
-import { formatNumber, t, tp } from "@bb/i18n";
+import { t } from "@bb/i18n";
 import type { EventProjection } from "./event-projection.js";
 import type {
   EventProjectionApprovalLifecycleStatus,
@@ -30,7 +30,7 @@ import {
   extractShellCommandFromString,
   parseShellCommandIntents,
 } from "./tool-call-parsing.js";
-import { sliceUtf16Head } from "@bb/text-utils";
+import { truncateWithMarker } from "@bb/text-utils";
 
 type CallStatus = EventProjectionToolCallMessage["status"];
 
@@ -153,7 +153,8 @@ function assistantRecordMessage(
       : settled
         ? record.text
         : visibleStreamingText(record.text);
-  if (!record.textStart || !record.textEnd || text.length === 0) return null;
+  if (!record.textStart || !record.textEnd || text.trim().length === 0)
+    return null;
   return {
     kind: "assistant-text",
     ...baseFields(
@@ -169,18 +170,7 @@ function assistantRecordMessage(
 
 function normalizeReasoningDetail(detail: string): string {
   const trimmed = detail.trim();
-  if (trimmed.length <= MAX_REASONING_DETAIL_CHARS) return trimmed;
-  const dropped = trimmed.length - MAX_REASONING_DETAIL_CHARS;
-  const suffix = tp(
-    "threadView.reasoning.truncated",
-    dropped,
-    {
-      one: "{formattedCount} more character truncated",
-      other: "{formattedCount} more characters truncated",
-    },
-    { formattedCount: formatNumber(dropped) },
-  );
-  return `${sliceUtf16Head(trimmed, MAX_REASONING_DETAIL_CHARS)}\n…[${suffix}]`;
+  return truncateWithMarker(trimmed, MAX_REASONING_DETAIL_CHARS);
 }
 
 function reasoningFinalText(item: ThreadEventItem | null): string {
@@ -242,7 +232,7 @@ export function selectItemRecordActiveThinking(
   if (latest === null || latest.textKey === null) return null;
   return {
     id: messageId(latest.threadId, "op", `reasoning:${latest.textKey}`),
-    text: visibleStreamingText(latest.text).trim(),
+    text: latest.text.trim(),
     startedAt: latest.start.createdAt,
     updatedAt: latest.end.createdAt,
   };
@@ -304,6 +294,7 @@ function fileEditMessages(
               kind: change.kind,
               movePath: change.movePath ?? null,
               diff: change.diff,
+              truncation: change.truncation,
             },
             key:
               row?.key ?? `${record.itemId}:${change.movePath ?? change.path}`,
@@ -586,6 +577,7 @@ function itemRecordMessages(
           usage: item.usage ?? null,
           summary: item.summary ?? null,
           error: item.error ?? null,
+          script: item.script ?? null,
           completedAt: record.completion?.createdAt ?? null,
         },
       ];

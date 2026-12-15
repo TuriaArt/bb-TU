@@ -2,6 +2,8 @@ import { useTranslation } from "@bb/i18n/react";
 import { useState } from "react";
 import type { ThreadTimelineModelFallback } from "@bb/domain";
 import { Icon } from "@bb/shared-ui/icon";
+import { COARSE_POINTER_INLINE_ICON_ACTION_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
+import { cn } from "@bb/shared-ui/lib/utils";
 import { PromptStackCard } from "@/components/promptbox/banner/PromptStackCard";
 import { rawStringLocalStorage } from "@/lib/browser-storage";
 
@@ -84,7 +86,10 @@ export function ThreadModelFallbackCard({
             "promptbox.banner.modelFallback.dismiss",
             "Dismiss model fallback",
           )}
-          className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
+          className={cn(
+            "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground",
+            COARSE_POINTER_INLINE_ICON_ACTION_CLASS,
+          )}
           onClick={() => {
             rawStringLocalStorage.setItem(storageKey, occurrence);
             setDismissedOccurrence(occurrence);

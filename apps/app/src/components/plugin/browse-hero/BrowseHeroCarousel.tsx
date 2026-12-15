@@ -2,13 +2,12 @@ import { useMemo } from "react";
 import { useTranslation } from "@bb/i18n/react";
 import type { IconName } from "@bb/shared-ui/icon";
 import { PLUGINS_BROWSE_DESCRIPTION } from "@/components/plugin/plugins-collection-copy";
-import { CREATE_PLUGIN_PROMPT } from "@bb/client-core";
+import { BROWSE_ARCHETYPES, CREATE_PLUGIN_PROMPT } from "@bb/client-core";
 import {
   ShowcaseHeroCarousel,
   type ShowcaseHeroComposerConfig,
   type ShowcaseHeroCopy,
 } from "@/components/showcase-hero/ShowcaseHeroCarousel";
-import { getBrowseArchetypes } from "./browse-hero-archetypes";
 import { MINI_APP_SCENES } from "./MiniAppScenes";
 
 const PLUGIN_RAIL: readonly IconName[] = [
@@ -35,7 +34,6 @@ export function BrowseHeroCarousel({
   onComposingChange,
 }: BrowseHeroCarouselProps) {
   const { t } = useTranslation();
-  const archetypes = useMemo(() => getBrowseArchetypes(t), [t]);
   const copy = useMemo<ShowcaseHeroCopy>(
     () => ({
       ariaLabel: t(
@@ -70,7 +68,7 @@ export function BrowseHeroCarousel({
   );
   return (
     <ShowcaseHeroCarousel
-      archetypes={archetypes}
+      archetypes={BROWSE_ARCHETYPES}
       scenes={MINI_APP_SCENES}
       copy={copy}
       composer={composer}

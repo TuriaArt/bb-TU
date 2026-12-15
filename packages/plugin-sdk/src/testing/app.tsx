@@ -62,7 +62,6 @@ import {
   type PluginComposerScope,
   type PluginComposerTextEffect,
   type PluginComposerThreadRowStatus,
-  type PluginFileOpenerRegistration,
   type PluginBentoWidgetRegistration,
   type PluginHomepageSectionRegistration,
   type PluginCommandRegistration,
@@ -90,6 +89,7 @@ import {
   type ExperimentalPromptMentionClipboardPill,
   type ExperimentalPromptMentionPresentation,
   type ExperimentalComposerMentionTarget,
+  type ExperimentalWideBlockProps,
   type ExperimentalPluginIconProps,
   type ExperimentalThreadTitleTextProps,
   type PluginNewThreadPanelActionRegistration,
@@ -128,7 +128,6 @@ import {
   type ExperimentalTimelineViewport,
   type ExperimentalThreadHeaderTitleRegistration,
   type ExperimentalThreadContextCardRowRegistration,
-  type ExperimentalThreadContextKind,
   type ExperimentalThreadContextCardRowProps,
   type ExperimentalPanelTabIconProps,
   type ExperimentalPanelTabs,
@@ -168,6 +167,7 @@ import {
   type ExperimentalPanelController,
   type ExperimentalPluginFixedTabReference,
   type NewThreadComposerProps,
+  type FollowUpComposerProps,
   type BranchPickerProps,
   type CheckoutState,
   type ExperimentalPermissionModePickerProps,
@@ -175,12 +175,13 @@ import {
   type ExperimentalVoiceInputTextareaProps,
   type PluginEnvironmentProviderInputsRegistration,
   type PluginMachineProviderInputsRegistration,
+  type ExperimentalThreadChatMessageAction,
   type ThreadChatProps,
   type DiffProps,
   type SourceCodeProps,
   type JsonValue,
 } from "@get-bb/plugin-sdk";
-import { matchesAppShortcutKey } from "@bb/domain";
+import { matchesAppShortcutKey, pluginIdSchema } from "@bb/domain";
 import {
   assertTestMessageSeq,
   assertTestSettingsTarget,
@@ -191,15 +192,25 @@ import { sliceUtf16Head } from "@bb/text-utils";
 import { isComposerDraftEmpty } from "../internal/composer-view.js";
 import {
   appendComposerDraft,
-  composerDraftFromInsertParts,
+  appendQuoteToComposerDraft,
   createComposerHandleBinding,
   reconcileComposerMentions,
   type ComposerHandleTarget,
 } from "../internal/composer-handle.js";
+import { composerDraftFromInsertParts } from "../internal/composer-draft-transforms.js";
 import { normalizePluginThreadRowStatus } from "../internal/composer-customization-validation.js";
 import { normalizeExperimentalFileOpenOptions } from "../internal/file-navigation-validation.js";
 import { experimental_THREAD_ACTION_GROUPS } from "../thread-action-groups.js";
+import { experimental_MESSAGE_ACTION_GROUPS } from "../message-action-groups.js";
 import { experimental_resolveThreadStatus } from "../internal/thread-status.js";
+import { experimental_threadDisplayTitle } from "../thread-display-title.js";
+import { experimental_machineIconName } from "../machine-icon-name.js";
+import { experimental_matchFileName } from "../file-name-match.js";
+import {
+  parseMcpElicitation,
+  validateMcpFormContent,
+} from "../internal/mcp-elicitation.js";
+import { makeActionContext } from "./fixtures.js";
 import {
   experimental_THREAD_CONTEXT_SEGMENT_GROUPS,
   experimental_THREAD_INFO_ROW_GROUPS,
@@ -273,7 +284,7 @@ export type NavigateCall =
   | {
       method: "toPluginPanel";
       path: string;
-      options?: { subPath?: string; replace?: boolean };
+      options?: Parameters<BbNavigate["toPluginPanel"]>[1];
     }
   | {
       method: "toCompose";
@@ -292,6 +303,7 @@ export type NavigateCall =
       method: "experimental_openTerminal";
       options: Parameters<BbNavigate["experimental_openTerminal"]>[0];
     }
+  | { method: "experimental_toPluginManagement"; pluginId: string }
   | {
       method: "experimental_toSettings";
       target?: ExperimentalSettingsTarget;
@@ -416,7 +428,6 @@ interface SlotEnv {
   environmentStates: ReadonlyMap<string, ExperimentalEnvironmentState>;
   threadStorageFiles: ReadonlyMap<string, ExperimentalThreadStorageFilesState>;
   experiments: ReadonlySet<string>;
-  threadContextKind: ExperimentalThreadContextKind;
   threadExtensionStates: Readonly<
     Record<string, Readonly<Record<string, unknown>>>
   >;
@@ -530,6 +541,8 @@ function testComposerKey(scope: PluginComposerScope): string {
       return `test-composer:queued-message:${scope.threadId}:${scope.queuedMessageId}`;
     case "new-thread":
       return `test-composer:new-thread:${scope.projectId ?? ""}`;
+    case "threads":
+      return `test-composer:threads:${scope.threadIds.join(",")}`;
   }
 }
 
@@ -946,11 +959,55 @@ function isPluginAppDefinition(value: unknown): value is PluginAppDefinition {
  * Stand-in for the host-owned ThreadChat component: a recognizable stub that
  * records every public prop as a data attribute so plugin tests can assert
  * what their slot component passed without the real chat engine.
- * `leadingContent` renders inside the stub; each `messageActions` entry
- * renders as a button (`data-testid="bb-thread-chat-action-<id>"`) that
- * invokes its `run` with a synthetic assistant message reference, so plugin
- * tests can drive the action without the real timeline.
+ * `leadingContent` renders inside the stub. Every
+ * `experimental_messageActions` id is listed in `data-message-actions`, and
+ * each entry's `experimental_item` is evaluated for one synthetic assistant
+ * message in the chat's thread with a {@link makeActionContext} context, a
+ * null composer, no Edit request and undefined `data`. An action it returns
+ * renders as a button (`data-testid="bb-thread-chat-experimental-action-<id>"`)
+ * labelled with its `label` that runs it as an inline-button invocation, so
+ * plugin tests can drive the action without the real timeline.
  */
+function TestThreadChatMessageAction({
+  threadId,
+  action,
+}: {
+  threadId: string;
+  action: ExperimentalThreadChatMessageAction;
+}) {
+  const item =
+    action.experimental_item?.({
+      ...makeActionContext(),
+      composer: null,
+      message: {
+        id: "test-message",
+        threadId,
+        role: "assistant",
+        text: "test message text",
+        sourceSeqEnd: 1,
+        experimental_messageSeq: 1,
+        experimental_settled: true,
+        experimental_attachments: [],
+        experimental_imageUrls: [],
+      },
+      requestEdit: null,
+      data: undefined,
+    }) ?? null;
+  if (item === null) return null;
+  return (
+    <button
+      type="button"
+      disabled={item.disabled === true}
+      data-testid={`bb-thread-chat-experimental-action-${action.id}`}
+      onClick={() => {
+        void item.run({ invokedFrom: "button", confirm: () => {} });
+      }}
+    >
+      {item.label}
+    </button>
+  );
+}
+
 function TestThreadChat({
   threadId,
   variant = "full",
@@ -959,7 +1016,7 @@ function TestThreadChat({
   permissionPolicy = "inherit",
   className,
   leadingContent,
-  messageActions,
+  experimental_messageActions,
 }: ThreadChatProps) {
   return (
     <div
@@ -969,7 +1026,7 @@ function TestThreadChat({
       data-layout={layout}
       data-focus-request={focusRequest ?? 0}
       data-permission-policy={permissionPolicy}
-      data-message-actions={(messageActions ?? [])
+      data-message-actions={(experimental_messageActions ?? [])
         .map((action) => action.id)
         .join(" ")}
       className={className}
@@ -978,25 +1035,12 @@ function TestThreadChat({
         <div data-testid="bb-thread-chat-leading-content">{leadingContent}</div>
       )}
       ThreadChat stub ({threadId})
-      {(messageActions ?? []).map((action) => (
-        <button
+      {(experimental_messageActions ?? []).map((action) => (
+        <TestThreadChatMessageAction
           key={action.id}
-          type="button"
-          data-testid={`bb-thread-chat-action-${action.id}`}
-          data-roles={action.roles === undefined ? "" : action.roles.join(" ")}
-          onClick={() => {
-            void action.run({
-              id: "test-message",
-              threadId,
-              role: action.roles?.[0] ?? "assistant",
-              text: "test message text",
-              sourceSeqEnd: 1,
-              experimental_messageSeq: 1,
-            });
-          }}
-        >
-          {action.title}
-        </button>
+          threadId={threadId}
+          action={action}
+        />
       ))}
     </div>
   );
@@ -1188,6 +1232,66 @@ function TestNewThreadComposer({
   );
 }
 
+function TestFollowUpComposer({
+  threadIds,
+  projectId,
+  environmentId,
+  providerId,
+  draftKey,
+  placeholder,
+  submitLabel,
+  destination,
+  executionControls,
+  steerable,
+  onSubmit,
+}: FollowUpComposerProps) {
+  const [text, setText] = useState("");
+  const submit = (mode: "queue-if-active" | "steer-if-active") => {
+    const submitted = text;
+    setText("");
+    void Promise.resolve(
+      onSubmit({
+        input: [{ type: "text", text: submitted, mentions: [] }],
+        mode,
+      }),
+    ).catch(() => setText(submitted));
+  };
+  return (
+    <div
+      data-testid="bb-follow-up-composer"
+      data-thread-ids={threadIds.join(",")}
+      data-project-id={projectId ?? ""}
+      data-environment-id={environmentId ?? ""}
+      data-provider-id={providerId ?? ""}
+      data-draft-key={draftKey ?? ""}
+    >
+      {destination}
+      <textarea
+        data-testid="bb-follow-up-composer-input"
+        placeholder={placeholder}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      {executionControls}
+      <button
+        type="button"
+        data-testid="bb-follow-up-composer-submit"
+        aria-label={submitLabel ?? "Send"}
+        onClick={() => submit("queue-if-active")}
+      />
+      {steerable ? (
+        <button
+          type="button"
+          data-testid="bb-follow-up-composer-steer"
+          onClick={() => submit("steer-if-active")}
+        >
+          Steer
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function TestProviderModelPicker({
   value,
   onChange,
@@ -1195,6 +1299,7 @@ function TestProviderModelPicker({
   allowProviderChange = true,
   align = "start",
   disabled,
+  mixed,
   className,
 }: ExperimentalProviderModelPickerProps) {
   const [draft, setDraft] = useState(value);
@@ -1229,10 +1334,13 @@ function TestProviderModelPicker({
           ? ""
           : routing.kind === "host"
             ? routing.hostId
-            : routing.environmentId
+            : routing.kind === "environment"
+              ? routing.environmentId
+              : routing.projectId
       }
       data-disabled={disabled ? "true" : "false"}
       data-provider-change-allowed={allowProviderChange ? "true" : "false"}
+      data-mixed={mixed ? "true" : "false"}
       data-align={align}
       className={className}
     >
@@ -1351,7 +1459,9 @@ function TestPermissionModePicker({
           ? ""
           : routing.kind === "host"
             ? routing.hostId
-            : routing.environmentId
+            : routing.kind === "environment"
+              ? routing.environmentId
+              : routing.projectId
       }
       className={className}
       onChange={(event) => {
@@ -1496,6 +1606,18 @@ function readTestPromptMentionClipboard(
   if (value === null) return null;
   const pill: ExperimentalPromptMentionClipboardPill = JSON.parse(value);
   return pill;
+}
+
+function TestWideBlock({
+  fit,
+  className,
+  children,
+}: ExperimentalWideBlockProps) {
+  return (
+    <div data-wide-block={fit} className={className}>
+      {children}
+    </div>
+  );
 }
 
 function TestPluginIcon({ className }: ExperimentalPluginIconProps) {
@@ -1834,6 +1956,19 @@ function testLazy<T extends React.ComponentType<any>>(
   return TestLazy;
 }
 
+function useTestSidebarThreads(
+  options?: Parameters<PluginSdkApp["experimental_useSidebarThreads"]>[0],
+): PluginSidebarThreadsState {
+  const { sidebarThreads } = useSlotEnv("experimental_useSidebarThreads");
+  if (
+    options?.experimental_paginateActive ||
+    !sidebarThreads.experimental_page
+  ) {
+    return sidebarThreads;
+  }
+  return { ...sidebarThreads, experimental_page: undefined };
+}
+
 const testPluginSdkApp = {
   experimental_lazy: testLazy,
   experimental_getApplicationLinkApprovals: async (): Promise<string[]> => [],
@@ -1882,9 +2017,6 @@ const testPluginSdkApp = {
   },
   experimental_useExperiment(key): boolean {
     return useSlotEnv("experimental_useExperiment").experiments.has(key);
-  },
-  experimental_useThreadContextKind(): ExperimentalThreadContextKind {
-    return useSlotEnv("experimental_useThreadContextKind").threadContextKind;
   },
   experimental_useThreadExtensionState(threadId, kind): unknown {
     return (
@@ -2005,6 +2137,7 @@ const testPluginSdkApp = {
   ),
   UrlLink: TestUrlLink,
   experimental_NewThreadComposer: TestNewThreadComposer,
+  experimental_FollowUpComposer: TestFollowUpComposer,
   experimental_VoiceInputTextarea: TestVoiceInputTextarea,
   experimental_ComposerRoot: TestComposerRoot,
   experimental_VoiceInputButton: TestVoiceInputButton,
@@ -2038,6 +2171,7 @@ const testPluginSdkApp = {
     testPromptMentionClipboardAttributes,
   experimental_readPromptMentionClipboard: readTestPromptMentionClipboard,
   experimental_PluginIcon: TestPluginIcon,
+  experimental_WideBlock: TestWideBlock,
   experimental_ThreadTitleText: TestThreadTitleText,
   experimental_useThreadTitleDisplayText(title: string): string {
     return title;
@@ -2062,9 +2196,7 @@ const testPluginSdkApp = {
   experimental_PanelTabIcon: TestPanelTabIcon,
   experimental_InfoList: TestInfoList,
   experimental_InfoListRow: TestInfoListRow,
-  experimental_useSidebarThreads(): PluginSidebarThreadsState {
-    return useSlotEnv("experimental_useSidebarThreads").sidebarThreads;
-  },
+  experimental_useSidebarThreads: useTestSidebarThreads,
   experimental_useThread(threadId): ExperimentalThreadState {
     return (
       useSlotEnv("experimental_useThread").threadStates.get(threadId) ??
@@ -2130,6 +2262,7 @@ const testPluginSdkApp = {
   ): Promise<boolean> {
     return activeClipboard?.(content) ?? Promise.resolve(true);
   },
+  experimental_appendQuoteToDraft: appendQuoteToComposerDraft,
   experimental_showErrorToast(options: TestErrorToast): void {
     activeErrorToasts?.push({ ...options });
   },
@@ -2186,6 +2319,7 @@ const testPluginSdkApp = {
   experimental_ThreadActionsContextMenu: TestThreadActionsContextMenu,
   experimental_PluginRpcCallError,
   experimental_THREAD_ACTION_GROUPS,
+  experimental_MESSAGE_ACTION_GROUPS,
   experimental_THREAD_CONTEXT_SEGMENT_GROUPS,
   experimental_THREAD_INFO_ROW_GROUPS,
   experimental_THREAD_INFO_SECTION_GROUPS,
@@ -2270,6 +2404,11 @@ const testPluginSdkApp = {
   ThreadTitle: TestThreadTitle,
   experimental_ThreadStatusGlyph: TestThreadStatusGlyph,
   experimental_resolveThreadStatus,
+  experimental_parseMcpElicitation: parseMcpElicitation,
+  experimental_validateMcpFormContent: validateMcpFormContent,
+  experimental_threadDisplayTitle,
+  experimental_machineIconName,
+  experimental_matchFileName,
   experimental_ThreadRowMetadata: TestThreadRowMetadata,
   useEnvironmentProviders(): PluginEnvironmentProvidersState {
     return useSlotEnv("useEnvironmentProviders").environmentProviders;
@@ -2374,6 +2513,8 @@ export interface CapturedPluginApp {
   threadLists: PluginThreadListRegistration[];
   experimentalSidebarNavigations: ExperimentalSidebarNavigationRegistration[];
   threadHeaderActions: import("../internal/plugin-app-registration-collector.js").LegacyThreadHeaderActionRegistration[];
+  /** `app.slots.experimental_threadContextItem` registrations, after the host's validation: an absent part is null, and `card` carries its `kind`. */
+  threadContextItems: import("../internal/plugin-app-registration-collector.js").CollectedThreadContextItemRegistration[];
   threadContextSegments: ExperimentalThreadContextSegmentRegistration[];
   threadInfoRows: ExperimentalThreadInfoRowRegistration[];
   threadRowMetadata: ExperimentalThreadRowMetadataRegistration<unknown>[];
@@ -2386,13 +2527,13 @@ export interface CapturedPluginApp {
   threadContextCardSections: import("../internal/plugin-app-registration-collector.js").CollectedThreadContextCardSectionRegistration[];
   threadActions: PluginThreadActionRegistration<unknown>[];
   browserToolbarActions: ExperimentalPluginBrowserToolbarActionRegistration[];
-  fileOpeners: PluginFileOpenerRegistration[];
+  fileOpeners: import("../internal/plugin-app-registration-collector.js").CollectedFileOpenerRegistration[];
   sourceCodeRenderers: PluginSourceCodeRendererRegistration[];
   diffRenderers: PluginDiffRendererRegistration[];
   composers: ExperimentalComposerRegistration[];
   messageDirectives: PluginMessageDirectiveRegistration[];
   codeFenceRenderers: ExperimentalCodeFenceRendererRegistration[];
-  messageActions: PluginMessageActionRegistration[];
+  messageActions: PluginMessageActionRegistration<unknown>[];
   messageMetadata: ExperimentalMessageMetadataRegistration[];
   providerIcons: CollectedPluginProviderIconRegistration[];
   icons: ExperimentalIconRegistration[];
@@ -2742,8 +2883,6 @@ export interface RenderSlotOptions<
   >;
   /** Experiment keys `experimental_useExperiment()` reports as on. Omitted → none. */
   experiments?: readonly string[];
-  /** What `experimental_useThreadContextKind()` reports. Omitted → `banner`. */
-  threadContextKind?: ExperimentalThreadContextKind;
   /**
    * What `experimental_useThreadExtensionState(threadId, kind)` reports,
    * keyed by thread id and then by the kind's local name. Omitted → null for
@@ -3349,6 +3488,7 @@ export function renderSlot<
     Object.entries(options.sidebarShortcuts ?? {}),
   );
   const sidebarThreads: PluginSidebarThreadsState = {
+    experimental_page: options.sidebarThreads?.experimental_page,
     experimental_archived:
       options.sidebarThreads?.experimental_archived ?? null,
     status: options.sidebarThreads?.status ?? "ready",
@@ -3478,6 +3618,12 @@ export function renderSlot<
         options: terminalOptions,
       });
       return options.openTerminal?.(terminalOptions) ?? false;
+    },
+    experimental_toPluginManagement(pluginId) {
+      navigateCalls.push({
+        method: "experimental_toPluginManagement",
+        pluginId: pluginIdSchema.parse(pluginId),
+      });
     },
     experimental_toSettings(target) {
       assertTestSettingsTarget(target);
@@ -3816,7 +3962,6 @@ export function renderSlot<
     environmentStates,
     threadStorageFiles,
     experiments: new Set(options.experiments ?? []),
-    threadContextKind: options.threadContextKind ?? "banner",
     threadExtensionStates: options.threadExtensionStates ?? {},
     sidebarRowStatuses,
     sidebarShortcuts,

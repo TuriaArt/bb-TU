@@ -832,7 +832,6 @@ export function ThemeBuilderSection({
                     disabled={disabled}
                     onClick={() => updateConfig({ powerMode: option.value })}
                     className="h-7 px-2.5 text-xs"
-                    title={option.hint}
                   >
                     {option.label}
                   </Button>

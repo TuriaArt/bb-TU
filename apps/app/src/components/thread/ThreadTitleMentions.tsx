@@ -572,6 +572,20 @@ function getUnavailableThreadMentionLabel(): string {
   return t("promptbox.mentions.unavailableThread", "Unavailable thread");
 }
 
+function projectMentionResource(
+  projectId: string,
+  resources: ThreadTitleMentionResources,
+): PromptMentionResource | null {
+  const label = resources.projectNamesById.get(projectId);
+  return label === undefined ? null : { kind: "project", projectId, label };
+}
+
+export function unresolvedProjectMentionResource(
+  projectId: string,
+): PromptMentionResource {
+  return { kind: "project", projectId, label: projectId };
+}
+
 function unresolvedThreadMentionResource(
   threadId: string,
   label = getUnresolvedThreadMentionLabel(),
@@ -599,11 +613,10 @@ function resolveTitleMentionResource(
 
   if (serializedValue.startsWith("project:")) {
     const projectId = serializedValue.slice("project:".length);
-    return {
-      kind: "project",
-      projectId,
-      label: resources.projectNamesById.get(projectId) ?? projectId,
-    };
+    return (
+      projectMentionResource(projectId, resources) ??
+      unresolvedProjectMentionResource(projectId)
+    );
   }
 
   const sectionPrefix = SECTION_MENTION_PREFIXES.find((prefix) =>
@@ -796,6 +809,13 @@ export function useThreadTitleDisplayText(title: string): string {
         .join(""),
     [resolvedThreadsById, segments, unavailableThreadIds],
   );
+}
+
+export function useProjectMentionResource(
+  projectId: string,
+): PromptMentionResource | null {
+  const resources = useContext(ThreadTitleMentionResourcesContext);
+  return projectMentionResource(projectId, resources);
 }
 
 export function useSidebarThreadMentionResource(

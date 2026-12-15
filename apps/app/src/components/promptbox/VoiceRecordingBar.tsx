@@ -1,5 +1,6 @@
 import { useTranslation } from "@bb/i18n/react";
 import { Button } from "@bb/shared-ui/button";
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
@@ -9,13 +10,15 @@ import {
   TooltipTrigger,
 } from "@bb/shared-ui/tooltip";
 import type { VoiceDelivery } from "@/lib/voice-recording-store";
+import { useStreamVoiceLevels, type VoiceLevels } from "@/lib/voice-levels";
 import { WaveformVisualizer } from "./WaveformVisualizer.js";
 
 interface VoiceRecordingBarProps {
   isCompact: boolean;
   state: "recording" | "transcribing";
   delivery: VoiceDelivery;
-  stream: MediaStream | null;
+  levels?: VoiceLevels | null;
+  stream?: MediaStream | null;
   microphoneWarning: string | null;
   submitIcon: IconName;
   onConfirm: () => void;
@@ -32,6 +35,7 @@ export function VoiceRecordingBar({
   isCompact,
   state,
   delivery,
+  levels,
   stream,
   microphoneWarning,
   submitIcon,
@@ -40,6 +44,9 @@ export function VoiceRecordingBar({
   onCancel,
 }: VoiceRecordingBarProps) {
   const { t } = useTranslation();
+  const streamLevels = useStreamVoiceLevels(
+    levels === undefined ? (stream ?? null) : null,
+  );
   const isTranscribing = state === "transcribing";
   const isConfirming = isTranscribing && delivery === "insert";
   const isSending = isTranscribing && delivery === "send";
@@ -66,11 +73,17 @@ export function VoiceRecordingBar({
         <Icon name="X" className="size-4" />
       </Button>
       <div className="relative flex min-w-0 flex-1 items-center">
-        <div
-          className={cn("h-7 w-full", isTranscribing && "animate-shine-icon")}
+        <ActivityMotion
+          motion="shine"
+          active={isTranscribing}
+          as="div"
+          className="block h-7 w-full"
         >
-          <WaveformVisualizer stream={stream} active={!isTranscribing} />
-        </div>
+          <WaveformVisualizer
+            levels={levels ?? streamLevels}
+            active={!isTranscribing}
+          />
+        </ActivityMotion>
         <span className="sr-only" aria-live="polite">
           {isTranscribing
             ? t("promptbox.voice.transcribing", "Transcribing")
@@ -108,7 +121,11 @@ export function VoiceRecordingBar({
               )}
             >
               {isConfirming ? (
-                <Icon name="Spinner" className="size-4 animate-spin" />
+                <ActivityMotion
+                  motion="spin"
+                  icon="Spinner"
+                  iconClassName="size-4"
+                />
               ) : (
                 <Icon
                   name="Square"
@@ -143,7 +160,11 @@ export function VoiceRecordingBar({
               )}
             >
               {isSending ? (
-                <Icon name="Spinner" className="size-4 animate-spin" />
+                <ActivityMotion
+                  motion="spin"
+                  icon="Spinner"
+                  iconClassName="size-4"
+                />
               ) : (
                 <Icon name={submitIcon} className="size-4" />
               )}

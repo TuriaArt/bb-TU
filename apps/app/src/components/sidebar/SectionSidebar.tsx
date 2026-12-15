@@ -28,11 +28,13 @@ export function SectionSidebarRow({
   children,
   label,
   to,
+  trailing,
 }: {
   active: boolean;
   children?: ReactNode;
   label: string;
   to: string;
+  trailing?: ReactNode;
 }) {
   const closeOnMobile = useCloseMobileSidebar();
   return (
@@ -52,7 +54,15 @@ export function SectionSidebarRow({
         aria-current={active ? "page" : undefined}
       >
         {children}
-        <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+        <span
+          className={cn(
+            "min-w-0 truncate text-left",
+            trailing === undefined && "flex-1",
+          )}
+        >
+          {label}
+        </span>
+        {trailing}
       </Link>
     </Button>
   );
@@ -121,7 +131,8 @@ export function SectionSidebar({
   const isFramed = useIsSidebarFramed();
   const closeOnMobile = useCloseMobileSidebar();
   return (
-    <div
+    <section
+      aria-label={title}
       data-testid={`${testIdPrefix}-sidebar-body`}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
@@ -157,9 +168,6 @@ export function SectionSidebar({
               "pb-[max(0px,calc(var(--bb-app-chrome-row-height)/2_-_1px_-_var(--bb-sidebar-row-height)/2))]",
           )}
         >
-          {backTo === null ? null : (
-            <SectionSidebarLabel>{title}</SectionSidebarLabel>
-          )}
           <RouteNavigationCallbackContext.Provider value={closeOnMobile}>
             {children}
           </RouteNavigationCallbackContext.Provider>
@@ -170,6 +178,6 @@ export function SectionSidebar({
         isResizing={isResizing}
         onMouseDown={onResizeMouseDown}
       />
-    </div>
+    </section>
   );
 }

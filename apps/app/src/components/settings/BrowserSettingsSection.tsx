@@ -288,10 +288,10 @@ export function BrowserSettingsSectionContent({
   return (
     <>
       <SettingsSection
-        title={t("settings.browser.title", "Browsers")}
+        title={t("settings.browser.title", "Browsers on this machine")}
         description={t(
           "settings.browser.description",
-          "Bring signed-in sessions from a browser on this machine into the BB browser, so previews and agent tabs open already logged in.",
+          "Bring their signed-in sessions into the bb browser so previews and agent tabs open logged in.",
         )}
         action={
           supported ? (
@@ -310,7 +310,7 @@ export function BrowserSettingsSectionContent({
           <p className="text-sm text-subtle-foreground">
             {t(
               "settings.browser.desktopOnly",
-              "Only available in the BB desktop app.",
+              "Only available in the bb desktop app.",
             )}
           </p>
         ) : state.status === "loading" ? (

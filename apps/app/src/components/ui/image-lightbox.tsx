@@ -13,6 +13,7 @@ import { Button } from "@bb/shared-ui/button";
 import { usePersistentOverlayFocus } from "@bb/shared-ui/responsive-overlay";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { useBrowserDimmingOverlay } from "@/hooks/useBrowserDimmingModal";
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon } from "@bb/shared-ui/icon";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { IMAGE_TRANSPARENCY_CHECKER_STYLE } from "@bb/shared-ui/lib/image-preview";
@@ -43,6 +44,7 @@ interface ImageLightboxKeyActionInput {
 
 interface LightboxZoomableImageProps {
   alt: string;
+  referrerPolicy?: ReferrerPolicy;
   src: string;
   viewport: HTMLDivElement | null;
 }
@@ -54,6 +56,7 @@ interface ImageLightboxProps {
   navigationStatus?: string;
   mediaType?: "image" | "video";
   imageAlt: string;
+  imageReferrerPolicy?: ReferrerPolicy;
   imageSrc: string | null;
   isOpen?: boolean;
   onClose: () => void;
@@ -98,6 +101,7 @@ const LIGHTBOX_SCALE_LIMITS: PanZoomScaleLimits = { max: 8, min: 1 };
 
 function LightboxZoomableImage({
   alt,
+  referrerPolicy,
   src,
   viewport,
 }: LightboxZoomableImageProps) {
@@ -134,6 +138,7 @@ function LightboxZoomableImage({
         ref={imageRef}
         src={src}
         alt={alt}
+        referrerPolicy={referrerPolicy}
         draggable={!isZoomed}
         style={{
           ...IMAGE_TRANSPARENCY_CHECKER_STYLE,
@@ -177,6 +182,7 @@ export function ImageLightbox({
   navigationStatus,
   mediaType = "image",
   imageAlt,
+  imageReferrerPolicy,
   imageSrc,
   isOpen,
   onClose,
@@ -303,6 +309,7 @@ export function ImageLightbox({
         <LightboxZoomableImage
           key={imageSrc}
           alt={imageAlt}
+          referrerPolicy={imageReferrerPolicy}
           src={imageSrc}
           viewport={panelElement}
         />
@@ -315,7 +322,7 @@ export function ImageLightbox({
           )}
           className="flex size-32 flex-col items-center justify-center gap-2 rounded-xl bg-black/35 text-sm text-white/60 sm:size-48"
         >
-          <Icon name="Loading" className="size-5 animate-spin" />
+          <ActivityMotion motion="spin" icon="Loading" iconClassName="size-5" />
           <span>{t("pluginsUi.ui.lightbox.loading", "Loading image…")}</span>
         </div>
       )}

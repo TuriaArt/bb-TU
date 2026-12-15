@@ -65,6 +65,12 @@ export const SETTINGS_NAV_SECTIONS = [
     labelKey: "settings.nav.mobile",
   },
   {
+    icon: "SquareUnlock02",
+    id: "devices",
+    label: "Devices",
+    labelKey: "onboarding.step.devices",
+  },
+  {
     icon: "Lock",
     id: "environment-variables",
     label: "Environment variables",
@@ -97,7 +103,7 @@ export const SETTINGS_NAV_SECTIONS = [
   {
     icon: "MessageSquare",
     id: "community",
-    label: "Community",
+    label: "Help & community",
     labelKey: "settings.nav.community",
   },
   {
@@ -119,6 +125,12 @@ export type SettingsSectionId = SettingsNavSection["id"];
 
 export function isSettingsSectionId(value: string): value is SettingsSectionId {
   return SETTINGS_NAV_SECTIONS.some((section) => section.id === value);
+}
+
+export function getSettingsSectionLabel(id: SettingsSectionId): string {
+  const section = SETTINGS_NAV_SECTIONS.find((entry) => entry.id === id);
+  if (section === undefined) throw new Error(`Unknown settings section ${id}`);
+  return section.label;
 }
 
 export type SettingsTarget =

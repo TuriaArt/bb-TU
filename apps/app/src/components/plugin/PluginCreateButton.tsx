@@ -1,5 +1,9 @@
 import { useTranslation } from "@bb/i18n/react";
-import { CreateWithTemplatesButton } from "@/components/create-via-prompt-examples";
+import { ResourceCreateButton } from "@bb/shared-ui/resource-list";
+import {
+  pluginCreateExamples,
+  pluginCreateTemplateGroups,
+} from "@bb/client-core";
 import { recordTelemetryEvent } from "@/components/onboarding/onboarding-telemetry";
 
 export function PluginCreateButton({
@@ -11,8 +15,9 @@ export function PluginCreateButton({
 }) {
   const { t } = useTranslation();
   return (
-    <CreateWithTemplatesButton
-      kind="plugin"
+    <ResourceCreateButton
+      templates={pluginCreateExamples}
+      templateGroups={pluginCreateTemplateGroups}
       compactWhenNarrow
       label={t("pluginsUi.createButton.newPlugin", "New plugin")}
       menuActions={[

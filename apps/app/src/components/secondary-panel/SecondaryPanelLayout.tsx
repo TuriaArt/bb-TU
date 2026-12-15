@@ -27,8 +27,8 @@ import {
   type PaneSecondaryPanelViewModel,
 } from "@/views/thread-detail/PaneContext";
 import {
-  getPanelCollapseTransitionStyle,
-  PANEL_COLLAPSE_TRANSITION_CLASS,
+  getPanelCollapseTransitionClass,
+  PanelCollapseTransitionsReadyContext,
   usePanelCollapseTransitionsReady,
 } from "./panelTransitionTokens";
 import {
@@ -336,7 +336,7 @@ export function SecondaryPanelLayout({
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col transition-opacity",
         secondaryPanelHost === null && "h-full",
-        PANEL_COLLAPSE_TRANSITION_CLASS,
+        getPanelCollapseTransitionClass(transitionsReady),
         isMainCollapsed && "opacity-0",
       )}
     >
@@ -355,7 +355,7 @@ export function SecondaryPanelLayout({
   }
 
   return (
-    <>
+    <PanelCollapseTransitionsReadyContext.Provider value={transitionsReady}>
       <div ref={sizingRef} className="flex min-h-0 w-full min-w-0 flex-1">
         <PanelGroup
           key={panelGroupKey ?? resetKey}
@@ -363,10 +363,7 @@ export function SecondaryPanelLayout({
           data-split-resize-grid-root=""
           direction="horizontal"
           className="@container h-full min-w-0 flex-1"
-          style={{
-            overflow: "clip",
-            ...getPanelCollapseTransitionStyle(transitionsReady),
-          }}
+          style={{ overflow: "clip" }}
         >
           <Panel
             id={mainPanelId}
@@ -385,7 +382,7 @@ export function SecondaryPanelLayout({
             style={{ overflow: "clip" }}
             className={cn(
               "min-w-0 transition-[flex-grow,flex-basis]",
-              PANEL_COLLAPSE_TRANSITION_CLASS,
+              getPanelCollapseTransitionClass(transitionsReady),
             )}
           >
             {mainContent}
@@ -406,6 +403,6 @@ export function SecondaryPanelLayout({
           {isPanelRealized ? drawerPanel : drawerFallback}
         </CompactSecondaryPanelShelf>
       ) : null}
-    </>
+    </PanelCollapseTransitionsReadyContext.Provider>
   );
 }

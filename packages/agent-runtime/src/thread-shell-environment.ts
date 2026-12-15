@@ -61,9 +61,10 @@ export interface ResolvedThreadEnvironmentEntry {
           | "machine-git"
           | "machine-environment"
           | "project-environment"
-          | "provider-proxy";
+          | "provider-proxy"
+          | "thread-token";
       };
-  value: string | { masked: true };
+  value?: string;
   reason?: string;
 }
 
@@ -84,8 +85,8 @@ export function resolveThreadEnvironment(args: ResolveThreadEnvironmentArgs): {
 } {
   const envVars = buildThreadShellEnvironment(args);
   const droppedContributions: DroppedThreadEnvironmentContribution[] = [];
-  const entries: ResolvedThreadEnvironmentEntry[] = Object.entries(envVars).map(
-    ([name, value]) => ({ name, source: "shell", value }),
+  const entries: ResolvedThreadEnvironmentEntry[] = Object.keys(envVars).map(
+    (name) => ({ name, source: "shell" }),
   );
   for (const contribution of args.contributedEnv) {
     const value = resolveContributedEnvValue(contribution, args.baseShellEnv);
@@ -93,7 +94,6 @@ export function resolveThreadEnvironment(args: ResolveThreadEnvironmentArgs): {
       entries.push({
         name: contribution.name,
         source: contribution.source,
-        value: { masked: true },
         reason: `${contribution.reason} (dropped: no BB_SERVER_URL)`,
       });
       droppedContributions.push({
@@ -113,7 +113,7 @@ export function resolveThreadEnvironment(args: ResolveThreadEnvironmentArgs): {
     entries.push({
       name: contribution.name,
       source: contribution.source,
-      value: "core" in contribution.source ? { masked: true } : value,
+      ...(contribution.recordValue ? { value } : {}),
       reason: contribution.reason,
     });
   }

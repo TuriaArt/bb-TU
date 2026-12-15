@@ -11,7 +11,7 @@ import { useBbPluginIds } from "@/lib/plugin-slots";
 import {
   ChoiceDropdownSetting,
   type ChoiceDropdownOption,
-} from "./ChoiceDropdownSetting";
+} from "@bb/shared-ui/settings-choice-dropdown";
 
 interface ReplacementProviderSlot {
   pluginId: string;

@@ -18,10 +18,10 @@ export function buildProviderProxyEnvEntries(
   const source = { core: "provider-proxy" as const };
   const reason = "Configured provider proxy";
   return [
-    { name: "HTTP_PROXY", value: normalizedUrl, source, reason },
-    { name: "HTTPS_PROXY", value: normalizedUrl, source, reason },
-    { name: "ALL_PROXY", value: normalizedUrl, source, reason },
-    { name: "NO_PROXY", value: DEFAULT_PROVIDER_NO_PROXY, source, reason },
+    { name: "HTTP_PROXY", value: normalizedUrl, source, reason, recordValue: false },
+    { name: "HTTPS_PROXY", value: normalizedUrl, source, reason, recordValue: false },
+    { name: "ALL_PROXY", value: normalizedUrl, source, reason, recordValue: false },
+    { name: "NO_PROXY", value: DEFAULT_PROVIDER_NO_PROXY, source, reason, recordValue: false },
   ];
 }
 

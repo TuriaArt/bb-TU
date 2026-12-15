@@ -31,10 +31,8 @@ import {
 } from "@bb/shared-ui/settings-section";
 import { ProviderIcon } from "@/components/plugin/ProviderIcon";
 import { useSetProviderEnabled } from "@/hooks/mutations/provider-mutations";
-import {
-  useSystemProviderCatalog,
-  useSystemProviders,
-} from "@/hooks/queries/system-queries";
+import { useSystemProviders } from "@/hooks/queries/system-queries";
+import { useSystemProviderCatalog } from "@/hooks/queries/system-settings-queries";
 import {
   SETTINGS_DROPDOWN_CONTENT_CLASS,
   SETTINGS_DROPDOWN_TRIGGER_CLASS,
@@ -506,13 +504,7 @@ export function ProvidersSettingsSection({
 
   return (
     <>
-      <SettingsSection
-        title={t("settings.providers.title", "Providers")}
-        description={t(
-          "settings.providers.description",
-          "Choose which agents you use in BB. Drag to reorder them in provider pickers.",
-        )}
-      >
+      <SettingsSection>
         {providersQuery.isPending ? (
           <p className="text-sm text-muted-foreground">
             {t("settings.providers.loading", "Loading providers…")}

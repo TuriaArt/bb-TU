@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "@bb/i18n/react";
 import { Button } from "../button";
+import { ActivityMotion } from "../activity-motion";
 import { Icon, type IconName } from "../icon";
 import {
   Tooltip,
@@ -74,7 +75,12 @@ export function ResourceInstallControl({
     >
       {pending ? (
         <span className="inline-flex items-center justify-center gap-1.5">
-          <Icon name="Loading" className="size-3.5 animate-spin" aria-hidden />
+          <ActivityMotion
+            motion="spin"
+            icon="Loading"
+            iconClassName="size-3.5"
+            aria-hidden
+          />
           {presentation === "label" ? resolvedPendingLabel : null}
         </span>
       ) : (
