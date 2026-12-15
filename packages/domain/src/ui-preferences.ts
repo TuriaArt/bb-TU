@@ -1,5 +1,8 @@
 import { z } from "zod";
 import {
+  bentoAttentionModeSchema,
+} from "./bento/attention-modes.js";
+import {
   BENTO_MEDIA_DATA_URL_MAX_LENGTH,
   BENTO_MEDIA_MAP_MAX_ENTRIES,
   BENTO_NOTES_ITEM_TEXT_MAX_LENGTH,
@@ -272,6 +275,7 @@ export const UI_PREFERENCE_KEYS = [
   "bento.sessionStage",
   "bento.pinnedArtifacts",
   "bento.officeBriefing",
+  "bento.attentionMode",
 ] as const;
 export type UiPreferenceKey = (typeof UI_PREFERENCE_KEYS)[number];
 const uiPreferenceKeySchema = z.enum(UI_PREFERENCE_KEYS);
@@ -497,6 +501,11 @@ export const uiPreferenceDefinitions = {
     bentoOfficeBriefingSchema.nullable(),
     null,
     "Proactive Chief-of-Staff Office briefing summary, highlights, and linked bb-harness thread/automation metadata.",
+  ),
+  "bento.attentionMode": defineUiPreference(
+    bentoAttentionModeSchema,
+    "default",
+    "Active non-destructive Bento attention mode (default, triage, focus, review, mobile-remote).",
   ),
 } as const satisfies Record<UiPreferenceKey, UiPreferenceDefinition>;
 

@@ -114,6 +114,10 @@ bb bento layout preset <code|ops|studio|hybrid> --project <id> --json
 bb bento notes show --scope office --json
 bb bento notes add "Проверить релиз" --project <id> --json
 bb bento notes toggle 1 --project <id> --json
+
+bb bento mode list --json
+bb bento mode get --json
+bb bento mode set <default|triage|focus|review|mobile-remote> --json
 ```
 
 ### Workspace Blueprints (`bb bento blueprint`)
