@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findBuiltinWorkspaceBlueprint } from "@bb/domain/bento";
@@ -157,6 +157,7 @@ describe("bento blueprints CLI & widget scaffolder", () => {
       'import { sprintPulseWidget } from "./sprint-pulse.js";',
     );
 
+    appendFileSync(first.filePath, "\nexport const custom = true;\n");
     const second = await scaffoldCustomBentoWidget({
       id: "sprint-pulse",
       template: "kpi-pulse",
@@ -167,6 +168,21 @@ describe("bento blueprints CLI & widget scaffolder", () => {
       install: false,
     });
 
+    expect(readFileSync(first.filePath, "utf8")).toContain(
+      "export const custom",
+    );
+    await scaffoldCustomBentoWidget({
+      id: "sprint-pulse",
+      template: "kpi-pulse",
+      title: "Пульс",
+      scopes: ["project"],
+      dir: tempDir,
+      install: false,
+      projectIds: ["proj_2", "proj_1"],
+    });
+    const merged = readFileSync(first.filePath, "utf8");
+    expect(merged).toContain('projectIds: ["proj_1","proj_2"]');
+    expect(merged).toContain("export const custom");
     expect(second.indexUpdated).toBe(false);
     const indexAfterSecond = readFileSync(indexPath, "utf8");
     expect(indexAfterSecond).toBe(indexAfterFirst);
@@ -191,7 +207,7 @@ describe("bento blueprints CLI & widget scaffolder", () => {
     expect(report.recommendations.mcp).toEqual(["linear"]);
     expect(report.customWidget.status).toBe("planned");
     expect(setPreference).not.toHaveBeenCalled();
-    expect(callRpc).toHaveBeenCalledTimes(1); // only connections.list
+    expect(callRpc).toHaveBeenCalledTimes(1);
   });
 
   it("applies layout, roles, memory, matched MCP, and scaffolded widget", async () => {

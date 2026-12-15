@@ -74,6 +74,7 @@ import { PluginsOverview } from "@/components/plugin/PluginsOverview";
 import { PluginDetailPaneView } from "@/views/ToolsView";
 import { SETTINGS_PLUGIN_ROUTE_PATH } from "@/lib/route-paths";
 import { PluginSettingsPage } from "@/components/plugin/PluginSettings";
+import { SpeechSettingsSection } from "@/components/settings/SpeechSettingsSection";
 import { VoiceInputSettingsSection } from "@/components/settings/VoiceInputSettingsSection";
 import { AiServicesSettingsSection } from "@/components/settings/AiServicesSettingsSection";
 import { CommunitySettingsSection } from "@/components/settings/CommunitySettingsSection";
@@ -234,8 +235,16 @@ const THEME_PREFERENCE_OPTIONS: ReadonlyArray<{
   labelKey: TranslationKey;
   value: ThemePreference;
 }> = [
-  { label: "System", labelKey: "settings.appearance.theme.system", value: "system" },
-  { label: "Light", labelKey: "settings.appearance.theme.light", value: "light" },
+  {
+    label: "System",
+    labelKey: "settings.appearance.theme.system",
+    value: "system",
+  },
+  {
+    label: "Light",
+    labelKey: "settings.appearance.theme.light",
+    value: "light",
+  },
   { label: "Dark", labelKey: "settings.appearance.theme.dark", value: "dark" },
 ];
 
@@ -272,15 +281,47 @@ const FAVICON_COLOR_OPTIONS: ReadonlyArray<{
   labelKey: TranslationKey;
   value: FaviconColorPreference;
 }> = [
-  { label: "Default", labelKey: "settings.appearance.favicon.default", value: "default" },
+  {
+    label: "Default",
+    labelKey: "settings.appearance.favicon.default",
+    value: "default",
+  },
   { label: "Red", labelKey: "settings.appearance.favicon.red", value: "red" },
-  { label: "Orange", labelKey: "settings.appearance.favicon.orange", value: "orange" },
-  { label: "Yellow", labelKey: "settings.appearance.favicon.yellow", value: "yellow" },
-  { label: "Green", labelKey: "settings.appearance.favicon.green", value: "green" },
-  { label: "Teal", labelKey: "settings.appearance.favicon.teal", value: "teal" },
-  { label: "Blue", labelKey: "settings.appearance.favicon.blue", value: "blue" },
-  { label: "Purple", labelKey: "settings.appearance.favicon.purple", value: "purple" },
-  { label: "Pink", labelKey: "settings.appearance.favicon.pink", value: "pink" },
+  {
+    label: "Orange",
+    labelKey: "settings.appearance.favicon.orange",
+    value: "orange",
+  },
+  {
+    label: "Yellow",
+    labelKey: "settings.appearance.favicon.yellow",
+    value: "yellow",
+  },
+  {
+    label: "Green",
+    labelKey: "settings.appearance.favicon.green",
+    value: "green",
+  },
+  {
+    label: "Teal",
+    labelKey: "settings.appearance.favicon.teal",
+    value: "teal",
+  },
+  {
+    label: "Blue",
+    labelKey: "settings.appearance.favicon.blue",
+    value: "blue",
+  },
+  {
+    label: "Purple",
+    labelKey: "settings.appearance.favicon.purple",
+    value: "purple",
+  },
+  {
+    label: "Pink",
+    labelKey: "settings.appearance.favicon.pink",
+    value: "pink",
+  },
 ];
 
 const FAVICON_COLOR_LABEL_KEYS: Record<
@@ -288,14 +329,26 @@ const FAVICON_COLOR_LABEL_KEYS: Record<
   { defaultMessage: string; key: TranslationKey }
 > = {
   blue: { defaultMessage: "Blue", key: "settings.appearance.favicon.blue" },
-  default: { defaultMessage: "Default", key: "settings.appearance.favicon.default" },
+  default: {
+    defaultMessage: "Default",
+    key: "settings.appearance.favicon.default",
+  },
   green: { defaultMessage: "Green", key: "settings.appearance.favicon.green" },
-  orange: { defaultMessage: "Orange", key: "settings.appearance.favicon.orange" },
+  orange: {
+    defaultMessage: "Orange",
+    key: "settings.appearance.favicon.orange",
+  },
   pink: { defaultMessage: "Pink", key: "settings.appearance.favicon.pink" },
-  purple: { defaultMessage: "Purple", key: "settings.appearance.favicon.purple" },
+  purple: {
+    defaultMessage: "Purple",
+    key: "settings.appearance.favicon.purple",
+  },
   red: { defaultMessage: "Red", key: "settings.appearance.favicon.red" },
   teal: { defaultMessage: "Teal", key: "settings.appearance.favicon.teal" },
-  yellow: { defaultMessage: "Yellow", key: "settings.appearance.favicon.yellow" },
+  yellow: {
+    defaultMessage: "Yellow",
+    key: "settings.appearance.favicon.yellow",
+  },
 };
 
 const SETTINGS_DROPDOWN_TRIGGER_CLASS =
@@ -749,7 +802,10 @@ function ManagedBranchPrefixSetting({
         aria-label={label}
         aria-invalid={!valid}
         disabled={disabled}
-        placeholder={t("settings.general.branchPrefix.placeholder", "No prefix")}
+        placeholder={t(
+          "settings.general.branchPrefix.placeholder",
+          "No prefix",
+        )}
         className={cn(
           "h-8 font-mono text-xs",
           !valid && "border-destructive focus-visible:ring-destructive",
@@ -1812,6 +1868,7 @@ export function SettingsView() {
         <CliCommandSettingsSection />
         <CliSkillsSettingsSection />
         <VoiceInputSettingsSection />
+        <SpeechSettingsSection />
         <PrivacySettingsSection
           telemetryEnabled={generalSettings.telemetryEnabled}
           onTelemetryEnabledChange={(enabled) =>

@@ -603,7 +603,6 @@ describe("power-aware orchestration", () => {
       reason: "4 of 4 running on host host-a",
     });
 
-    // Explicit override always takes precedence over power-aware scaling
     await harness.behavior.callRpc("setConfiguration", {
       globalLimit: null,
       hostOverrides: [{ hostId: "host-a", limit: 6 }],

@@ -8,15 +8,15 @@ import {
 } from "@bb/domain/bento";
 import { Icon } from "@bb/shared-ui/icon";
 import "@bb/shared-ui/icon-extended";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@bb/shared-ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { bentoAttentionModeAtom } from "@/lib/bento/attention-modes";
 
-export function BentoAttentionModePicker({ className }: { className?: string }) {
+export function BentoAttentionModePicker({
+  className,
+}: {
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [activeMode, setActiveMode] = useAtom(bentoAttentionModeAtom);
   const activeSpec = getBentoAttentionModeSpec(activeMode);
@@ -36,7 +36,6 @@ export function BentoAttentionModePicker({ className }: { className?: string }) 
           type="button"
           data-testid="bento-attention-mode-trigger"
           aria-label={`Режим внимания: ${activeSpec.label}`}
-          title={`Режим внимания: ${activeSpec.label} (⌥⇧${activeSpec.shortcutDigit})`}
           className={cn(
             "bb-bento-pressable inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs font-medium",
             isNonDefault
@@ -65,7 +64,7 @@ export function BentoAttentionModePicker({ className }: { className?: string }) 
           <span className="text-xs font-semibold text-foreground">
             Режим внимания
           </span>
-          <span className="text-[11px] tabular-nums text-muted-foreground">
+          <span className="text-2xs tabular-nums text-muted-foreground">
             ⌥⇧0–4
           </span>
         </div>
@@ -98,7 +97,7 @@ export function BentoAttentionModePicker({ className }: { className?: string }) 
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[13px] font-medium text-foreground">
+                        <span className="text-xs font-medium text-foreground">
                           {spec.label}
                         </span>
                         {selected ? (
@@ -109,12 +108,12 @@ export function BentoAttentionModePicker({ className }: { className?: string }) 
                           />
                         ) : null}
                       </div>
-                      <p className="text-[11px] leading-snug text-muted-foreground">
+                      <p className="text-2xs leading-snug text-muted-foreground">
                         {spec.description}
                       </p>
                     </div>
                   </div>
-                  <kbd className="mt-0.5 shrink-0 rounded border border-border/70 bg-surface-raised px-1 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                  <kbd className="mt-0.5 shrink-0 rounded border border-border/70 bg-surface-raised px-1 py-0.5 font-mono text-2xs tabular-nums text-muted-foreground">
                     ⌥⇧{spec.shortcutDigit}
                   </kbd>
                 </button>
@@ -122,7 +121,7 @@ export function BentoAttentionModePicker({ className }: { className?: string }) 
             );
           })}
         </ul>
-        <p className="mt-2 border-t border-border/50 px-2 pt-2 text-[11px] leading-snug text-muted-foreground">
+        <p className="mt-2 border-t border-border/50 px-2 pt-2 text-2xs leading-snug text-muted-foreground">
           Ваша раскладка сохранена — выбор «Обычный» вернёт её без изменений.
         </p>
       </PopoverContent>

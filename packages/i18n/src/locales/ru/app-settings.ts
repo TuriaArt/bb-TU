@@ -135,7 +135,8 @@ export const ruAppSettings = {
   "settings.general.links.title": "Ссылки",
   "settings.general.inAppBrowser.label":
     "Открывать ссылки во встроенном браузере",
-  "settings.general.inAppBrowser.description": "Открывать веб-ссылки внутри bb.",
+  "settings.general.inAppBrowser.description":
+    "Открывать веб-ссылки внутри bb.",
   "settings.general.rewriteLocalhost.label": "Переписывать localhost-ссылки",
   "settings.general.terminals.title": "Терминалы",
   "settings.general.terminalCopyOnSelect.label": "Копировать при выделении",
@@ -199,8 +200,7 @@ export const ruAppSettings = {
     "Показывать изображения во встроенных визуализациях удалённо",
   "settings.experiments.inlineVisEmbedAssets.description":
     "Встроенные визуализации HTML-файлов включают в себя изображения, стили, скрипты и медиафайлы, на которые они ссылаются, чтобы они загружались при работе с bb через bb connect. Страница с большим количеством или размером файлов открывается дольше.",
-  "settings.experiments.replyToThreads.label":
-    "Ответ сразу в несколько тредов",
+  "settings.experiments.replyToThreads.label": "Ответ сразу в несколько тредов",
   "settings.experiments.replyToThreads.description":
     "Выделите треды в боковой панели и выберите «Ответить в N тредов», чтобы отправить одно сообщение сразу во все из одного поля ввода. Работающие треды поставят его в очередь или примут сразу согласно вашей настройке отправки.",
   "settings.experiments.bbHarness.label": "bb harness",
@@ -285,7 +285,8 @@ export const ruAppSettings = {
   "settings.aiServices.testing": "Проверка…",
   "settings.aiServices.test": "Проверить",
   "settings.aiServices.threadTitle.label": "Заголовки тредов",
-  "settings.aiServices.threadTitle.hint": "Имена веток формируются из заголовка.",
+  "settings.aiServices.threadTitle.hint":
+    "Имена веток формируются из заголовка.",
   "settings.aiServices.threadTitle.off":
     "Для заголовка используется начало промпта.",
   "settings.aiServices.commitMessage.label": "Сообщения коммитов",
@@ -294,7 +295,8 @@ export const ruAppSettings = {
   "settings.aiServices.commitMessage.off":
     "Для коммитов используется «bb: automated commit».",
   "settings.aiServices.voice.label": "Голосовой ввод",
-  "settings.aiServices.voice.hint": "Расшифровывает речь с микрофона в поле ввода.",
+  "settings.aiServices.voice.hint":
+    "Расшифровывает речь с микрофона в поле ввода.",
   "settings.aiServices.voice.off": "Скрывает кнопку микрофона.",
 
   "settings.archived.title": "Архив тредов",
@@ -326,14 +328,16 @@ export const ruAppSettings = {
   "settings.browser.refresh": "Обновить",
   "settings.browser.desktopOnly": "Доступно только в десктопном приложении BB.",
   "settings.browser.loading": "Загрузка…",
-  "settings.browser.empty": "На этой машине не найдено поддерживаемых браузеров.",
+  "settings.browser.empty":
+    "На этой машине не найдено поддерживаемых браузеров.",
   "settings.browser.cliHintPrefix": "Также через CLI:",
   "settings.browser.cliHintAnd": "и",
   "settings.browser.checkError": "Не удалось проверить установленные браузеры.",
   "settings.browser.importedAt": "импортировано {time}",
   "settings.browser.showDetails": "Показать подробности",
   "settings.browser.toastImported": "Импортировано {cookies} из {name}",
-  "settings.browser.toastNone": "Из {name} не было импортировано ни одного cookie",
+  "settings.browser.toastNone":
+    "Из {name} не было импортировано ни одного cookie",
   "settings.browser.readError": "Не удалось прочитать cookies из {name}.",
   "settings.browser.cookiesCount.one": "{formattedCount} cookie",
   "settings.browser.cookiesCount.few": "{formattedCount} cookies",
@@ -348,10 +352,11 @@ export const ruAppSettings = {
   "settings.browser.andMore.few": "и ещё {count}",
   "settings.browser.andMore.many": "и ещё {count}",
   "settings.browser.andMore.other": "и ещё {count}",
-  "settings.browser.status.running":
-    "Запущен · закройте {name} для импорта",
-  "settings.browser.status.needsFullDiskAccess": "Требуется полный доступ к диску",
-  "settings.browser.status.needsKeychainApproval": "Требуется доступ к Keychain",
+  "settings.browser.status.running": "Запущен · закройте {name} для импорта",
+  "settings.browser.status.needsFullDiskAccess":
+    "Требуется полный доступ к диску",
+  "settings.browser.status.needsKeychainApproval":
+    "Требуется доступ к Keychain",
   "settings.browser.status.keychainMissing":
     "Ключ шифрования не найден в Keychain",
   "settings.browser.status.unavailable": "Недоступно",
@@ -360,7 +365,8 @@ export const ruAppSettings = {
   "settings.browser.action.recheck": "Проверить снова",
   "settings.browser.action.grant": "Предоставить доступ…",
   "settings.browser.action.import": "Импортировать…",
-  "settings.browser.details.imported": "{profileName} · импортировано {cookies}",
+  "settings.browser.details.imported":
+    "{profileName} · импортировано {cookies}",
   "settings.browser.details.skipped.one": "{formattedCount} пропущен",
   "settings.browser.details.skipped.few": "{formattedCount} пропущено",
   "settings.browser.details.skipped.many": "{formattedCount} пропущено",
@@ -446,7 +452,8 @@ export const ruAppSettings = {
   "settings.cliSkills.installedMachines.many": "Установлено на {count} машинах",
   "settings.cliSkills.installedMachines.other":
     "Установлено на {count} машинах",
-  "settings.cliSkills.installedPartial": "Установлено на {installed} из {total}",
+  "settings.cliSkills.installedPartial":
+    "Установлено на {installed} из {total}",
   "settings.cliSkills.totalMachines.one": "{count} машины",
   "settings.cliSkills.totalMachines.few": "{count} машин",
   "settings.cliSkills.totalMachines.many": "{count} машин",
@@ -496,7 +503,8 @@ export const ruAppSettings = {
   "settings.keyboard.unassigned": "Не назначено",
   "settings.keyboard.unassignedLower": "не назначено",
   "settings.keyboard.pressKeys": "Нажмите клавиши",
-  "settings.keyboard.errorNonModifier": "Нажмите клавишу, отличную от модификатора.",
+  "settings.keyboard.errorNonModifier":
+    "Нажмите клавишу, отличную от модификатора.",
   "settings.keyboard.errorModifierRequired":
     "Используйте Command, Control или Alt вместе с клавишей.",
   "settings.keyboard.recordingAria":
@@ -633,12 +641,10 @@ export const ruAppSettings = {
   "settings.env.auto.overrideAria": "Переопределить GH_TOKEN",
   "settings.env.auto.switchAria": "Автоматический GH_TOKEN",
   "settings.env.auto.scope": "Автоматически",
-  "settings.env.auto.overridden":
-    "Переопределено переменной GH_TOKEN ниже.",
+  "settings.env.auto.overridden": "Переопределено переменной GH_TOKEN ниже.",
   "settings.env.auto.notLoggedIn":
     "Вход в GitHub не выполнен. Запустите gh auth login на сервере или добавьте собственный GH_TOKEN.",
-  "settings.env.auto.loggedInBefore":
-    "Передаётся на другие машины с помощью",
+  "settings.env.auto.loggedInBefore": "Передаётся на другие машины с помощью",
   "settings.env.auto.loggedInAfter":
     ". Основная машина использует локальную аутентификацию Git.",
   "settings.env.auto.disabled":
@@ -701,7 +707,8 @@ export const ruAppSettings = {
   "settings.marketplaces.removing": "Удаление…",
   "settings.marketplaces.disabledStatus":
     "Отключён. Не обновляется, его плагины скрыты",
-  "settings.marketplaces.lastRefreshFailed": "Ошибка последнего обновления: {error}",
+  "settings.marketplaces.lastRefreshFailed":
+    "Ошибка последнего обновления: {error}",
   "settings.marketplaces.neverRefreshed": "Ещё не обновлялся",
   "settings.marketplaces.refreshedAt": "Обновлён {date}",
   "settings.marketplaces.addedToast": "Добавлен {name}",
@@ -881,7 +888,8 @@ export const ruAppSettings = {
   "settings.providers.fastTier.label": "Разрешить более быстрые тарифы сервиса",
   "settings.providers.fastTier.description":
     "Отключите, чтобы использовать стандартный тариф для всех новых запусков, включая сообщения из очереди и автоматизации.",
-  "settings.providers.idleTimeout.label": "Освобождать неактивные сессии агентов",
+  "settings.providers.idleTimeout.label":
+    "Освобождать неактивные сессии агентов",
   "settings.providers.idleTimeout.description":
     "Останавливать агентов, простаивающих дольше указанного времени, для освобождения памяти. Треды сохраняют историю и продолжаются при следующем сообщении. Проверка каждые 5 минут.",
   "settings.providers.idleTimeout.asap": "Сразу",
@@ -917,8 +925,7 @@ export const ruAppSettings = {
   "settings.updates.checkButton": "Проверить",
   "settings.updates.checkDesktopAria": "Проверить релизы десктопа",
   "settings.updates.retryDesktopAria": "Повторить проверку релизов десктопа",
-  "settings.updates.checkingDesktop":
-    "Проверка наличия новой версии десктопа…",
+  "settings.updates.checkingDesktop": "Проверка наличия новой версии десктопа…",
   "settings.updates.desktopUnchecked":
     "Обновления десктопа ещё не проверялись.",
   "settings.updates.desktopCheckFailed":
@@ -944,7 +951,8 @@ export const ruAppSettings = {
   "settings.updates.lastUpdateFailed": "Последнее обновление не удалось",
   "settings.updates.viewFailedAria": "Открыть детали ошибки обновления bb",
   "settings.updates.viewDetailsTooltip": "Подробнее",
-  "settings.updates.skippedUntilNewer": "Пропущено до выхода более новой версии",
+  "settings.updates.skippedUntilNewer":
+    "Пропущено до выхода более новой версии",
   "settings.updates.builtInUpdater": "Встроенное обновление",
   "settings.updates.viewLogAria": "Открыть лог обновления {name}",
   "settings.updates.viewLogTooltip": "Открыть лог",
@@ -988,11 +996,10 @@ export const ruAppSettings = {
   "settings.updates.nothingAll.one": "На всех {count} машине обновлений нет.",
   "settings.updates.nothingAll.few": "На всех {count} машинах обновлений нет.",
   "settings.updates.nothingAll.many": "На всех {count} машинах обновлений нет.",
-  "settings.updates.nothingAll.other": "На всех {count} машинах обновлений нет.",
-  "settings.updates.nothingConnected.one":
-    "На {count} машине обновлений нет.",
-  "settings.updates.nothingConnected.few":
-    "На {count} машинах обновлений нет.",
+  "settings.updates.nothingAll.other":
+    "На всех {count} машинах обновлений нет.",
+  "settings.updates.nothingConnected.one": "На {count} машине обновлений нет.",
+  "settings.updates.nothingConnected.few": "На {count} машинах обновлений нет.",
   "settings.updates.nothingConnected.many":
     "На {count} машинах обновлений нет.",
   "settings.updates.nothingConnected.other":
@@ -1005,9 +1012,12 @@ export const ruAppSettings = {
   "settings.updates.updateAll": "Обновить все",
   "settings.updates.updateAllTooltip": "Обновить все",
   "settings.updates.updateAllCliAria.one": "Обновить {count} CLI-инструмент",
-  "settings.updates.updateAllCliAria.few": "Обновить все {count} CLI-инструмента",
-  "settings.updates.updateAllCliAria.many": "Обновить все {count} CLI-инструментов",
-  "settings.updates.updateAllCliAria.other": "Обновить все {count} CLI-инструментов",
+  "settings.updates.updateAllCliAria.few":
+    "Обновить все {count} CLI-инструмента",
+  "settings.updates.updateAllCliAria.many":
+    "Обновить все {count} CLI-инструментов",
+  "settings.updates.updateAllCliAria.other":
+    "Обновить все {count} CLI-инструментов",
   "settings.updates.retryAll": "Повторить все",
   "settings.updates.retryAllAria.one": "Обновить {count} машину сейчас",
   "settings.updates.retryAllAria.few": "Обновить все {count} машины сейчас",
@@ -1029,11 +1039,13 @@ export const ruAppSettings = {
   "settings.updates.showMachines": "Показать машины",
   "settings.updates.showAll": "Показать все",
   "settings.updates.pluginsTitle": "Плагины",
-  "settings.updates.bulkPluginActionsAria": "Массовые действия обновления плагинов",
+  "settings.updates.bulkPluginActionsAria":
+    "Массовые действия обновления плагинов",
   "settings.updates.updateAllPluginsAria.one": "Обновить {count} плагин",
   "settings.updates.updateAllPluginsAria.few": "Обновить все {count} плагина",
   "settings.updates.updateAllPluginsAria.many": "Обновить все {count} плагинов",
-  "settings.updates.updateAllPluginsAria.other": "Обновить все {count} плагинов",
+  "settings.updates.updateAllPluginsAria.other":
+    "Обновить все {count} плагинов",
   "settings.updates.noTrackedPlugins":
     "Ни один установленный плагин не отслеживает обновления.",
   "settings.updates.nothingToUpdatePlugins.one":
@@ -1055,7 +1067,8 @@ export const ruAppSettings = {
   "settings.updates.retryingOnHost": "Повтор обновления на {name}",
   "settings.updates.requestedFallbackHost": "выбранной машине",
   "settings.updates.retryingOnHosts.one": "Повтор обновления на {count} машине",
-  "settings.updates.retryingOnHosts.few": "Повтор обновления на {count} машинах",
+  "settings.updates.retryingOnHosts.few":
+    "Повтор обновления на {count} машинах",
   "settings.updates.retryingOnHosts.many":
     "Повтор обновления на {count} машинах",
   "settings.updates.retryingOnHosts.other":
@@ -1073,8 +1086,10 @@ export const ruAppSettings = {
   "settings.updates.state.offline": "Не в сети",
 
   "settings.updates.releaseNotes.newCommits.one": "{count} новый коммит в main",
-  "settings.updates.releaseNotes.newCommits.few": "{count} новых коммита в main",
-  "settings.updates.releaseNotes.newCommits.many": "{count} новых коммитов в main",
+  "settings.updates.releaseNotes.newCommits.few":
+    "{count} новых коммита в main",
+  "settings.updates.releaseNotes.newCommits.many":
+    "{count} новых коммитов в main",
   "settings.updates.releaseNotes.newCommits.other":
     "{count} новых коммитов в main",
   "settings.updates.releaseNotes.andMore.one": "и ещё {count}",
@@ -1138,7 +1153,8 @@ export const ruAppSettings = {
     "{count} машин требуют внимания",
   "machines.settings.attention.offlineItem": "Не в сети",
   "machines.settings.attention.cleanupFailed": "Ошибка очистки",
-  "machines.settings.attention.cleanupFailedReason": "Ошибка очистки: {message}",
+  "machines.settings.attention.cleanupFailedReason":
+    "Ошибка очистки: {message}",
   "machines.settings.aboutServerAria": "О сервере bb",
   "machines.settings.howConnectTitle": "Как подключаются машины",
   "machines.settings.howConnectBody":
@@ -1146,8 +1162,7 @@ export const ruAppSettings = {
   "machines.settings.moveServerHintBefore":
     "Чтобы перенести сервер на другую машину, откройте меню ⋯ у нужной машины ниже и выберите",
   "machines.settings.moveServerHintAction": "Перенести сервер сюда",
-  "machines.settings.toastRetryUpdate":
-    "Запрошен повтор обновления для {name}",
+  "machines.settings.toastRetryUpdate": "Запрошен повтор обновления для {name}",
   "machines.settings.toastSuspended": "Машина {name} приостановлена",
   "machines.settings.toastResumed": "Машина {name} возобновлена",
   "machines.settings.toastRetryCleanup":
@@ -1331,8 +1346,7 @@ export const ruAppSettings = {
     "Не удалось подтвердить переключение на {name}",
   "machines.serverMoveOverlay.title.waiting": "Запуск сервера на {name}…",
   "machines.serverMoveOverlay.title.redirecting": "Сервер перенесён на {name}",
-  "machines.serverMoveOverlay.title.reconnecting":
-    "Переподключение к {name}…",
+  "machines.serverMoveOverlay.title.reconnecting": "Переподключение к {name}…",
   "machines.serverMoveOverlay.title.abandonedSwitch": "Перенос сервера прерван",
   "machines.serverMoveOverlay.title.cancelled": "Перенос сервера отменён",
   "machines.serverMoveOverlay.title.failed":
@@ -1340,8 +1354,7 @@ export const ruAppSettings = {
   "machines.serverMoveOverlay.title.stopped": "Перенос сервера остановлен",
   "machines.serverMoveOverlay.desc.switching":
     "Все машины и приложения переключаются на {name}. Сейчас перенос уже нельзя отменить.",
-  "machines.serverMoveOverlay.desc.copying":
-    "bb копирует сервер на {name}.",
+  "machines.serverMoveOverlay.desc.copying": "bb копирует сервер на {name}.",
   "machines.serverMoveOverlay.desc.recovery":
     "{name} не подтвердил перехват управления, поэтому этот сервер остаётся запущенным в режиме только для чтения. bb продолжает проверку и завершит перенос, как только {name} ответит.",
   "machines.serverMoveOverlay.desc.waitingActivating":

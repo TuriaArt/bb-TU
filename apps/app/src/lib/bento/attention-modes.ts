@@ -57,7 +57,9 @@ export function resolveAttentionModeFromHotkey(
   return DIGIT_TO_MODE.get(event.code) ?? null;
 }
 
-function parseModeFromEventDetail(detail: unknown): BentoAttentionModeId | null {
+function parseModeFromEventDetail(
+  detail: unknown,
+): BentoAttentionModeId | null {
   if (typeof detail === "string") {
     return parseBentoAttentionMode(detail);
   }

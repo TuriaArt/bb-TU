@@ -138,9 +138,11 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export async function resolveBlueprintSource(
-  idOrFile: string,
-): Promise<{ blueprint: BentoWorkspaceBlueprint; source: "builtin" | "local"; filePath?: string }> {
+export async function resolveBlueprintSource(idOrFile: string): Promise<{
+  blueprint: BentoWorkspaceBlueprint;
+  source: "builtin" | "local";
+  filePath?: string;
+}> {
   const builtin = findBuiltinWorkspaceBlueprint(idOrFile);
   if (builtin) {
     return { blueprint: builtin, source: "builtin" };
@@ -493,7 +495,9 @@ export async function exportWorkspaceBlueprint(
         description: role.tagline ?? "",
         icon: role.icon ?? "User",
         instructions: role.instructions ?? "",
-        ...(role.skills && role.skills.length > 0 ? { skills: role.skills } : {}),
+        ...(role.skills && role.skills.length > 0
+          ? { skills: role.skills }
+          : {}),
         providerId: role.providerId ?? null,
         modelId: role.modelId ?? null,
       }));
@@ -566,7 +570,9 @@ function parseScopesOption(raw: string): ("office" | "project")[] {
   const scopes: ("office" | "project")[] = [];
   for (const part of parts) {
     if (part !== "office" && part !== "project") {
-      throw new Error(`Invalid scope '${part}'. Expected 'project' or 'office'.`);
+      throw new Error(
+        `Invalid scope '${part}'. Expected 'project' or 'office'.`,
+      );
     }
     if (!scopes.includes(part)) {
       scopes.push(part);
@@ -588,7 +594,9 @@ export function registerBentoBlueprintCommands(
 
   blueprint
     .command("list")
-    .description("List built-in blueprints and local .bb/blueprint.json if present")
+    .description(
+      "List built-in blueprints and local .bb/blueprint.json if present",
+    )
     .option("--cwd <dir>", "Working directory to check for .bb/blueprint.json")
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -617,7 +625,9 @@ export function registerBentoBlueprintCommands(
   blueprint
     .command("show")
     .description("Show a workspace blueprint manifest by id or file path")
-    .addArgument(new Argument("<id-or-file>", "Built-in blueprint id or JSON file path"))
+    .addArgument(
+      new Argument("<id-or-file>", "Built-in blueprint id or JSON file path"),
+    )
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (idOrFile: string, opts: JsonOutputOptions) => {
@@ -629,8 +639,12 @@ export function registerBentoBlueprintCommands(
 
   blueprint
     .command("scaffold-widget")
-    .description("Generate a custom Bento widget in ~/.bb/bento-widgets and register it")
-    .addArgument(new Argument("<id>", "Widget slug id (^[a-z][a-z0-9-]{1,40}$)"))
+    .description(
+      "Generate a custom Bento widget in ~/.bb/bento-widgets and register it",
+    )
+    .addArgument(
+      new Argument("<id>", "Widget slug id (^[a-z][a-z0-9-]{1,40}$)"),
+    )
     .requiredOption("--title <title>", "Widget title")
     .option("--description <text>", "Widget description")
     .addOption(
@@ -638,7 +652,11 @@ export function registerBentoBlueprintCommands(
         .choices(["kpi-pulse", "checklist-board", "links-hub"])
         .default("kpi-pulse"),
     )
-    .option("--scope <scope>", "Comma-separated scopes: project, office", "project")
+    .option(
+      "--scope <scope>",
+      "Comma-separated scopes: project, office",
+      "project",
+    )
     .option("--project <id>", "Optional project id filter")
     .option("--dir <path>", "Target extension plugin directory")
     .option("--build", "Build and reload user-bento-widgets after scaffolding")
@@ -665,7 +683,9 @@ export function registerBentoBlueprintCommands(
               : {}),
             template: opts.template,
             scopes: parseScopesOption(opts.scope),
-            ...(opts.project !== undefined ? { projectIds: [opts.project] } : {}),
+            ...(opts.project !== undefined
+              ? { projectIds: [opts.project] }
+              : {}),
             ...(opts.dir !== undefined ? { dir: opts.dir } : {}),
             ...(opts.build ? { install: true, serverUrl: getUrl() } : {}),
             bbVersion: resolveBbCliVersion(),
@@ -682,10 +702,15 @@ export function registerBentoBlueprintCommands(
   blueprint
     .command("apply")
     .description("Apply a workspace blueprint to a project")
-    .addArgument(new Argument("<id-or-file>", "Built-in blueprint id or JSON file path"))
+    .addArgument(
+      new Argument("<id-or-file>", "Built-in blueprint id or JSON file path"),
+    )
     .option("--project <id>", "Project ID (defaults to current thread project)")
     .option("--with-widget", "Scaffold and attach the blueprint custom widget")
-    .option("--dir <path>", "Target extension plugin directory for --with-widget")
+    .option(
+      "--dir <path>",
+      "Target extension plugin directory for --with-widget",
+    )
     .option("--dry-run", "Preview actions without mutating BB state")
     .option("--json", "Print machine-readable JSON output")
     .action(
@@ -747,7 +772,9 @@ export function registerBentoBlueprintCommands(
 
   blueprint
     .command("export")
-    .description("Export current project Bento layout, roles, MCP and memory as a blueprint")
+    .description(
+      "Export current project Bento layout, roles, MCP and memory as a blueprint",
+    )
     .option("--project <id>", "Project ID (defaults to current thread project)")
     .option("--out <file>", "Write blueprint JSON to file instead of stdout")
     .option("--id <slug>", "Override exported blueprint id")
@@ -773,7 +800,11 @@ export function registerBentoBlueprintCommands(
           if (opts.out) {
             const outPath = resolve(opts.out);
             await mkdir(dirname(outPath), { recursive: true });
-            await writeFile(outPath, `${JSON.stringify(exported, null, 2)}\n`, "utf8");
+            await writeFile(
+              outPath,
+              `${JSON.stringify(exported, null, 2)}\n`,
+              "utf8",
+            );
             const payload = { filePath: outPath, blueprint: exported };
             if (outputJson(opts, payload)) return;
             console.log(`Exported blueprint '${exported.id}' to ${outPath}`);

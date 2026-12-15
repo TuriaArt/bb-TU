@@ -1,3 +1,4 @@
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ThreadListEntry } from "@bb/domain";
@@ -55,6 +56,8 @@ export function BentoConflictRadarWidget({
     fileConflicts,
     sharedEnvironmentRisks,
     totalRiskCount,
+    isError,
+    isLoading,
     isFetching,
     refetch,
   } = useProjectConflictRadar(projectId, threads);
@@ -75,7 +78,7 @@ export function BentoConflictRadarWidget({
     void refetch();
   }, [refetch]);
 
-  if (totalRiskCount === 0) {
+  if (isError || isLoading || totalRiskCount === 0) {
     return (
       <div
         data-testid="bento-conflict-radar-empty"
@@ -83,17 +86,25 @@ export function BentoConflictRadarWidget({
       >
         <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-border/75 bg-background/30 px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="size-2 shrink-0 rounded-full bg-success"
-            />
-            <Icon
-              name="Check"
-              className="size-3.5 shrink-0 text-success"
-              aria-hidden="true"
-            />
+            {!isError && !isLoading && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full bg-success"
+                />
+                <Icon
+                  name="Check"
+                  className="size-3.5 shrink-0 text-success"
+                  aria-hidden="true"
+                />
+              </>
+            )}
             <span className="truncate text-xs text-muted-foreground">
-              Пересечений файлов между сессиями не обнаружено
+              {isError
+                ? "Не удалось проверить Git"
+                : isLoading
+                  ? "Проверяем Git…"
+                  : "Пересечений файлов между сессиями не обнаружено"}
             </span>
           </div>
           <button
@@ -101,12 +112,13 @@ export function BentoConflictRadarWidget({
             onClick={handleRefresh}
             disabled={isFetching}
             aria-label="Обновить радар конфликтов"
-            title="Обновить радар конфликтов"
             className="bb-bento-pressable inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/75 bg-background/50 text-muted-foreground hover:bg-state-hover hover:text-foreground disabled:opacity-50"
           >
-            <Icon
-              name="RotateCcw"
-              className={cn("size-3.5", isFetching && "animate-spin")}
+            <ActivityMotion
+              motion="spin"
+              active={isFetching}
+              icon="RotateCcw"
+              className="size-3.5"
               aria-hidden="true"
             />
           </button>
@@ -132,12 +144,13 @@ export function BentoConflictRadarWidget({
           onClick={handleRefresh}
           disabled={isFetching}
           aria-label="Обновить радар конфликтов"
-          title="Обновить радар конфликтов"
-          className="bb-bento-pressable inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/75 bg-background/50 px-2 text-[11px] font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground disabled:opacity-50"
+          className="bb-bento-pressable inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/75 bg-background/50 px-2 text-2xs font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground disabled:opacity-50"
         >
-          <Icon
-            name="RotateCcw"
-            className={cn("size-3", isFetching && "animate-spin")}
+          <ActivityMotion
+            motion="spin"
+            active={isFetching}
+            icon="RotateCcw"
+            className="size-3"
             aria-hidden="true"
           />
           <span className="bb-bento-hide-narrow">Обновить</span>
@@ -162,11 +175,11 @@ export function BentoConflictRadarWidget({
                   Общая рабочая директория
                 </span>
               </div>
-              <span className="shrink-0 rounded-full border border-destructive/40 bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-destructive">
+              <span className="shrink-0 rounded-full border border-destructive/40 bg-destructive/15 px-1.5 py-0.5 text-2xs font-medium leading-none text-destructive">
                 Высокий
               </span>
             </div>
-            <p className="text-[11px] leading-snug text-muted-foreground">
+            <p className="text-2xs leading-snug text-muted-foreground">
               Активные сессии работают в одной директории и могут перезаписать
               файлы друг друга.
             </p>
@@ -176,7 +189,7 @@ export function BentoConflictRadarWidget({
                   key={thread.id}
                   type="button"
                   onClick={() => handleOpenThread(thread)}
-                  className="bb-bento-pressable inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-destructive/30 bg-background/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-state-hover"
+                  className="bb-bento-pressable inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-destructive/30 bg-background/60 px-2 py-0.5 text-2xs font-medium text-foreground hover:bg-state-hover"
                 >
                   <span className="truncate">{formatThreadLabel(thread)}</span>
                 </button>
@@ -200,7 +213,7 @@ export function BentoConflictRadarWidget({
               </span>
               <span
                 className={cn(
-                  "shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none",
+                  "shrink-0 rounded-full border px-1.5 py-0.5 text-2xs font-medium leading-none",
                   conflict.severity === "high"
                     ? "border-destructive/40 bg-destructive/15 text-destructive"
                     : "border-primary/40 bg-primary/15 text-primary",
@@ -215,7 +228,7 @@ export function BentoConflictRadarWidget({
                   key={thread.id}
                   type="button"
                   onClick={() => handleOpenThread(thread)}
-                  className="bb-bento-pressable inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-state-hover"
+                  className="bb-bento-pressable inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-border/75 bg-background/60 px-2 py-0.5 text-2xs font-medium text-foreground hover:bg-state-hover"
                 >
                   <span className="truncate">{formatThreadLabel(thread)}</span>
                 </button>

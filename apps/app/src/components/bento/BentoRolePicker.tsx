@@ -7,11 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@bb/shared-ui/dialog";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@bb/shared-ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { callPluginRpc } from "@/lib/plugin-sdk-hooks";
 
@@ -185,7 +181,9 @@ export function BentoRolePicker({
   }, []);
 
   const activeRole =
-    roles.find((r) => r.id === selectedRoleId) ?? roles[0] ?? DEFAULT_PROJECT_ROLES[0]!;
+    roles.find((r) => r.id === selectedRoleId) ??
+    roles[0] ??
+    DEFAULT_PROJECT_ROLES[0]!;
 
   const handleCreateCustomRole = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -263,7 +261,7 @@ export function BentoRolePicker({
             className={cn(
               "bb-bento-pressable inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border transition-colors",
               compact
-                ? "h-7 max-w-[130px] border-border/70 bg-surface-raised/80 px-2 text-[11px] font-medium"
+                ? "h-7 max-w-[130px] border-border/70 bg-surface-raised/80 px-2 text-2xs font-medium"
                 : "h-7 max-w-[160px] border-border bg-background/70 px-2 text-xs font-medium",
               activeRole.id !== UNIVERSAL_ROLE_ID
                 ? "border-primary/40 bg-primary/10 text-primary"
@@ -296,7 +294,7 @@ export function BentoRolePicker({
                 setOpen(false);
                 setEditorOpen(true);
               }}
-              className="bb-bento-pressable inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-[10.5px] font-medium text-primary hover:bg-primary/10"
+              className="bb-bento-pressable inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-2xs font-medium text-primary hover:bg-primary/10"
             >
               <Icon name="Plus" className="size-3" aria-hidden="true" />
               <span>Своя роль</span>
@@ -342,7 +340,7 @@ export function BentoRolePicker({
                         {role.name}
                       </div>
                       {role.tagline ? (
-                        <div className="line-clamp-1 text-[10.5px] text-muted-foreground">
+                        <div className="line-clamp-1 text-2xs text-muted-foreground">
                           {role.tagline}
                         </div>
                       ) : null}
@@ -352,10 +350,14 @@ export function BentoRolePicker({
                     <button
                       type="button"
                       title="Удалить роль"
-                      onClick={(e) => handleDeleteCustomRole(e, role.id)}
+                      onClick={(e) => void handleDeleteCustomRole(e, role.id)}
                       className="mt-0.5 shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive"
                     >
-                      <Icon name="Trash2" className="size-3" aria-hidden="true" />
+                      <Icon
+                        name="Trash2"
+                        className="size-3"
+                        aria-hidden="true"
+                      />
                     </button>
                   ) : null}
                 </div>
@@ -371,7 +373,7 @@ export function BentoRolePicker({
             <DialogTitle>Создать свою роль</DialogTitle>
           </DialogHeader>
           <form
-            onSubmit={handleCreateCustomRole}
+            onSubmit={(e) => void handleCreateCustomRole(e)}
             className="flex flex-col gap-3"
           >
             <div className="flex flex-col gap-1">

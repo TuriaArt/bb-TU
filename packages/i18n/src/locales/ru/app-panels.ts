@@ -37,8 +37,7 @@ export const ruAppPanels = {
   "providerCli.issue.updateNeededTitle": "Требуется обновление {displayName}",
   "providerCli.issue.newerReleaseAvailable":
     "{currentVersion}; доступна более новая версия",
-  "providerCli.issue.updateAvailableTitle":
-    "Доступно обновление {displayName}",
+  "providerCli.issue.updateAvailableTitle": "Доступно обновление {displayName}",
 
   "dialogs.addMachine.title": "Добавить машину",
   "dialogs.addMachine.description":
@@ -87,8 +86,7 @@ export const ruAppPanels = {
     "Удалить «{name}» и все его треды? Это действие необратимо.",
   "dialogs.projectDelete.confirm": "Удалить проект",
 
-  "dialogs.projectMachineSetup.title":
-    "Настроить {projectName} на {hostName}",
+  "dialogs.projectMachineSetup.title": "Настроить {projectName} на {hostName}",
   "dialogs.projectMachineSetup.descriptionRemote":
     "На {hostName} ещё нет этого проекта. Выберите способ добавить его — это нужно сделать один раз.",
   "dialogs.projectMachineSetup.descriptionFolder":
@@ -196,7 +194,8 @@ export const ruAppPanels = {
   "dialogs.remotePathBrowser.cancelNewFolderAriaLabel":
     "Отменить создание папки",
 
-  "dialogs.renameProject.emptyMessage": "Название проекта не может быть пустым.",
+  "dialogs.renameProject.emptyMessage":
+    "Название проекта не может быть пустым.",
   "dialogs.renameProject.title": "Переименовать проект",
   "dialogs.renameProject.description":
     "Выберите новое название для этого проекта.",
@@ -268,8 +267,7 @@ export const ruAppPanels = {
   "panels.browser.secureConnection": "Защищённое соединение",
   "panels.browser.insecureConnection": "Незащищённое соединение",
   "panels.browser.addressBar": "Адресная строка и поиск",
-  "panels.browser.addressBarShortcut":
-    "Адресная строка и поиск ({shortcut})",
+  "panels.browser.addressBarShortcut": "Адресная строка и поиск ({shortcut})",
   "panels.browser.openExternal": "Открыть во внешнем браузере",
   "panels.browser.desktopRequiredTitle":
     "Вкладки браузера работают только в десктопном приложении",
@@ -332,8 +330,7 @@ export const ruAppPanels = {
   "panels.filePreview.csvColumns.few": "{count} столбца",
   "panels.filePreview.csvColumns.many": "{count} столбцов",
   "panels.filePreview.csvColumns.other": "{count} столбцов",
-  "panels.filePreview.csvTruncatedBoth":
-    "Показаны первые {rows} и {columns}.",
+  "panels.filePreview.csvTruncatedBoth": "Показаны первые {rows} и {columns}.",
   "panels.filePreview.csvTruncatedRows": "Показаны первые {rows}.",
   "panels.filePreview.csvTruncatedColumns": "Показаны первые {columns}.",
   "panels.filePreview.emptyFile": "Файл пуст.",
@@ -342,8 +339,7 @@ export const ruAppPanels = {
   "panels.filePreview.refreshingFile": "Обновление файла",
   "panels.filePreview.refreshFile": "Обновить файл",
   "panels.filePreview.download": "Скачать",
-  "panels.filePreview.openInEditorShortcut":
-    "Открыть в редакторе ({shortcut})",
+  "panels.filePreview.openInEditorShortcut": "Открыть в редакторе ({shortcut})",
   "panels.filePreview.openInEditor": "Открыть в редакторе",
   "panels.filePreview.revealInFileManager": "Показать в {name}",
   "panels.filePreview.revealInExplorer": "Показать в Проводнике",
@@ -782,13 +778,15 @@ export const ruAppPanels = {
   "tools.pluginCapabilities.openSettings": "Открыть настройки",
   "tools.pluginCapabilities.reloading": "Перезагрузка…",
   "tools.pluginCapabilities.reload": "Перезагрузить",
-  "tools.pluginCapabilities.reloadFailedToast": "Не удалось перезагрузить плагин",
+  "tools.pluginCapabilities.reloadFailedToast":
+    "Не удалось перезагрузить плагин",
   "tools.pluginCapabilities.servicesAriaLabel": "Фоновые службы",
   "tools.pluginCapabilities.statusColumn": "Статус",
   "tools.pluginCapabilities.serviceColumn": "Служба",
   "tools.pluginCapabilities.nextRun": "Следующий запуск {date}",
   "tools.pluginDetail.copyMarketplaceLink": "Копировать ссылку на маркетплейс",
-  "tools.pluginDetail.marketplaceLinkCopied": "Ссылка на маркетплейс скопирована",
+  "tools.pluginDetail.marketplaceLinkCopied":
+    "Ссылка на маркетплейс скопирована",
   "tools.pluginDetail.copyMarketplaceLinkFailed":
     "Не удалось скопировать ссылку на маркетплейс.",
   "tools.pluginDetail.removeFromBb": "Удалить из bb",

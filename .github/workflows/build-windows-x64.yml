@@ -52,3 +52,8 @@ jobs:
             apps/desktop/release/*.blockmap
             apps/desktop/release/latest.yml
           if-no-files-found: error
+
+      - name: Verify first-run Silero setup and Russian WAV output
+        working-directory: apps/server
+        timeout-minutes: 15
+        run: node --conditions=source --import tsx scripts/smoke-speech.mjs

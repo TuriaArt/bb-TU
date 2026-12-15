@@ -287,7 +287,9 @@ describe("InlineVisDirective", () => {
     );
     expect(frameBox(iframe).style.height).toBe("224px");
     expect(slot.queryByRole("status")).toBeNull();
-    expect(slot.getByRole("button", { name: "Pin to Bento board" })).toBeTruthy();
+    expect(
+      slot.getByRole("button", { name: "Pin to Bento board" }),
+    ).toBeTruthy();
     expect(slot.queryByText("inline-vis")).toBeNull();
 
     const open = slot.getByRole("link", {
@@ -799,11 +801,15 @@ describe("pin to bento board", () => {
     };
     window.addEventListener("bb:bento-pin-inline-vis", listener);
 
-    const slot = renderSlot(app.messageDirectives[0]!, directiveProps({ file: "reports/chart.html" }), {
-      rpc: {
-        preparePreview: () => htmlPreview("reports/chart.html"),
+    const slot = renderSlot(
+      app.messageDirectives[0]!,
+      directiveProps({ file: "reports/chart.html" }),
+      {
+        rpc: {
+          preparePreview: () => htmlPreview("reports/chart.html"),
+        },
       },
-    });
+    );
 
     await findFrame(slot);
     const pinBtn = slot.getByRole("button", { name: "Pin to Bento board" });
@@ -846,7 +852,9 @@ describe("pin to bento board", () => {
       },
     );
 
-    const pinBtn = await slot.findByRole("button", { name: "Pin to Bento board" });
+    const pinBtn = await slot.findByRole("button", {
+      name: "Pin to Bento board",
+    });
     fireEvent.click(pinBtn);
 
     window.removeEventListener("bb:bento-pin-inline-vis", listener);

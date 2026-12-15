@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { z } from "zod";
 
 export const hostPowerStateSchema = z
@@ -12,8 +11,6 @@ export const hostPowerStateSchema = z
   .strict();
 
 export type HostPowerState = z.infer<typeof hostPowerStateSchema>;
-
-const PMSET_TIMEOUT_MS = 1_500;
 
 export function parseMacosBattery(pmsetBattOutput: string): {
   onBattery: boolean;
@@ -43,62 +40,6 @@ export function parseMacosThermal(pmsetThermOutput: string): {
   return {
     thermalState: cpuSpeedLimit < 100 ? "throttled" : "nominal",
     cpuSpeedLimit,
-  };
-}
-
-function runPmset(args: string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      "pmset",
-      args,
-      { timeout: PMSET_TIMEOUT_MS },
-      (error, stdout) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve(stdout);
-      },
-    );
-  });
-}
-
-export async function readHostPowerState(): Promise<HostPowerState> {
-  if (process.platform !== "darwin") {
-    return {
-      onBattery: false,
-      batteryPercent: null,
-      lowPowerMode: false,
-      thermalState: "nominal",
-      cpuSpeedLimit: null,
-    };
-  }
-
-  const [battResult, pmsetResult, thermResult] = await Promise.allSettled([
-    runPmset(["-g", "batt"]),
-    runPmset(["-g"]),
-    runPmset(["-g", "therm"]),
-  ]);
-
-  const battery =
-    battResult.status === "fulfilled"
-      ? parseMacosBattery(battResult.value)
-      : { onBattery: false, batteryPercent: null };
-  const lowPowerMode =
-    pmsetResult.status === "fulfilled"
-      ? parseMacosLowPowerMode(pmsetResult.value)
-      : false;
-  const thermal =
-    thermResult.status === "fulfilled"
-      ? parseMacosThermal(thermResult.value)
-      : { thermalState: "unknown" as const, cpuSpeedLimit: null };
-
-  return {
-    onBattery: battery.onBattery,
-    batteryPercent: battery.batteryPercent,
-    lowPowerMode,
-    thermalState: thermal.thermalState,
-    cpuSpeedLimit: thermal.cpuSpeedLimit,
   };
 }
 

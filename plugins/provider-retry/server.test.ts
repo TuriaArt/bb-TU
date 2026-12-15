@@ -868,7 +868,9 @@ describe("provider retry plugin", () => {
     });
 
     await host.harness.behavior.emitThreadEvent("turn.failed", failure());
-    expect(updatedModels).toEqual([{ threadId: THREAD_ID, model: "gpt-5-mini" }]);
+    expect(updatedModels).toEqual([
+      { threadId: THREAD_ID, model: "gpt-5-mini" },
+    ]);
     expect(host.retries).toHaveLength(1);
     expect(host.retries[0]?.reason).toBe("Model failover to gpt-5-mini");
 
@@ -876,14 +878,12 @@ describe("provider retry plugin", () => {
     expect(explained.exitCode).toBe(0);
     expect(explained.stdout).toContain("[failover: gpt-5 -> gpt-5-mini]");
 
-    // Second failure on the same requestId picks the next fallback model
     await host.harness.behavior.emitThreadEvent("turn.failed", failure());
     expect(updatedModels).toEqual([
       { threadId: THREAD_ID, model: "gpt-5-mini" },
       { threadId: THREAD_ID, model: "gpt-4.1" },
     ]);
 
-    // thread.idle resets triedModels
     await host.harness.behavior.emitThreadEvent("thread.idle", {
       thread: { id: THREAD_ID } as never,
       lastAssistantText: null,

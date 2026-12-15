@@ -504,7 +504,10 @@ export function buildSettingsSearchItems(
       return [
         {
           anchor: null,
-          context: translate("settings.search.pluginContext", "Plugin settings"),
+          context: translate(
+            "settings.search.pluginContext",
+            "Plugin settings",
+          ),
           icon,
           id: `plugin:${plugin.id}`,
           keywords: [plugin.id],

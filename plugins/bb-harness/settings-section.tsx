@@ -274,7 +274,9 @@ function SignInAttempt({
     return (
       <div className="space-y-2 pt-2">
         <p role="alert" className="text-xs text-destructive-text">
-          {startError ?? step?.error ?? tr("The sign-in did not finish.", "Вход не был завершён.")}
+          {startError ??
+            step?.error ??
+            tr("The sign-in did not finish.", "Вход не был завершён.")}
         </p>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
@@ -362,7 +364,10 @@ function SignInAttempt({
       {step.prompt === null || step.progress !== null ? (
         <Working>
           {step.progress ??
-            tr("Waiting for the sign-in to finish…", "Ожидание завершения входа…")}
+            tr(
+              "Waiting for the sign-in to finish…",
+              "Ожидание завершения входа…",
+            )}
         </Working>
       ) : null}
       <Button type="button" variant="ghost" size="sm" onClick={onClose}>
@@ -423,7 +428,10 @@ function KeyForm({
           autoComplete="off"
           spellCheck={false}
           placeholder={tr("API key", "API-ключ")}
-          aria-label={tr(`${provider.name} API key`, `API-ключ ${provider.name}`)}
+          aria-label={tr(
+            `${provider.name} API key`,
+            `API-ключ ${provider.name}`,
+          )}
         />
         <Button
           type="submit"
@@ -491,7 +499,10 @@ function RenameForm({
           onChange={(event) => setLabel(event.target.value)}
           maxLength={80}
           autoComplete="off"
-          aria-label={tr(`Name of ${account.label}`, `Название для ${account.label}`)}
+          aria-label={tr(
+            `Name of ${account.label}`,
+            `Название для ${account.label}`,
+          )}
           placeholder={tr("Work, Personal…", "Рабочий, личный…")}
         />
         <Button type="submit" variant="outline" disabled={busy}>
@@ -820,7 +831,10 @@ function AccountRow({
       title={named}
       meta={
         several
-          ? [provider.name, account.isDefault ? tr("Default", "Основной") : null]
+          ? [
+              provider.name,
+              account.isDefault ? tr("Default", "Основной") : null,
+            ]
           : undefined
       }
       description={description}
@@ -875,7 +889,10 @@ function AddingRow({
     setOpen({ provider: provider.id, adding: true, what: kind });
   return (
     <SettingsListItem
-      title={tr(`New ${provider.name} account`, `Новый аккаунт ${provider.name}`)}
+      title={tr(
+        `New ${provider.name} account`,
+        `Новый аккаунт ${provider.name}`,
+      )}
       control={
         mine === "add" ? (
           <div className="flex gap-2">

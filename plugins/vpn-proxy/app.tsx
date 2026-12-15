@@ -1,3 +1,4 @@
+import { isNonImeKey } from "@/lib/ime-keyboard";
 import { useEffect, useState } from "react";
 import {
   definePluginApp,
@@ -226,7 +227,7 @@ function VpnProxySettings() {
               if (error !== null) setError(null);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
+              if (isNonImeKey(event, "Enter")) {
                 event.preventDefault();
                 void runAction("bypass", () =>
                   rpc.call("updateRouting", { bypassDomains: bypassInput }),
@@ -280,7 +281,7 @@ function VpnProxySettings() {
               if (error !== null) setError(null);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && inputUrl.trim().length > 0) {
+              if (isNonImeKey(event, "Enter") && inputUrl.trim().length > 0) {
                 event.preventDefault();
                 void runAction("import", () =>
                   rpc.call("importSubscription", { input: inputUrl.trim() }),
@@ -308,9 +309,7 @@ function VpnProxySettings() {
               size="sm"
               disabled={isBusy}
               onClick={() =>
-                void runAction("refresh", () =>
-                  rpc.call("refreshSubscription"),
-                )
+                void runAction("refresh", () => rpc.call("refreshSubscription"))
               }
             >
               {busyAction === "refresh" ? "Обновление…" : "Обновить"}
@@ -357,9 +356,7 @@ function VpnProxySettings() {
           value={state.selectedNodeId ?? state.nodes[0]?.id ?? ""}
           onValueChange={(nodeId) => {
             if (isBusy) return;
-            void runAction("select", () =>
-              rpc.call("selectNode", { nodeId }),
-            );
+            void runAction("select", () => rpc.call("selectNode", { nodeId }));
           }}
         >
           <SettingsList>

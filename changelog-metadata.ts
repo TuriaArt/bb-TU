@@ -4,6 +4,10 @@ type ReleaseMeta = {
 };
 
 export const RELEASE_META: Record<string, ReleaseMeta> = {
+  "0.52.1": {
+    date: "December 15, 2026",
+    headline: "Russian read-aloud with automatic setup and Bento workspace improvements",
+  },
   "0.52.0": {
     date: "December 10, 2026",
     headline:

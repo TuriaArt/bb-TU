@@ -24,9 +24,9 @@ describe("bento workspace blueprints", () => {
       expect(findBuiltinWorkspaceBlueprint(bp.id)).toEqual(bp);
     }
 
-    const opsDispatcher = findBuiltinWorkspaceBlueprint("product-ops")?.roles.find(
-      (role) => role.id === "ops-dispatcher",
-    );
+    const opsDispatcher = findBuiltinWorkspaceBlueprint(
+      "product-ops",
+    )?.roles.find((role) => role.id === "ops-dispatcher");
     expect(opsDispatcher?.providerId).toBe("bb-harness");
   });
 

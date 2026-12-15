@@ -1,3 +1,4 @@
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAtom } from "jotai";
@@ -56,7 +57,10 @@ export function BentoOfficeBriefingWidget() {
     () => pulse.attentionThreads.slice(0, MAX_ATTENTION_ROWS),
     [pulse.attentionThreads],
   );
-  const remainingSlots = Math.max(0, MAX_ATTENTION_ROWS - attentionThreads.length);
+  const remainingSlots = Math.max(
+    0,
+    MAX_ATTENTION_ROWS - attentionThreads.length,
+  );
   const attentionTasks = useMemo(
     () => pulse.needsMeTasks.slice(0, remainingSlots),
     [pulse.needsMeTasks, remainingSlots],
@@ -127,7 +131,7 @@ export function BentoOfficeBriefingWidget() {
       className="flex min-h-0 flex-1 flex-col gap-2"
     >
       <div className="flex shrink-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs tabular-nums">
           <span className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/50 px-1.5 py-0.5 font-medium text-foreground">
             <span>Ждут решения:</span>
             <span>{decisionCount}</span>
@@ -159,12 +163,11 @@ export function BentoOfficeBriefingWidget() {
           data-testid="bento-briefing-refresh"
           className="bb-bento-pressable inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/60 bg-background/40 text-muted-foreground hover:bg-state-hover hover:text-foreground disabled:opacity-50"
         >
-          <Icon
-            name="ArrowReloadHorizontal"
-            className={cn(
-              "size-3.5",
-              signalsQuery.isFetching ? "animate-spin" : undefined,
-            )}
+          <ActivityMotion
+            motion="spin"
+            active={signalsQuery.isFetching}
+            icon="ArrowReloadHorizontal"
+            className="size-3.5"
             aria-hidden="true"
           />
         </button>
@@ -174,10 +177,10 @@ export function BentoOfficeBriefingWidget() {
         {briefing && (briefing.summary || briefing.highlights.length > 0) ? (
           <div className="rounded-lg border border-border/70 bg-background/40 px-2.5 py-2">
             <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
                 Сводка штаба
               </span>
-              <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
+              <div className="flex items-center gap-2 text-2xs tabular-nums text-muted-foreground">
                 <span>
                   {formatRelativeTime({ timestamp: briefing.updatedAt, now })}
                 </span>
@@ -221,7 +224,7 @@ export function BentoOfficeBriefingWidget() {
 
         {attentionThreads.length > 0 || attentionTasks.length > 0 ? (
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <span className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
               Требуют внимания
             </span>
             <ul className="bb-bento-row-list">
@@ -251,7 +254,7 @@ export function BentoOfficeBriefingWidget() {
                         <div className="truncate text-xs font-medium text-foreground">
                           {getThreadDisplayTitle(thread)}
                         </div>
-                        <div className="truncate text-[11px] text-muted-foreground">
+                        <div className="truncate text-2xs text-muted-foreground">
                           {projectName} ·{" "}
                           {kind === "pending" ? "Ждёт ответа" : "Готов"}
                         </div>
@@ -278,7 +281,7 @@ export function BentoOfficeBriefingWidget() {
                         <div className="truncate text-xs font-medium text-foreground">
                           {task.key}: {task.title}
                         </div>
-                        <div className="truncate text-[11px] text-muted-foreground">
+                        <div className="truncate text-2xs text-muted-foreground">
                           Задача · needs-me
                         </div>
                       </div>
@@ -302,7 +305,7 @@ export function BentoOfficeBriefingWidget() {
         {actionError ? (
           <div
             role="alert"
-            className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-surface-destructive px-2 py-1.5 text-[11px] text-destructive-text"
+            className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-surface-destructive px-2 py-1.5 text-2xs text-destructive-text"
           >
             <Icon
               name="AlertCircle"

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   machineEnvironmentSetSchema,
   machineEnvironmentDeleteSchema,
@@ -2467,6 +2468,27 @@ export const publicApiRoutes = {
         systemUsageLimitsQuerySchema,
       ),
       response: jsonResponse<ProviderUsageResponse>(),
+    }),
+    speechSetup: defineRoute({
+      path: "/system/speech-setup",
+      method: "post",
+      request: jsonRequest<EmptyInput, { start: boolean }>(
+        z.object({ start: z.boolean() }),
+      ),
+      response: jsonResponse<{
+        ready: boolean;
+        busy: boolean;
+        failed: boolean;
+        stage: string;
+      }>(),
+    }),
+    speech: defineRoute({
+      path: "/system/speech",
+      method: "post",
+      request: jsonRequest<EmptyInput, { text: string }>(
+        z.object({ text: z.string().trim().min(1).max(320) }),
+      ),
+      response: jsonResponse<{ audio: string }>(),
     }),
     voiceTranscription: defineRoute({
       path: "/system/voice-transcription",

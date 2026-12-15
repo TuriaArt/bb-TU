@@ -155,9 +155,8 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
   const xray = new XrayManager(baseDir);
   const serverProxy = new ServerProxyController();
 
-  const stored = await bb.storage.kv.get<Partial<PersistedVpnState>>(
-    STORAGE_KEY,
-  );
+  const stored =
+    await bb.storage.kv.get<Partial<PersistedVpnState>>(STORAGE_KEY);
   let state: PersistedVpnState = {
     ...DEFAULT_PERSISTED_STATE,
     ...(stored ?? {}),
@@ -229,7 +228,9 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
   async function startSelectedNode(): Promise<void> {
     const node = getSelectedNode();
     if (!node) {
-      throw new Error("No server selected. Import a subscription or key first.");
+      throw new Error(
+        "No server selected. Import a subscription or key first.",
+      );
     }
     const gen = ++runGeneration;
     state.selectedNodeId = node.id;
@@ -278,7 +279,6 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
     }
   }
 
-  // Contribute local proxy env to all AI providers while enabled (auto-starting Xray if needed)
   bb.providers.experimental_contributeEnv("*", async () => {
     const ready = await ensureRunningIfEnabled();
     if (!ready) return [];
@@ -288,7 +288,11 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
       { name: "HTTP_PROXY", value: proxyUrl, reason },
       { name: "HTTPS_PROXY", value: proxyUrl, reason },
       { name: "ALL_PROXY", value: proxyUrl, reason },
-      { name: "NO_PROXY", value: buildNoProxyValue(state.bypassDomains), reason },
+      {
+        name: "NO_PROXY",
+        value: buildNoProxyValue(state.bypassDomains),
+        reason,
+      },
     ];
   });
 
@@ -413,7 +417,6 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
     },
   });
 
-  // Restore previous connection on startup if enabled
   if (state.enabled && getSelectedNode() !== null) {
     void startSelectedNode().catch((error: unknown) => {
       bb.log.warn(

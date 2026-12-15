@@ -91,7 +91,9 @@ vi.mock("@/hooks/queries/sidebar-navigation-query", () => ({
           id: "proj_alpha",
           kind: "project",
           name: "Alpha Studio",
-          sources: [{ type: "local_path", hostId: "host_1", path: "/tmp/alpha" }],
+          sources: [
+            { type: "local_path", hostId: "host_1", path: "/tmp/alpha" },
+          ],
           threads: [
             {
               id: "thr_pending",
@@ -279,7 +281,9 @@ describe("BentoOrchestratorWidget", () => {
     expect(request.input[0].text).toContain("Оркестратор проекта");
     expect(request.input[0].text).toContain("bb thread spawn --parent-self");
     expect(request.input[0].text).toContain("bb bento layout show/add/remove");
-    expect(request.input[0].text).toContain("bb bento init-extensions --install");
+    expect(request.input[0].text).toContain(
+      "bb bento init-extensions --install",
+    );
     expect(request.input[0].text).toContain("bb-workspace-architect");
     expect(request.input[1].text).toBe("Проверь статус проекта");
 
@@ -346,7 +350,9 @@ describe("BentoOrchestratorWidget", () => {
     await waitFor(() => {
       expect(sendMessageMutateAsyncMock).toHaveBeenCalledWith({
         id: "thr_orch_office",
-        input: [{ type: "text", text: "Собери сводку за сегодня", mentions: [] }],
+        input: [
+          { type: "text", text: "Собери сводку за сегодня", mentions: [] },
+        ],
         mode: "auto",
         model: "gpt-5.4",
         executionInputSources: { model: "explicit" },
@@ -382,7 +388,11 @@ describe("BentoOrchestratorWidget", () => {
       <QueryWrapper>
         <Provider store={store}>
           <MemoryRouter>
-            <BentoOrchestratorWidget scope="project" projectId="proj_alpha" rows={2} />
+            <BentoOrchestratorWidget
+              scope="project"
+              projectId="proj_alpha"
+              rows={2}
+            />
           </MemoryRouter>
         </Provider>
       </QueryWrapper>,
@@ -508,10 +518,14 @@ describe("BentoOrchestratorWidget", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getAllByTestId("bento-orchestrator-attachment-item")).toHaveLength(1);
+      expect(
+        screen.getAllByTestId("bento-orchestrator-attachment-item"),
+      ).toHaveLength(1);
     });
 
-    const droppedFile = new File(["img2"], "dropped.png", { type: "image/png" });
+    const droppedFile = new File(["img2"], "dropped.png", {
+      type: "image/png",
+    });
     fireEvent.drop(screen.getByTestId("bento-orchestrator-form"), {
       dataTransfer: {
         types: ["Files"],
@@ -520,13 +534,18 @@ describe("BentoOrchestratorWidget", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getAllByTestId("bento-orchestrator-attachment-item")).toHaveLength(2);
+      expect(
+        screen.getAllByTestId("bento-orchestrator-attachment-item"),
+      ).toHaveLength(2);
     });
 
-    // Remove the second attachment and send with only the first image
-    const removeButtons = screen.getAllByTestId("bento-orchestrator-attachment-remove");
+    const removeButtons = screen.getAllByTestId(
+      "bento-orchestrator-attachment-remove",
+    );
     fireEvent.click(removeButtons[1]!);
-    expect(screen.getAllByTestId("bento-orchestrator-attachment-item")).toHaveLength(1);
+    expect(
+      screen.getAllByTestId("bento-orchestrator-attachment-item"),
+    ).toHaveLength(1);
 
     fireEvent.click(screen.getByTestId("bento-orchestrator-send"));
 
@@ -605,7 +624,10 @@ describe("BentoOrchestratorWidget", () => {
     useThreadCreationOptionsReturnMock.mockReturnValue({
       selectedProviderId: "bb-harness",
       selectedModel: "claude-sonnet-4-6",
-      activeModel: { model: "claude-sonnet-4-6", displayName: "Claude Sonnet 4.6" },
+      activeModel: {
+        model: "claude-sonnet-4-6",
+        displayName: "Claude Sonnet 4.6",
+      },
       reasoningLevel: "medium",
       permissionMode: "full",
       serviceTier: "fast",
@@ -619,12 +641,15 @@ describe("BentoOrchestratorWidget", () => {
           placement: "server",
           pluginId: "bb-harness",
           strings: {
-            signInHint: "Sign in to a provider in Settings -> Plugins -> bb harness",
+            signInHint:
+              "Sign in to a provider in Settings -> Plugins -> bb harness",
           },
         },
       ],
       providerOptions: [{ value: "bb-harness", label: "bb harness" }],
-      modelOptions: [{ value: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" }],
+      modelOptions: [
+        { value: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" },
+      ],
       moreModelOptions: [],
       isLoadingModels: false,
       modelLoadFailed: false,
@@ -648,9 +673,7 @@ describe("BentoOrchestratorWidget", () => {
       </QueryWrapper>,
     );
 
-    expect(
-      screen.getByTestId("bento-orchestrator-server-badge"),
-    ).toBeDefined();
+    expect(screen.getByTestId("bento-orchestrator-server-badge")).toBeDefined();
 
     fireEvent.change(screen.getByTestId("bento-orchestrator-input"), {
       target: { value: "Собери статус по всем тредам" },
@@ -682,7 +705,12 @@ describe("BentoOrchestratorWidget", () => {
       executionInputSources: {},
       environmentSelectionValue: "provider:project-checkout",
       providers: [
-        { id: "codex", displayName: "Codex", placement: "local", pluginId: "codex" },
+        {
+          id: "codex",
+          displayName: "Codex",
+          placement: "local",
+          pluginId: "codex",
+        },
         {
           id: "bb-harness",
           displayName: "bb harness",
@@ -722,7 +750,9 @@ describe("BentoOrchestratorWidget", () => {
 
     expect(setSelectedProviderIdMock).toHaveBeenCalledWith("bb-harness");
     expect(
-      screen.getByTestId("bento-orchestrator-role-trigger").getAttribute("title"),
+      screen
+        .getByTestId("bento-orchestrator-role-trigger")
+        .getAttribute("title"),
     ).toContain("Офисный диспетчер");
   });
 
@@ -745,7 +775,8 @@ describe("BentoOrchestratorWidget", () => {
           placement: "server",
           pluginId: "bb-harness",
           strings: {
-            signInHint: "Sign in to a provider in Settings -> Plugins -> bb harness",
+            signInHint:
+              "Sign in to a provider in Settings -> Plugins -> bb harness",
           },
         },
       ],
@@ -805,9 +836,9 @@ describe("BentoOrchestratorWidget", () => {
     const voiceButton = screen.getByTestId("bento-orchestrator-voice");
     expect(voiceButton).toBeDefined();
     fireEvent.click(voiceButton);
-    expect(screen.getByTestId("bento-orchestrator-error").textContent).toContain(
-      "Голосовой ввод",
-    );
+    expect(
+      screen.getByTestId("bento-orchestrator-error").textContent,
+    ).toContain("Голосовой ввод");
 
     const swarmTrigger = screen.getByTestId("bento-orchestrator-swarm-trigger");
     expect(

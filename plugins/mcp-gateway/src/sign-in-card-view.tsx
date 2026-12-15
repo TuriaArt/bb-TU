@@ -190,7 +190,10 @@ export function SignInCard({
               target="_blank"
               rel="noreferrer"
             >
-              {tr("Open the sign-in page again", "Открыть страницу входа снова")}
+              {tr(
+                "Open the sign-in page again",
+                "Открыть страницу входа снова",
+              )}
             </a>
             {" · "}
             <button

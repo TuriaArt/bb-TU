@@ -1,6 +1,14 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,18 +65,21 @@ describe("BentoPinnedArtifactWidget", () => {
     });
 
     render(
-      <Provider store={store}>
-        <MemoryRouter>
-          <BentoPinnedArtifactWidget artifactId="art_1" />
-        </MemoryRouter>
-      </Provider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoPinnedArtifactWidget artifactId="art_1" />
+          </MemoryRouter>
+        </Provider>
+      </QueryClientProvider>,
     );
 
     const iframe = screen.getByTitle("Demo Chart") as HTMLIFrameElement;
     expect(iframe.tagName).toBe("IFRAME");
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
     expect(iframe.getAttribute("sandbox")).not.toContain("allow-same-origin");
-    expect(iframe.getAttribute("srcdoc")).toBe("<h1>Revenue</h1>");
+    expect(iframe.getAttribute("srcdoc")).toContain("<h1>Revenue</h1>");
+    expect(iframe.getAttribute("srcdoc")).toContain("default-src 'none'");
   });
 
   it("updates auto-refresh interval and unpins artifact + removes layout tile", async () => {
@@ -96,23 +107,49 @@ describe("BentoPinnedArtifactWidget", () => {
     store.set(bentoLayoutsAtom, {
       "project:proj_1": {
         desktop: [
-          { id: `tile-${widgetId}`, widgetId, x: 1, y: 1, w: 4, h: 2, order: 0 },
+          {
+            id: `tile-${widgetId}`,
+            widgetId,
+            x: 1,
+            y: 1,
+            w: 4,
+            h: 2,
+            order: 0,
+          },
         ],
         tablet: [
-          { id: `tile-${widgetId}`, widgetId, x: 1, y: 1, w: 3, h: 2, order: 0 },
+          {
+            id: `tile-${widgetId}`,
+            widgetId,
+            x: 1,
+            y: 1,
+            w: 3,
+            h: 2,
+            order: 0,
+          },
         ],
         mobile: [
-          { id: `tile-${widgetId}`, widgetId, x: 1, y: 1, w: 2, h: 2, order: 0 },
+          {
+            id: `tile-${widgetId}`,
+            widgetId,
+            x: 1,
+            y: 1,
+            w: 2,
+            h: 2,
+            order: 0,
+          },
         ],
       },
     });
 
     render(
-      <Provider store={store}>
-        <MemoryRouter>
-          <BentoPinnedArtifactWidget artifactId="art_file_1" />
-        </MemoryRouter>
-      </Provider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoPinnedArtifactWidget artifactId="art_file_1" />
+          </MemoryRouter>
+        </Provider>
+      </QueryClientProvider>,
     );
 
     await waitFor(() => {
@@ -121,9 +158,9 @@ describe("BentoPinnedArtifactWidget", () => {
 
     const select = screen.getByLabelText("Автообновление") as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "60" } });
-    expect(store.get(bentoPinnedArtifactsAtom).art_file_1?.autoRefreshSeconds).toBe(
-      60,
-    );
+    expect(
+      store.get(bentoPinnedArtifactsAtom).art_file_1?.autoRefreshSeconds,
+    ).toBe(60);
 
     const unpinBtn = screen.getByRole("button", { name: "Открепить артефакт" });
     fireEvent.click(unpinBtn);
@@ -139,9 +176,11 @@ describe("BentoPinnedArtifactWidget", () => {
     const store = createStore();
 
     render(
-      <Provider store={store}>
-        <BridgeHost />
-      </Provider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <Provider store={store}>
+          <BridgeHost />
+        </Provider>
+      </QueryClientProvider>,
     );
 
     const detail: BentoPinInlineVisEventDetail = {
@@ -166,17 +205,16 @@ describe("BentoPinnedArtifactWidget", () => {
 
     const widgetId = makePinnedArtifactWidgetId(id);
     const scopeLayout = store.get(bentoLayoutsAtom)["project:proj_alpha"];
-    expect(scopeLayout?.desktop?.filter((t) => t.widgetId === widgetId)).toHaveLength(
-      1,
-    );
-    expect(scopeLayout?.tablet?.filter((t) => t.widgetId === widgetId)).toHaveLength(
-      1,
-    );
-    expect(scopeLayout?.mobile?.filter((t) => t.widgetId === widgetId)).toHaveLength(
-      1,
-    );
+    expect(
+      scopeLayout?.desktop?.filter((t) => t.widgetId === widgetId),
+    ).toHaveLength(1);
+    expect(
+      scopeLayout?.tablet?.filter((t) => t.widgetId === widgetId),
+    ).toHaveLength(1);
+    expect(
+      scopeLayout?.mobile?.filter((t) => t.widgetId === widgetId),
+    ).toHaveLength(1);
 
-    // Dispatching the exact same artifact again updates it without duplicating tiles
     act(() => {
       window.dispatchEvent(
         new CustomEvent(BENTO_PIN_INLINE_VIS_EVENT, {

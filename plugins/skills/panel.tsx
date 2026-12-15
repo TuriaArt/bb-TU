@@ -76,7 +76,10 @@ export default function SkillsPanel({ subPath }: PluginNavPanelProps) {
           {page.kind === "not-found" ? (
             <ResourceListState
               state="empty"
-              message={t("tools.skillsLibrary.skillNotFound", "Skill not found.")}
+              message={t(
+                "tools.skillsLibrary.skillNotFound",
+                "Skill not found.",
+              )}
               layout="detail"
             />
           ) : (

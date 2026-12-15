@@ -180,7 +180,10 @@ export function SignInRow({
                   {phase.kind === "starting"
                     ? tr("Opening…", "Открытие…")
                     : signIn === null
-                      ? tr(`Sign in to ${connection.name}`, `Войти в ${connection.name}`)
+                      ? tr(
+                          `Sign in to ${connection.name}`,
+                          `Войти в ${connection.name}`,
+                        )
                       : tr("Sign in again", "Войти снова")}
                   <Icon name="ExternalLink" className="size-3.5" />
                 </Button>
@@ -212,7 +215,10 @@ export function SignInRow({
               target="_blank"
               rel="noreferrer"
             >
-              {tr("Open the sign-in page again", "Открыть страницу входа снова")}
+              {tr(
+                "Open the sign-in page again",
+                "Открыть страницу входа снова",
+              )}
             </a>
             {" · "}
             <button

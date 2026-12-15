@@ -39,16 +39,26 @@ function isRussianLocale(): boolean {
     }
   ).process;
   if (maybeProcess?.env?.VITEST) return false;
-  const metaEnv = (
-    import.meta as { env?: { VITEST?: unknown; MODE?: string } }
-  ).env;
+  const metaEnv = (import.meta as { env?: { VITEST?: unknown; MODE?: string } })
+    .env;
   if (metaEnv?.VITEST || metaEnv?.MODE === "test") return false;
   try {
-    const stored = globalThis.localStorage?.getItem("bb.locale")?.trim().toLowerCase();
-    if (stored === "en" || stored?.startsWith("en-") || stored?.startsWith("en_")) {
+    const stored = globalThis.localStorage
+      ?.getItem("bb.locale")
+      ?.trim()
+      .toLowerCase();
+    if (
+      stored === "en" ||
+      stored?.startsWith("en-") ||
+      stored?.startsWith("en_")
+    ) {
       return false;
     }
-    if (stored === "ru" || stored?.startsWith("ru-") || stored?.startsWith("ru_")) {
+    if (
+      stored === "ru" ||
+      stored?.startsWith("ru-") ||
+      stored?.startsWith("ru_")
+    ) {
       return true;
     }
     if (stored === "system") {
@@ -57,9 +67,7 @@ function isRussianLocale(): boolean {
         navigator.language?.toLowerCase().startsWith("ru") === true
       );
     }
-  } catch {
-    // Ignore storage access errors
-  }
+  } catch {}
   return true;
 }
 
@@ -67,7 +75,12 @@ function tr(en: string, ru: string): string {
   return isRussianLocale() ? ru : en;
 }
 
-function pluralRu(count: number, one: string, few: string, many: string): string {
+function pluralRu(
+  count: number,
+  one: string,
+  few: string,
+  many: string,
+): string {
   const abs = Math.abs(count) % 100;
   const mod10 = abs % 10;
   if (abs >= 11 && abs <= 14) return many;
@@ -318,7 +331,10 @@ function ReplyComposer({ threadIds }: { threadIds: readonly string[] }) {
   return (
     <>
       <DialogTitle className="sr-only">
-        {tr(`Reply to ${count}`, `Ответить в ${describeThreadCountAccusative(threadIds.length)}`)}
+        {tr(
+          `Reply to ${count}`,
+          `Ответить в ${describeThreadCountAccusative(threadIds.length)}`,
+        )}
       </DialogTitle>
       <DialogDescription className="sr-only">
         {tr(

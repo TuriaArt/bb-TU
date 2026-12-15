@@ -194,8 +194,7 @@ function formatHostLine(host: {
     host.availableParallelism === null
       ? "processors unknown"
       : `${host.availableParallelism} processors`;
-  const powerSuffix =
-    host.powerReason === null ? "" : `, ${host.powerReason}`;
+  const powerSuffix = host.powerReason === null ? "" : `, ${host.powerReason}`;
   return `${host.name}: ${source} (${processors}, ${host.status}${powerSuffix})`;
 }
 
@@ -621,9 +620,7 @@ export default async function concurrencyLimitPlugin(
                 updatedAt: Date.now(),
               });
             }
-          } catch {
-            // Do not block dispatch if power refresh fails or times out.
-          }
+          } catch {}
         }
       }
 

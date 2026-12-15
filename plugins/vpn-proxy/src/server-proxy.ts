@@ -1,13 +1,6 @@
-import {
-  Agent,
-  Dispatcher,
-  ProxyAgent,
-  setGlobalDispatcher,
-} from "undici";
+import { Agent, Dispatcher, ProxyAgent, setGlobalDispatcher } from "undici";
 
-export const GLOBAL_DISPATCHER_SYMBOL = Symbol.for(
-  "undici.globalDispatcher.1",
-);
+export const GLOBAL_DISPATCHER_SYMBOL = Symbol.for("undici.globalDispatcher.1");
 
 export const DEFAULT_NO_PROXY_ENTRIES = [
   "localhost",
@@ -39,10 +32,6 @@ const PROXY_ENV_KEYS = [
 
 type ProxyEnvKey = (typeof PROXY_ENV_KEYS)[number];
 
-/**
- * Splits a comma- or whitespace-separated NO_PROXY / bypassDomains string
- * into normalized, deduplicated entries without newlines or empty items.
- */
 export function parseBypassDomains(raw: string | undefined | null): string[] {
   if (!raw) return [];
   const seen = new Set<string>();
@@ -58,9 +47,6 @@ export function parseBypassDomains(raw: string | undefined | null): string[] {
   return result;
 }
 
-/**
- * Builds a deduplicated NO_PROXY string from defaults and optional extra entries.
- */
 export function buildNoProxyValue(
   extraNoProxy?: readonly string[] | string,
 ): string {
@@ -79,7 +65,9 @@ export function buildNoProxyValue(
   return merged.join(",");
 }
 
-function parseIpv4Octets(host: string): [number, number, number, number] | null {
+function parseIpv4Octets(
+  host: string,
+): [number, number, number, number] | null {
   const parts = host.split(".");
   if (parts.length !== 4) return null;
   const octets: number[] = [];
@@ -97,19 +85,18 @@ function isPrivateOrLocalIpv4(host: string): boolean {
   if (!octets) return false;
   const [a, b] = octets;
 
-  // 0.0.0.0/8 ("this" network, includes 0.0.0.0)
   if (a === 0) return true;
-  // 127.0.0.0/8 (loopback)
+
   if (a === 127) return true;
-  // 10.0.0.0/8 (RFC1918)
+
   if (a === 10) return true;
-  // 172.16.0.0/12 (RFC1918)
+
   if (a === 172 && b >= 16 && b <= 31) return true;
-  // 192.168.0.0/16 (RFC1918)
+
   if (a === 192 && b === 168) return true;
-  // 169.254.0.0/16 (link-local)
+
   if (a === 169 && b === 254) return true;
-  // 100.64.0.0/10 (CGNAT / Tailscale)
+
   if (a === 100 && b >= 64 && b <= 127) return true;
 
   return false;
@@ -133,7 +120,6 @@ function parseIpv6Groups(rawHost: string): number[] | null {
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i]!;
       if (token.includes(".")) {
-        // Embedded IPv4 only valid at the very end
         if (i !== tokens.length - 1) return null;
         const ipv4 = parseIpv4Octets(token);
         if (!ipv4) return null;
@@ -172,7 +158,6 @@ function isPrivateOrLocalIpv6(host: string): boolean {
     groups[3] === 0 &&
     groups[4] === 0;
 
-  // :: (unspecified) or ::1 (loopback)
   if (
     allZeroPrefix &&
     groups[5] === 0 &&
@@ -182,7 +167,6 @@ function isPrivateOrLocalIpv6(host: string): boolean {
     return true;
   }
 
-  // IPv4-mapped IPv6 ::ffff:0:0/96
   if (allZeroPrefix && groups[5] === 0xffff) {
     const a = (groups[6]! >> 8) & 0xff;
     const b = groups[6]! & 0xff;
@@ -191,12 +175,10 @@ function isPrivateOrLocalIpv6(host: string): boolean {
     return isPrivateOrLocalIpv4(`${a}.${b}.${c}.${d}`);
   }
 
-  // fc00::/7 (Unique Local Addresses: fc00..fdff)
   if ((groups[0]! & 0xfe00) === 0xfc00) {
     return true;
   }
 
-  // fe80::/10 (Link-local: fe80..febf)
   if ((groups[0]! & 0xffc0) === 0xfe80) {
     return true;
   }
@@ -216,7 +198,7 @@ function extractHostAndPort(originOrUrl: string | URL): ParsedOrigin | null {
   } else {
     let trimmed = originOrUrl.trim();
     if (!trimmed) return null;
-    // Strip IPv6 zone ID (e.g. fe80::1%en0 or [fe80::1%en0]:8080) before URL parsing
+
     trimmed = trimmed.replace(/%[a-zA-Z0-9._-]+(?=$|\]|\/)/, "");
     try {
       if (/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(trimmed)) {
@@ -226,7 +208,6 @@ function extractHostAndPort(originOrUrl: string | URL): ParsedOrigin | null {
         !trimmed.startsWith("[") &&
         trimmed.indexOf(":") !== trimmed.lastIndexOf(":")
       ) {
-        // Bare IPv6 address without brackets (e.g. "::1", "fe80::1")
         url = new URL(`http://[${trimmed}]`);
       } else {
         url = new URL(`http://${trimmed}`);
@@ -257,10 +238,7 @@ function extractHostAndPort(originOrUrl: string | URL): ParsedOrigin | null {
   return { hostname, port };
 }
 
-function matchNoProxyRule(
-  target: ParsedOrigin,
-  rawRule: string,
-): boolean {
+function matchNoProxyRule(target: ParsedOrigin, rawRule: string): boolean {
   const rule = rawRule.trim().toLowerCase();
   if (!rule) return false;
   if (rule === "*") return true;
@@ -298,27 +276,18 @@ function matchNoProxyRule(
   if (ruleHost.startsWith("*.")) {
     const suffix = ruleHost.slice(2);
     if (!suffix) return false;
-    return (
-      target.hostname === suffix || target.hostname.endsWith(`.${suffix}`)
-    );
+    return target.hostname === suffix || target.hostname.endsWith(`.${suffix}`);
   }
 
   if (ruleHost.startsWith(".")) {
     const suffix = ruleHost.slice(1);
     if (!suffix) return false;
-    return (
-      target.hostname === suffix || target.hostname.endsWith(`.${suffix}`)
-    );
+    return target.hostname === suffix || target.hostname.endsWith(`.${suffix}`);
   }
 
   return target.hostname === ruleHost;
 }
 
-/**
- * Returns true if requests to the given origin or URL should bypass the proxy
- * (strict split-tunneling for loopback, local/mDNS domains, RFC1918, link-local,
- * Tailscale/CGNAT, private/link-local IPv6, and user-configured NO_PROXY rules).
- */
 export function shouldBypassProxy(
   originOrUrl: string | URL,
   extraNoProxy?: readonly string[],
@@ -472,16 +441,16 @@ export class ServerProxyController {
     this.hasSnapshot = true;
   }
 
-  private async closeDispatcherSafely(dispatcher: Dispatcher | null): Promise<void> {
+  private async closeDispatcherSafely(
+    dispatcher: Dispatcher | null,
+  ): Promise<void> {
     if (!dispatcher) return;
     try {
       await dispatcher.close();
     } catch {
       try {
         await dispatcher.destroy();
-      } catch {
-        // Best-effort cleanup
-      }
+      } catch {}
     }
   }
 

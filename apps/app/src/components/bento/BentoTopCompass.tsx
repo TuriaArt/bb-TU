@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import "./bento.css";
 import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { PERSONAL_PROJECT_ID } from "@bb/domain";
 import { Icon } from "@bb/shared-ui/icon";
 import "@bb/shared-ui/icon-extended";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@bb/shared-ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@bb/shared-ui/tooltip";
@@ -133,14 +129,13 @@ export function BentoTopCompass() {
   const favoriteProjectIds = useAtomValue(bentoFavoriteProjectIdsAtom);
   const [layouts, setLayouts] = useAtom(bentoLayoutsAtom);
   const [projectPresets, setProjectPresets] = useAtom(bentoProjectPresetsAtom);
-  const [sessionStage, setSessionStage] = useAtom(bentoSessionStageAtom);
+  const setSessionStage = useSetAtom(bentoSessionStageAtom);
   const activeDevice = useAtomValue(bentoActiveDeviceAtom);
   const [previewDevice, setPreviewDevice] = useAtom(bentoPreviewDeviceAtom);
   const [composeProjectId] = useRootComposeProjectId();
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [projectSwitcherOpen, setProjectSwitcherOpen] = useState(false);
   useBentoAttentionModeHotkeys();
-  void sessionStage;
 
   const currentEditDevice: BentoDeviceProfile =
     isEditMode && previewDevice !== null ? previewDevice : activeDevice;
@@ -152,8 +147,14 @@ export function BentoTopCompass() {
     !isBentoComposeRoute &&
     !isProjectsIndexRoute &&
     matchPath(LEGACY_PROJECT_COMPOSE_ROUTE_PATH, location.pathname) !== null;
-  const pluginDetailMatch = matchPath("/plugins/:pluginId/*", location.pathname);
-  const pluginPanelMatch = matchPath(PLUGIN_PANEL_ROUTE_PATH, location.pathname);
+  const pluginDetailMatch = matchPath(
+    "/plugins/:pluginId/*",
+    location.pathname,
+  );
+  const pluginPanelMatch = matchPath(
+    PLUGIN_PANEL_ROUTE_PATH,
+    location.pathname,
+  );
   const isPluginRoute = pluginDetailMatch !== null;
   const isAnyPluginRoute =
     isPluginsRoutePath(location.pathname) || isPluginRoute;
@@ -166,7 +167,8 @@ export function BentoTopCompass() {
     : null;
 
   const isBentoCanvas =
-    bentoEnabled && ((isRootView && !isBentoComposeRoute) || isProjectBentoRoute);
+    bentoEnabled &&
+    ((isRootView && !isBentoComposeRoute) || isProjectBentoRoute);
   const isBentoSidebarHidden =
     bentoEnabled &&
     (isBentoCanvas ||
@@ -193,8 +195,6 @@ export function BentoTopCompass() {
   const isSidebarShowing = useIsSidebarShowing();
   const sidebarKeepsCollapsedRail = useSidebarKeepsCollapsedRail();
   const isFramed = useIsSidebarFramed();
-
-
 
   const activeProject = useMemo(() => {
     if (!effectiveProjectId || !sidebarData) return undefined;
@@ -294,9 +294,10 @@ export function BentoTopCompass() {
     projectId ? { projectId } : undefined,
   );
 
-  const activeScopeKey = isProjectBentoRoute && projectId
-    ? getProjectScopeKey(projectId)
-    : OFFICE_SCOPE_KEY;
+  const activeScopeKey =
+    isProjectBentoRoute && projectId
+      ? getProjectScopeKey(projectId)
+      : OFFICE_SCOPE_KEY;
 
   const activeCatalog: readonly BentoWidgetMeta[] = useMemo(() => {
     if (isProjectBentoRoute) {
@@ -517,7 +518,7 @@ export function BentoTopCompass() {
     >
       <div className="mb-1.5 flex items-center justify-between px-1">
         <span className="bb-bento-kicker">Переключить проект</span>
-        <span className="text-[11px] tabular-nums text-muted-foreground">
+        <span className="text-2xs tabular-nums text-muted-foreground">
           {projectSwitcherEntries.length}
         </span>
       </div>
@@ -558,11 +559,11 @@ export function BentoTopCompass() {
                         )}
                       />
                     )}
-                    <span className="truncate text-[13px] font-medium text-foreground">
+                    <span className="truncate text-xs font-medium text-foreground">
                       {entry.name}
                     </span>
                   </div>
-                  <span className="shrink-0 rounded bg-secondary/70 px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+                  <span className="shrink-0 rounded bg-secondary/70 px-1.5 py-0.5 text-2xs tabular-nums text-muted-foreground">
                     {entry.threadCount}
                   </span>
                 </button>
@@ -586,7 +587,7 @@ export function BentoTopCompass() {
       <nav
         aria-label="Навигация по уровням"
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-[13px] font-medium",
+          "flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-xs font-medium",
           usesDesktopChrome && MACOS_CHROME_CONTROL_NO_DRAG_CLASS,
         )}
       >
@@ -600,7 +601,11 @@ export function BentoTopCompass() {
                 onClick={() => void navigate(-1)}
                 className="bb-bento-pressable inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
               >
-                <Icon name="ArrowLeft" className="size-3.5" aria-hidden="true" />
+                <Icon
+                  name="ArrowLeft"
+                  className="size-3.5"
+                  aria-hidden="true"
+                />
               </button>
             </TooltipTrigger>
             <TooltipContent>Назад</TooltipContent>
@@ -614,7 +619,11 @@ export function BentoTopCompass() {
                 onClick={() => void navigate(1)}
                 className="bb-bento-pressable hidden size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground sm:inline-flex"
               >
-                <Icon name="ArrowRight" className="size-3.5" aria-hidden="true" />
+                <Icon
+                  name="ArrowRight"
+                  className="size-3.5"
+                  aria-hidden="true"
+                />
               </button>
             </TooltipTrigger>
             <TooltipContent>Вперёд</TooltipContent>
@@ -854,7 +863,11 @@ export function BentoTopCompass() {
                   }}
                   className="bb-bento-pressable inline-flex size-7 cursor-pointer items-center justify-center gap-1 rounded-md border border-border/70 bg-surface-raised text-xs font-medium text-foreground hover:bg-state-hover sm:w-auto sm:px-2"
                 >
-                  <Icon name="Plus" className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Icon
+                    name="Plus"
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span className="hidden sm:inline">Новая сессия</span>
                 </button>
               </TooltipTrigger>
@@ -957,135 +970,139 @@ export function BentoTopCompass() {
                   <Icon name="Clean" className="size-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Автолайаут</span>
                 </button>
-                <Popover
-                  open={catalogOpen}
-                  onOpenChange={setCatalogOpen}
-                >
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    data-testid="bento-add-widget-button"
-                    aria-label="Виджеты"
-                    className="bb-bento-pressable inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-raised px-2 text-xs font-medium text-foreground hover:bg-state-hover"
-                  >
-                    <Icon name="Plus" className="size-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Виджет</span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  sideOffset={6}
-                  mobileTitle="Каталог виджетов"
-                  className="bb-bento-popover w-80 p-3"
-                >
-                  {isProjectBentoRoute && effectiveProjectId ? (
-                    <div className="mb-3 border-b border-border/60 pb-2.5">
-                      <span className="bb-bento-kicker mb-1.5 block">
-                        Пресет кабинета
-                      </span>
-                      <div className="grid grid-cols-4 gap-1">
-                        {PROJECT_WORKSPACE_PRESETS.map((preset) => {
-                          const isSelected = activeProjectPresetId === preset.id;
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              data-testid={`bento-project-preset-${preset.id}`}
-                              aria-pressed={isSelected}
-                              title={preset.description}
-                              onClick={() => handleApplyProjectPreset(preset.id)}
-                              className={cn(
-                                "bb-bento-pressable flex cursor-pointer flex-col items-center gap-1 rounded-md border px-1.5 py-1.5 text-[11px] font-medium transition-colors",
-                                isSelected
-                                  ? "border-primary/45 bg-primary/12 text-primary"
-                                  : "border-border/60 bg-background/40 text-muted-foreground hover:bg-state-hover hover:text-foreground",
-                              )}
-                            >
-                              <Icon
-                                name={preset.icon}
-                                className="size-3.5 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>{preset.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="bb-bento-kicker">
-                      {isProjectBentoRoute
-                        ? `Виджеты проекта · ${DEVICE_LABELS[currentEditDevice]}`
-                        : `Виджеты Офиса · ${DEVICE_LABELS[currentEditDevice]}`}
-                    </span>
+                <Popover open={catalogOpen} onOpenChange={setCatalogOpen}>
+                  <PopoverTrigger asChild>
                     <button
                       type="button"
-                      onClick={() => {
-                        setLayouts((current) =>
-                          resetScopeLayouts(current, activeScopeKey),
-                        );
-                        setCatalogOpen(false);
-                      }}
-                      className="bb-bento-pressable inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-[11px] font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground"
+                      data-testid="bento-add-widget-button"
+                      aria-label="Виджеты"
+                      className="bb-bento-pressable inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-raised px-2 text-xs font-medium text-foreground hover:bg-state-hover"
                     >
                       <Icon
-                        name="RotateCcw"
-                        className="size-3"
+                        name="Plus"
+                        className="size-3.5"
                         aria-hidden="true"
                       />
-                      <span>Сбросить</span>
+                      <span className="hidden sm:inline">Виджет</span>
                     </button>
-                  </div>
-                  <ul className="bb-bento-row-list max-h-72 px-1">
-                    {activeCatalog.map((widget) => {
-                      const active = activeWidgetIds.has(widget.id);
-                      return (
-                        <li key={widget.id}>
-                          <button
-                            type="button"
-                            onClick={() => toggleWidgetInScope(widget.id)}
-                            className="bb-bento-row w-full cursor-pointer justify-between"
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <Icon
-                                name={widget.icon}
-                                className="size-3.5 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                              />
-                              <div className="min-w-0">
-                                <div className="truncate text-[13px] font-medium text-foreground">
-                                  {widget.title}
-                                </div>
-                                {widget.description ? (
-                                  <div className="truncate text-[11px] text-muted-foreground">
-                                    {widget.description}
-                                  </div>
-                                ) : null}
-                              </div>
-                            </div>
-                            <span
-                              className={cn(
-                                "shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium",
-                                active
-                                  ? "bg-primary/15 text-primary"
-                                  : "bg-secondary text-muted-foreground",
-                              )}
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="end"
+                    sideOffset={6}
+                    mobileTitle="Каталог виджетов"
+                    className="bb-bento-popover w-80 p-3"
+                  >
+                    {isProjectBentoRoute && effectiveProjectId ? (
+                      <div className="mb-3 border-b border-border/60 pb-2.5">
+                        <span className="bb-bento-kicker mb-1.5 block">
+                          Пресет кабинета
+                        </span>
+                        <div className="grid grid-cols-4 gap-1">
+                          {PROJECT_WORKSPACE_PRESETS.map((preset) => {
+                            const isSelected =
+                              activeProjectPresetId === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                data-testid={`bento-project-preset-${preset.id}`}
+                                aria-pressed={isSelected}
+                                title={preset.description}
+                                onClick={() =>
+                                  handleApplyProjectPreset(preset.id)
+                                }
+                                className={cn(
+                                  "bb-bento-pressable flex cursor-pointer flex-col items-center gap-1 rounded-md border px-1.5 py-1.5 text-2xs font-medium transition-colors",
+                                  isSelected
+                                    ? "border-primary/45 bg-primary/12 text-primary"
+                                    : "border-border/60 bg-background/40 text-muted-foreground hover:bg-state-hover hover:text-foreground",
+                                )}
+                              >
+                                <Icon
+                                  name={preset.icon}
+                                  className="size-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>{preset.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="bb-bento-kicker">
+                        {isProjectBentoRoute
+                          ? `Виджеты проекта · ${DEVICE_LABELS[currentEditDevice]}`
+                          : `Виджеты Офиса · ${DEVICE_LABELS[currentEditDevice]}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLayouts((current) =>
+                            resetScopeLayouts(current, activeScopeKey),
+                          );
+                          setCatalogOpen(false);
+                        }}
+                        className="bb-bento-pressable inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-2xs font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground"
+                      >
+                        <Icon
+                          name="RotateCcw"
+                          className="size-3"
+                          aria-hidden="true"
+                        />
+                        <span>Сбросить</span>
+                      </button>
+                    </div>
+                    <ul className="bb-bento-row-list max-h-72 px-1">
+                      {activeCatalog.map((widget) => {
+                        const active = activeWidgetIds.has(widget.id);
+                        return (
+                          <li key={widget.id}>
+                            <button
+                              type="button"
+                              onClick={() => toggleWidgetInScope(widget.id)}
+                              className="bb-bento-row w-full cursor-pointer justify-between"
                             >
-                              {widget.allowMultiple
-                                ? active
-                                  ? "+ Ещё"
-                                  : "Добавить"
-                                : active
-                                  ? "На сетке"
-                                  : "Добавить"}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </PopoverContent>
+                              <div className="flex min-w-0 items-center gap-2">
+                                <Icon
+                                  name={widget.icon}
+                                  className="size-3.5 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-medium text-foreground">
+                                    {widget.title}
+                                  </div>
+                                  {widget.description ? (
+                                    <div className="truncate text-2xs text-muted-foreground">
+                                      {widget.description}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </div>
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded px-1.5 py-0.5 text-2xs font-medium",
+                                  active
+                                    ? "bg-primary/15 text-primary"
+                                    : "bg-secondary text-muted-foreground",
+                                )}
+                              >
+                                {widget.allowMultiple
+                                  ? active
+                                    ? "+ Ещё"
+                                    : "Добавить"
+                                  : active
+                                    ? "На сетке"
+                                    : "Добавить"}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </PopoverContent>
                 </Popover>
               </>
             ) : null}
@@ -1120,7 +1137,9 @@ export function BentoTopCompass() {
         ) : null}
 
         <div className={cn(isThreadView && "hidden sm:block")}>
-          <BentoQuickInboxPopover activeProjectId={effectiveProjectId ?? null} />
+          <BentoQuickInboxPopover
+            activeProjectId={effectiveProjectId ?? null}
+          />
         </div>
 
         <Popover>
@@ -1171,7 +1190,7 @@ export function BentoTopCompass() {
                   />
                   <span>Палитра команд</span>
                 </span>
-                <span className="text-[10px] text-muted-foreground">⌘P</span>
+                <span className="text-2xs text-muted-foreground">⌘P</span>
               </button>
               <div className="my-1 h-px bg-border/60" />
               <button
@@ -1186,9 +1205,7 @@ export function BentoTopCompass() {
               >
                 <Icon name="Layers" className="size-3.5" aria-hidden="true" />
                 <span>
-                  {bentoEnabled
-                    ? "Классический режим v1"
-                    : "Включить Bento v2"}
+                  {bentoEnabled ? "Классический режим v1" : "Включить Bento v2"}
                 </span>
               </button>
             </div>

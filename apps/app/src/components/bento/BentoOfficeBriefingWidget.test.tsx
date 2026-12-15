@@ -33,6 +33,9 @@ vi.mock("@/hooks/queries/system-queries", () => ({
 
 vi.mock("@/lib/sdk", () => ({
   sdk: {
+    projects: {
+      newThreadExecution: async () => ({ model: "provider/briefing" }),
+    },
     threads: {
       spawn: (...args: unknown[]) => spawnThreadMock(...args),
     },

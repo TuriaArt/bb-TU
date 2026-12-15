@@ -104,6 +104,8 @@ describe("synthesizeOfficePulse", () => {
         mcp: {
           available: true,
           connections: [
+            { id: "reauth", signIn: { needsMoreAccess: true } },
+            { id: "expired", signIn: { expiresAt: 1, renews: false } },
             { id: "m1", name: "Linear", enabled: true },
             { id: "m2", name: "Slack", enabled: true, error: "Token expired" },
           ],
@@ -128,7 +130,7 @@ describe("synthesizeOfficePulse", () => {
     expect(pulse.briefingAutomation?.id).toBe("auto_1");
     expect(pulse.mcpAvailable).toBe(true);
     expect(pulse.mcpConnectedCount).toBe(1);
-    expect(pulse.mcpErrorCount).toBe(1);
+    expect(pulse.mcpErrorCount).toBe(3);
   });
 });
 
@@ -193,7 +195,12 @@ describe("buildChiefOfStaffPrompt", () => {
         tasks: {
           available: true,
           items: [
-            { id: "t1", key: "BB-7", title: "Approve deploy", status: "needs_me" },
+            {
+              id: "t1",
+              key: "BB-7",
+              title: "Approve deploy",
+              status: "needs_me",
+            },
           ],
         },
       },
@@ -256,23 +263,30 @@ describe("launchChiefOfStaffBriefingRun", () => {
 
 describe("setupDailyBriefingAutomation", () => {
   it("creates a weekday 09:00 automation via automations_create RPC", async () => {
-    const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(url)).toContain("/plugins/automations/rpc/automations_create");
-      const input = JSON.parse(String(init?.body ?? "{}")) as {
-        trigger?: { cron?: string };
-      };
-      expect(input.trigger?.cron).toBe(OFFICE_BRIEFING_AUTOMATION_CRON);
-      return new Response(
-        JSON.stringify({ ok: true, result: { id: "auto_new" } }),
-        {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        },
-      );
-    });
+    const fetchMock = vi.fn(
+      async (url: RequestInfo | URL, init?: RequestInit) => {
+        expect(String(url)).toContain(
+          "/plugins/automations/rpc/automations_create",
+        );
+        const input = JSON.parse(String(init?.body ?? "{}")) as {
+          execution: { model: string };
+          trigger?: { cron?: string };
+        };
+        expect(input.execution.model).toBe("provider/briefing");
+        expect(input.trigger?.cron).toBe(OFFICE_BRIEFING_AUTOMATION_CRON);
+        return new Response(
+          JSON.stringify({ ok: true, result: { id: "auto_new" } }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
+      },
+    );
 
     const result = await setupDailyBriefingAutomation({
       prompt: "Сводка",
+      model: "provider/briefing",
       timezone: "Europe/Moscow",
       fetchImpl: fetchMock as unknown as typeof fetch,
     });

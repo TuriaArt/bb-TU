@@ -247,7 +247,8 @@ export function ProjectAccessView({
             >
               <SettingsListMessage>
                 {shown === null
-                  ? (error ?? tr("Loading the connections…", "Загрузка подключений…"))
+                  ? (error ??
+                    tr("Loading the connections…", "Загрузка подключений…"))
                   : tr("No connections yet.", "Подключений пока нет.")}
               </SettingsListMessage>
             </SettingsList>

@@ -64,6 +64,8 @@ import {
 } from "../services/plugins/plugin-machine-provider-registry.js";
 import type { ServerAppDeps, ServerRuntimeConfig } from "../types.js";
 import type { PluginService } from "../services/plugins/plugin-service.js";
+import { speechSetup } from "../speech-setup.js";
+import { synthesizeSpeech } from "../silero.js";
 import { ApiError } from "../errors.js";
 import { readMultipartFormData } from "./multipart-form-data.js";
 import {
@@ -802,6 +804,17 @@ export function registerSystemRoutes(
       }),
     ),
   );
+
+  post(routes.speechSetup, async (context, { start }) =>
+    context.json(speechSetup(start)),
+  );
+
+  post(routes.speech, async (context, { text }) => {
+    context.header("Cache-Control", "no-store");
+    return context.json({
+      audio: await synthesizeSpeech(text, context.req.raw.signal),
+    });
+  });
 
   post(routes.voiceTranscription, async (context) => {
     const formData = await readMultipartFormData(context.req);

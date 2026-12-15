@@ -121,7 +121,10 @@ export function ToolsTab({
           tone={listing.failed.length > 0 ? "error" : "muted"}
         >
           {listing.failed[0]?.error ??
-            tr("This server offers no tools.", "Этот сервер не предоставляет инструментов.")}
+            tr(
+              "This server offers no tools.",
+              "Этот сервер не предоставляет инструментов.",
+            )}
         </SettingsListMessage>
       </SettingsList>
     );

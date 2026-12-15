@@ -1,3 +1,5 @@
+import reading from "./read-aloud";
+const { toggleReading, useReading } = reading;
 import { toast } from "sonner";
 import {
   experimental_MESSAGE_ACTION_GROUPS as GROUPS,
@@ -131,6 +133,54 @@ export default definePluginApp((app) => {
             },
           }
         : null,
+  });
+  app.slots.messageAction({
+    id: "readAloud",
+    title: "Озвучить",
+    icon: "VolumeHigh",
+    experimental_group: GROUPS.copy,
+    experimental_order: 25,
+    experimental_useData: useReading,
+    experimental_item: ({ message, data, sdk }) => {
+      if (
+        message.role !== "assistant" ||
+        !message.experimental_settled ||
+        !message.text.trim()
+      )
+        return null;
+      const key = message.threadId + ":" + message.experimental_messageSeq;
+      return {
+        label: data === key ? "Остановить озвучку" : "Озвучить",
+        icon: data === key ? "StopSpeech" : "VolumeHigh",
+        run: () => {
+          let prepared = false;
+          void toggleReading(key, message.text, async (text, signal) => {
+            if (!prepared) {
+              let state = await sdk.system.speechSetup(true, signal);
+              const id = "speech:" + key;
+              const dismiss = () => {
+                toast.dismiss(id);
+              };
+              signal.addEventListener("abort", dismiss, { once: true });
+              try {
+                while (state.busy) {
+                  toast.loading(state.stage, { id });
+                  await new Promise((resolve) => setTimeout(resolve, 1000));
+                  signal.throwIfAborted();
+                  state = await sdk.system.speechSetup(false, signal);
+                }
+                if (!state.ready) throw new Error(state.stage);
+                prepared = true;
+              } finally {
+                signal.removeEventListener("abort", dismiss);
+                if (!signal.aborted) dismiss();
+              }
+            }
+            return sdk.system.synthesizeSpeech({ text, signal });
+          });
+        },
+      };
+    },
   });
   app.slots.messageAction({
     id: "edit",

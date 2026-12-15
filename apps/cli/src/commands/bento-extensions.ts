@@ -76,12 +76,28 @@ async function findBundledSdkTypesDir(): Promise<string | null> {
   try {
     const pkgJson = require.resolve("@get-bb/plugin-sdk/package.json");
     candidates.push(join(dirname(pkgJson), "bundled-types"));
-  } catch {
-  }
+  } catch {}
   const moduleDir = dirname(fileURLToPath(import.meta.url));
   candidates.push(
-    resolve(moduleDir, "..", "..", "..", "..", "packages", "plugin-sdk", "bundled-types"),
-    resolve(moduleDir, "..", "..", "..", "packages", "plugin-sdk", "bundled-types"),
+    resolve(
+      moduleDir,
+      "..",
+      "..",
+      "..",
+      "..",
+      "packages",
+      "plugin-sdk",
+      "bundled-types",
+    ),
+    resolve(
+      moduleDir,
+      "..",
+      "..",
+      "..",
+      "packages",
+      "plugin-sdk",
+      "bundled-types",
+    ),
   );
   for (const dir of candidates) {
     if (await pathExists(join(dir, "bb-plugin-sdk.d.ts"))) {
@@ -167,8 +183,7 @@ async function syncLocalSdkTypes(targetDir: string): Promise<boolean> {
 async function resolveHostZodDir(): Promise<string | null> {
   try {
     return dirname(require.resolve("zod/package.json"));
-  } catch {
-  }
+  } catch {}
   try {
     let current = dirname(require.resolve("zod"));
     for (let i = 0; i < 6; i += 1) {
@@ -183,8 +198,7 @@ async function resolveHostZodDir(): Promise<string | null> {
       if (parent === current) break;
       current = parent;
     }
-  } catch {
-  }
+  } catch {}
   return null;
 }
 
@@ -202,8 +216,7 @@ async function ensureHostZodLink(targetDir: string): Promise<boolean> {
     } else {
       return false;
     }
-  } catch {
-  }
+  } catch {}
   await mkdir(dirname(linkPath), { recursive: true });
   await symlink(zodDir, linkPath, "junction");
   return true;
@@ -219,11 +232,15 @@ async function scaffoldFiles(
   const pathsMap = hasBundledTypes
     ? {
         "@get-bb/plugin-sdk": ["./types/gg-plugin-sdk/bb-plugin-sdk.d.ts"],
-        "@get-bb/plugin-sdk/app": ["./types/gg-plugin-sdk/bb-plugin-sdk-app.d.ts"],
+        "@get-bb/plugin-sdk/app": [
+          "./types/gg-plugin-sdk/bb-plugin-sdk-app.d.ts",
+        ],
       }
     : {
         "@get-bb/plugin-sdk": ["./types/gg-plugin-sdk/gg-bento-fallback.d.ts"],
-        "@get-bb/plugin-sdk/app": ["./types/gg-plugin-sdk/gg-bento-fallback.d.ts"],
+        "@get-bb/plugin-sdk/app": [
+          "./types/gg-plugin-sdk/gg-bento-fallback.d.ts",
+        ],
       };
 
   const files: ReadonlyArray<readonly [string, string]> = [
@@ -402,7 +419,8 @@ export async function initBentoExtensions(
   if (options.install) {
     const bbVersion = options.bbVersion ?? resolveBbCliVersion();
     const toolchain =
-      options.toolchain ?? (await resolvePluginBuildToolchain(toolchainBaseDir()));
+      options.toolchain ??
+      (await resolvePluginBuildToolchain(toolchainBaseDir()));
     const server = await buildPluginServer(targetDir, bbVersion, toolchain, {
       hostProvidedZod: true,
     });
@@ -791,6 +809,7 @@ function updateWidgetsIndexSource(
 
   const inner = match[1] ?? "";
   const existingEntries = inner
+    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, "")
     .split(",")
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
@@ -845,7 +864,9 @@ export async function scaffoldCustomBentoWidget(
     options.template !== "checklist-board" &&
     options.template !== "links-hub"
   ) {
-    throw new Error(`Unsupported widget template '${String(options.template)}'.`);
+    throw new Error(
+      `Unsupported widget template '${String(options.template)}'.`,
+    );
   }
 
   const targetDir = resolve(
@@ -864,18 +885,39 @@ export async function scaffoldCustomBentoWidget(
     };
   }
 
-  if (!(await pathExists(indexPath)) || !(await pathExists(join(targetDir, "package.json")))) {
+  if (
+    !(await pathExists(indexPath)) ||
+    !(await pathExists(join(targetDir, "package.json")))
+  ) {
     await initBentoExtensions({
       dir: targetDir,
       install: false,
-      ...(options.bbVersion !== undefined ? { bbVersion: options.bbVersion } : {}),
+      ...(options.bbVersion !== undefined
+        ? { bbVersion: options.bbVersion }
+        : {}),
     });
   }
 
   const exportName = toWidgetExportName(options.id);
-  const source = renderCustomWidgetSource(options, exportName);
+  const previous = (await pathExists(filePath))
+    ? await readFile(filePath, "utf8")
+    : null;
+  let source = previous ?? renderCustomWidgetSource(options, exportName);
+  if (previous !== null && options.projectIds?.length) {
+    const field = /^([ \t]*projectIds: )(\[.*\]),$/mu;
+    const match = field.exec(previous);
+    if (!match?.[2])
+      throw new Error("Cannot safely extend projectIds in " + filePath);
+    const ids: unknown = JSON.parse(match[2]);
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string"))
+      throw new Error("Invalid projectIds in " + filePath);
+    const merged = [...new Set([...ids, ...options.projectIds])];
+    source = previous.replace(
+      field,
+      () => match[1] + JSON.stringify(merged) + ",",
+    );
+  }
   await mkdir(dirname(filePath), { recursive: true });
-  await writeFile(filePath, source, "utf8");
 
   const currentIndex = await readFile(indexPath, "utf8");
   const { nextSource, updated } = updateWidgetsIndexSource(
@@ -883,6 +925,11 @@ export async function scaffoldCustomBentoWidget(
     options.id,
     exportName,
   );
+  if (source !== previous)
+    await writeFile(filePath, source, {
+      encoding: "utf8",
+      flag: previous === null ? "wx" : "w",
+    });
   if (updated) {
     await writeFile(indexPath, nextSource, "utf8");
   }
@@ -893,9 +940,15 @@ export async function scaffoldCustomBentoWidget(
       dir: targetDir,
       install: true,
       syncTypes: true,
-      ...(options.serverUrl !== undefined ? { serverUrl: options.serverUrl } : {}),
-      ...(options.bbVersion !== undefined ? { bbVersion: options.bbVersion } : {}),
-      ...(options.toolchain !== undefined ? { toolchain: options.toolchain } : {}),
+      ...(options.serverUrl !== undefined
+        ? { serverUrl: options.serverUrl }
+        : {}),
+      ...(options.bbVersion !== undefined
+        ? { bbVersion: options.bbVersion }
+        : {}),
+      ...(options.toolchain !== undefined
+        ? { toolchain: options.toolchain }
+        : {}),
     });
     built = true;
   }

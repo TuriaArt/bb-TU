@@ -1,5 +1,5 @@
 import { outputJson } from "../command-result.js";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { Command } from "commander";
 import { action } from "../action.js";
@@ -16,6 +16,35 @@ export function registerVoiceCommands(
   getUrl: () => string,
 ): void {
   const voice = program.command("voice").description("Voice input utilities");
+  voice
+    .command("setup")
+    .description("Check or install the Russian voice runtime")
+    .option("--install", "Start installation")
+    .action(
+      action(async (opts: { install?: boolean }) => {
+        const system = createCliBbSdk(getUrl()).system;
+        let state = await system.speechSetup(Boolean(opts.install));
+        while (opts.install && state.busy) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          state = await system.speechSetup(false);
+        }
+        if (state.failed) throw new Error(state.stage);
+        console.log(state.stage);
+      }),
+    );
+  voice
+    .command("speak <text> <output>")
+    .description(
+      "Synthesize up to 320 characters of Russian speech to a new WAV file",
+    )
+    .action(
+      action(async (text: string, output: string) => {
+        const { audio } = await createCliBbSdk(
+          getUrl(),
+        ).system.synthesizeSpeech({ text });
+        await writeFile(output, Buffer.from(audio, "base64"), { flag: "wx" });
+      }),
+    );
   voice
     .command("transcribe <file>")
     .description("Transcribe an audio file with BB's configured voice service")

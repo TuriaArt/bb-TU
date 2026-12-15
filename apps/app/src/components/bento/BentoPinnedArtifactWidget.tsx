@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
+import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAtom, useSetAtom } from "jotai";
 import { PERSONAL_PROJECT_ID, type BentoPinnedArtifact } from "@bb/domain";
 import { Icon } from "@bb/shared-ui/icon";
 import "@bb/shared-ui/icon-extended";
-import { cn } from "@bb/shared-ui/lib/utils";
 import { bentoLayoutsAtom } from "@/lib/bento/atoms";
 import {
   bentoPinnedArtifactsAtom,
@@ -62,17 +63,12 @@ async function loadPinnedArtifactPreview(
   const source =
     artifact.kind === "thread-storage-file" ? "thread-storage" : "workspace";
   try {
-    const result = (await callPluginRpc(
-      fetch,
-      "inline-vis",
-      "preparePreview",
-      {
-        threadId: artifact.sourceThreadId,
-        file: artifact.filePath,
-        source,
-        embedAssets: false,
-      },
-    )) as PreparePreviewResult;
+    const result = (await callPluginRpc(fetch, "inline-vis", "preparePreview", {
+      threadId: artifact.sourceThreadId,
+      file: artifact.filePath,
+      source,
+      embedAssets: true,
+    })) as PreparePreviewResult;
 
     if (result.kind === "not-found") {
       return { kind: "error", message: `Файл не найден: ${result.file}` };
@@ -110,74 +106,36 @@ export function BentoPinnedArtifactWidget({
   const isFileArtifact =
     artifact !== undefined && artifact.kind !== "html-inline";
 
-  const [loaded, setLoaded] = useState<LoadedArtifactContent | null>(() => {
-    if (!artifact) return null;
-    if (artifact.kind === "html-inline") {
-      return { kind: "html", content: artifact.htmlContent ?? "" };
-    }
-    if (artifact.htmlContent !== undefined && isHtmlFilePath(artifact.filePath)) {
-      return { kind: "html", content: artifact.htmlContent };
-    }
-    return null;
+  const interval = artifact?.autoRefreshSeconds ?? 0;
+  const {
+    data,
+    isFetching: loading,
+    refetch: fetchFileContent,
+  } = useQuery({
+    queryKey: [
+      "bento",
+      "pinned-preview",
+      artifactId,
+      artifact?.kind,
+      artifact?.sourceThreadId,
+      artifact?.filePath,
+    ],
+    enabled: isFileArtifact,
+    queryFn: () => (artifact ? loadPinnedArtifactPreview(artifact) : null),
+    refetchInterval: interval > 0 ? interval * 1000 : false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
   });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isDocumentVisible, setIsDocumentVisible] = useState(() =>
-    typeof document === "undefined"
-      ? true
-      : document.visibilityState !== "hidden",
-  );
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const onVisibilityChange = () => {
-      setIsDocumentVisible(document.visibilityState !== "hidden");
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, []);
-
-  const fetchFileContent = useCallback(async () => {
-    if (!artifact || artifact.kind === "html-inline") return;
-    if (!artifact.filePath || !artifact.sourceThreadId) {
-      setError("Недостаточно данных для загрузки файла");
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    const outcome = await loadPinnedArtifactPreview(artifact);
-    if (outcome.kind === "error") {
-      setError(outcome.message);
-    } else if (outcome.kind === "loaded") {
-      setLoaded(outcome.content);
-    }
-    setLoading(false);
-  }, [artifact]);
-
-  useEffect(() => {
-    if (!artifact) return;
-    if (artifact.kind === "html-inline") {
-      setLoaded({ kind: "html", content: artifact.htmlContent ?? "" });
-      setError(null);
-      return;
-    }
-    void fetchFileContent();
-  }, [artifact, fetchFileContent]);
-
-  useEffect(() => {
-    if (!artifact || artifact.kind === "html-inline") return;
-    const intervalSeconds = artifact.autoRefreshSeconds ?? 0;
-    if (intervalSeconds <= 0 || !isDocumentVisible) return;
-
-    const timer = window.setInterval(() => {
-      void fetchFileContent();
-    }, intervalSeconds * 1000);
-
-    return () => window.clearInterval(timer);
-  }, [artifact, fetchFileContent, isDocumentVisible]);
+  const error = data?.kind === "error" ? data.message : null;
+  const loaded: LoadedArtifactContent | null =
+    data?.kind === "loaded"
+      ? data.content
+      : artifact &&
+          (artifact.kind === "html-inline" ||
+            (artifact.htmlContent !== undefined &&
+              isHtmlFilePath(artifact.filePath)))
+        ? { kind: "html", content: artifact.htmlContent ?? "" }
+        : null;
 
   const handleAutoRefreshChange = useCallback(
     (nextSeconds: number) => {
@@ -252,7 +210,7 @@ export function BentoPinnedArtifactWidget({
           <iframe
             title={artifact.title}
             sandbox="allow-scripts"
-            srcDoc={loaded.content}
+            srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">${loaded.content}`}
             className="block size-full border-0 bg-background"
           />
         ) : loaded?.kind === "markdown" ? (
@@ -268,23 +226,24 @@ export function BentoPinnedArtifactWidget({
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+      <footer className="flex shrink-0 items-center justify-between gap-1.5 pt-0.5 text-2xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-1">
           {isFileArtifact ? (
             <>
               <button
                 type="button"
                 aria-label="Обновить артефакт"
-                title="Обновить"
                 disabled={loading}
                 onClick={() => {
                   void fetchFileContent();
                 }}
                 className="bb-bento-pressable inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-border/70 bg-background/50 text-muted-foreground hover:bg-state-hover hover:text-foreground disabled:opacity-50"
               >
-                <Icon
-                  name="RefreshCw"
-                  className={cn("size-3", loading && "animate-spin")}
+                <ActivityMotion
+                  motion="spin"
+                  active={loading}
+                  icon="RefreshCw"
+                  className="size-3"
                   aria-hidden="true"
                 />
               </button>
@@ -296,7 +255,7 @@ export function BentoPinnedArtifactWidget({
                   onChange={(event) =>
                     handleAutoRefreshChange(Number(event.target.value))
                   }
-                  className="h-6 cursor-pointer rounded-md border border-border/70 bg-background/50 px-1.5 text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="h-6 cursor-pointer rounded-md border border-border/70 bg-background/50 px-1.5 text-2xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   {AUTO_REFRESH_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -307,7 +266,7 @@ export function BentoPinnedArtifactWidget({
               </label>
             </>
           ) : (
-            <span className="truncate text-[10px] uppercase tracking-wider text-muted-foreground/80">
+            <span className="truncate text-2xs uppercase tracking-wider text-muted-foreground/80">
               HTML
             </span>
           )}
@@ -318,9 +277,8 @@ export function BentoPinnedArtifactWidget({
             <button
               type="button"
               aria-label="Перейти к исходному треду"
-              title="Открыть исходный тред"
               onClick={handleOpenSourceThread}
-              className="bb-bento-pressable inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background/50 px-1.5 text-[11px] text-muted-foreground hover:bg-state-hover hover:text-foreground"
+              className="bb-bento-pressable inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background/50 px-1.5 text-2xs text-muted-foreground hover:bg-state-hover hover:text-foreground"
             >
               <Icon name="ExternalLink" className="size-3" aria-hidden="true" />
               <span className="bb-bento-hide-narrow">Тред</span>
@@ -329,7 +287,6 @@ export function BentoPinnedArtifactWidget({
           <button
             type="button"
             aria-label="Открепить артефакт"
-            title="Открепить"
             onClick={handleUnpin}
             className="bb-bento-pressable inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-border/70 bg-background/50 text-muted-foreground hover:bg-state-hover hover:text-destructive"
           >

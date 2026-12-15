@@ -195,9 +195,7 @@ export default async function plugin(bb: BbPluginApi) {
               threadId: event.threadId,
             });
             currentModel = execOpts?.model ?? null;
-          } catch {
-            // Optional lookup; proceed without currentModel if unavailable.
-          }
+          } catch {}
         }
       } catch (error) {
         bb.log.warn(

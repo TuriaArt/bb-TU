@@ -115,7 +115,9 @@ function extractProjectIdFromLocation(): string | undefined {
   }
 }
 
-function resolvePinProjectId(message: { projectId?: string | null }): string | undefined {
+function resolvePinProjectId(message: {
+  projectId?: string | null;
+}): string | undefined {
   const fromMessage =
     typeof message.projectId === "string" && message.projectId.trim().length > 0
       ? message.projectId.trim()
@@ -640,29 +642,26 @@ function InlineVisDirective({
     fileAttr,
   ]);
   const previewKey = JSON.stringify([cacheKey, embedAssets]);
-  const [state, setState] = useState<LoadState>(() =>
-    heightError
-      ? { status: "invalid-height", message: heightError }
-      : fileAttr
-        ? (previewCache.get(previewKey) ?? {
+  const [resultState, setResultState] = useState<{
+    key: string;
+    value: LoadState;
+  } | null>(null);
+  const state: LoadState = heightError
+    ? { status: "invalid-height", message: heightError }
+    : !fileAttr
+      ? { status: "missing-file" }
+      : resultState?.key === previewKey
+        ? resultState.value
+        : (previewCache.get(previewKey) ?? {
             status: "loading",
             file: fileAttr,
-          })
-        : { status: "missing-file" },
-  );
+          });
   useEffect(() => {
-    if (heightError) {
-      setState({ status: "invalid-height", message: heightError });
-      return;
-    }
-    if (!fileAttr) {
-      setState({ status: "missing-file" });
-      return;
-    }
+    if (heightError || !fileAttr) return;
     let cancelled = false;
     const cachedPreview = previewCache.get(previewKey);
-    setState(cachedPreview ?? { status: "loading", file: fileAttr });
-
+    const setState = (value: LoadState) =>
+      setResultState({ key: previewKey, value });
     void (async () => {
       try {
         const result = await rpc.call("preparePreview", {

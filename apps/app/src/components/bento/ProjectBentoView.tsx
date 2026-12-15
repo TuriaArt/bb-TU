@@ -68,7 +68,11 @@ function useProjectEntry(projectId: string) {
 
   return useMemo(() => {
     if (!data) {
-      return { project: undefined, threads: [] as ThreadListEntry[], isLoading };
+      return {
+        project: undefined,
+        threads: [] as ThreadListEntry[],
+        isLoading,
+      };
     }
     const matched = isProjectlessProjectId(projectId)
       ? data.personalProject
@@ -119,11 +123,11 @@ function ProjectSessionRow({
               />
             )}
           </span>
-          <span className="truncate text-[13px] font-medium text-foreground">
+          <span className="truncate text-xs font-medium text-foreground">
             {getThreadDisplayTitle(thread)}
           </span>
         </div>
-        <span className="bb-bento-hide-narrow shrink-0 text-[11px] tabular-nums text-muted-foreground">
+        <span className="bb-bento-hide-narrow shrink-0 text-2xs tabular-nums text-muted-foreground">
           {formatRelativeTime({ timestamp: thread.updatedAt, now })}
         </span>
       </button>
@@ -245,7 +249,7 @@ function ProjectSessionsWidget({ projectId }: { projectId: string }) {
               data-testid="bento-project-conflict-badge"
               title={conflictTooltip}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums",
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium tabular-nums",
                 conflictRadar.highRiskCount > 0
                   ? "border-destructive/40 bg-destructive/15 text-destructive"
                   : "border-primary/40 bg-primary/15 text-primary",
@@ -291,7 +295,10 @@ function ProjectPulseWidget({ projectId }: { projectId: string }) {
   const { items, pendingCount, unreadCount, totalCount } = useMemo(() => {
     const threadById = new Map(threads.map((thread) => [thread.id, thread]));
     const attention = desktopAttentionThreads(threads);
-    const collected: Array<{ thread: ThreadListEntry; kind: "pending" | "unread" }> = [];
+    const collected: Array<{
+      thread: ThreadListEntry;
+      kind: "pending" | "unread";
+    }> = [];
     for (const id of attention.pendingThreadIds) {
       const thread = threadById.get(id);
       if (thread) collected.push({ thread, kind: "pending" });
@@ -316,7 +323,11 @@ function ProjectPulseWidget({ projectId }: { projectId: string }) {
           <span className="text-xs text-muted-foreground">требуют ответа</span>
         </div>
         <div className="flex flex-1 items-center gap-2 rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground">
-          <Icon name="CircleCheck" className="size-4 shrink-0" aria-hidden="true" />
+          <Icon
+            name="CircleCheck"
+            className="size-4 shrink-0"
+            aria-hidden="true"
+          />
           <span>Все агенты проекта синхронизированы</span>
         </div>
       </div>
@@ -330,7 +341,7 @@ function ProjectPulseWidget({ projectId }: { projectId: string }) {
           <span className="bb-bento-kpi">{totalCount}</span>
           <span className="text-xs text-muted-foreground">в очереди</span>
         </div>
-        <div className="bb-bento-hide-narrow flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
+        <div className="bb-bento-hide-narrow flex items-center gap-2 text-2xs tabular-nums text-muted-foreground">
           <span>ждут: {pendingCount}</span>
           <span>непрочит.: {unreadCount}</span>
         </div>
@@ -359,15 +370,15 @@ function ProjectPulseWidget({ projectId }: { projectId: string }) {
                   )}
                 />
                 <div className="min-w-0">
-                  <div className="truncate text-[13px] font-medium text-foreground">
+                  <div className="truncate text-xs font-medium text-foreground">
                     {getThreadDisplayTitle(thread)}
                   </div>
-                  <div className="truncate text-[11px] text-muted-foreground">
+                  <div className="truncate text-2xs text-muted-foreground">
                     {kind === "pending" ? "Ждёт ответа" : "Готов к просмотру"}
                   </div>
                 </div>
               </div>
-              <span className="bb-bento-hide-narrow shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              <span className="bb-bento-hide-narrow shrink-0 text-2xs tabular-nums text-muted-foreground">
                 {formatRelativeTime({
                   timestamp: thread.latestAttentionAt ?? thread.updatedAt,
                   now,
@@ -399,7 +410,7 @@ function ProjectPluginsWidget() {
         <button
           type="button"
           onClick={() => void navigate(PLUGINS_ROUTE_PATH)}
-          className="bb-bento-pressable inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border bg-background/50 px-2 text-[11px] font-medium text-foreground hover:bg-state-hover"
+          className="bb-bento-pressable inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border bg-background/50 px-2 text-2xs font-medium text-foreground hover:bg-state-hover"
         >
           Каталог
         </button>
@@ -511,7 +522,7 @@ function ProjectQuickActionsWidget({ projectId }: { projectId: string }) {
             <span className="truncate">{action.label}</span>
           </span>
           {action.shortcut ? (
-            <kbd className="bb-bento-hide-narrow shrink-0 rounded border border-border/70 bg-background/60 px-1 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+            <kbd className="bb-bento-hide-narrow shrink-0 rounded border border-border/70 bg-background/60 px-1 py-0.5 text-2xs font-medium leading-none text-muted-foreground">
               {action.shortcut}
             </kbd>
           ) : null}
@@ -525,10 +536,7 @@ function buildBuiltinProjectWidgetRegistry(
   projectId: string,
 ): Map<string, BentoWidgetDefinition> {
   const map = new Map<string, BentoWidgetDefinition>();
-  const register = (
-    id: string,
-    render: BentoWidgetDefinition["render"],
-  ) => {
+  const register = (id: string, render: BentoWidgetDefinition["render"]) => {
     const meta = PROJECT_WIDGET_META_BY_ID.get(id);
     if (!meta) return;
     map.set(id, { ...meta, render });
@@ -538,11 +546,7 @@ function buildBuiltinProjectWidgetRegistry(
     <BentoProjectAnchorWidget projectId={projectId} />
   ));
   register("project-orchestrator", ({ h }) => (
-    <BentoOrchestratorWidget
-      scope="project"
-      projectId={projectId}
-      rows={h}
-    />
+    <BentoOrchestratorWidget scope="project" projectId={projectId} rows={h} />
   ));
   register("project-sessions", () => (
     <ProjectSessionsWidget projectId={projectId} />
@@ -578,7 +582,9 @@ export function ProjectBentoView({ projectId }: { projectId: string }) {
   const pluginWidgets = usePluginBentoWidgets("project", { projectId });
   const pinnedArtifacts = useAtomValue(bentoPinnedArtifactsAtom);
 
-  const widgetsById = useMemo<ReadonlyMap<string, BentoWidgetDefinition>>(() => {
+  const widgetsById = useMemo<
+    ReadonlyMap<string, BentoWidgetDefinition>
+  >(() => {
     const map = buildBuiltinProjectWidgetRegistry(projectId);
     for (const widget of pluginWidgets) {
       map.set(widget.id, widget);

@@ -1,7 +1,5 @@
 import { z } from "zod";
-import {
-  bentoAttentionModeSchema,
-} from "./bento/attention-modes.js";
+import { bentoAttentionModeSchema } from "./bento/attention-modes.js";
 import {
   BENTO_MEDIA_DATA_URL_MAX_LENGTH,
   BENTO_MEDIA_MAP_MAX_ENTRIES,

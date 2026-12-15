@@ -73,7 +73,11 @@ export const BENTO_ATTENTION_MODES: readonly BentoAttentionModeSpec[] = [
     icon: "Target",
     shortcutDigit: "2",
     officeWidgets: ["office-orchestrator", "office-projects"],
-    projectWidgets: ["project-orchestrator", "project-sessions", "project-notes"],
+    projectWidgets: [
+      "project-orchestrator",
+      "project-sessions",
+      "project-notes",
+    ],
   },
   {
     id: "review",
@@ -86,13 +90,13 @@ export const BENTO_ATTENTION_MODES: readonly BentoAttentionModeSpec[] = [
       "office-briefing",
       "office-pulse",
       "office-recent",
-      "pinned:*",
+      "pinned-artifact:*",
     ],
     projectWidgets: [
       "project-conflict-radar",
       "project-sessions",
       "project-pulse",
-      "pinned:*",
+      "pinned-artifact:*",
       "project-orchestrator",
     ],
   },
@@ -104,7 +108,11 @@ export const BENTO_ATTENTION_MODES: readonly BentoAttentionModeSpec[] = [
     icon: "Smartphone",
     shortcutDigit: "4",
     officeWidgets: ["office-orchestrator", "office-briefing", "office-pulse"],
-    projectWidgets: ["project-orchestrator", "project-sessions", "project-pulse"],
+    projectWidgets: [
+      "project-orchestrator",
+      "project-sessions",
+      "project-pulse",
+    ],
   },
 ];
 
@@ -161,7 +169,8 @@ export function applyAttentionModeToPlacements({
   }
 
   const spec = getBentoAttentionModeSpec(mode);
-  const patterns = scope === "office" ? spec.officeWidgets : spec.projectWidgets;
+  const patterns =
+    scope === "office" ? spec.officeWidgets : spec.projectWidgets;
 
   const matched: Array<{
     placement: BentoTilePlacement;
@@ -213,23 +222,29 @@ export function applyAttentionModeToPlacements({
   );
 
   const maxCols = getColsForDevice(device);
-  const prioritized: BentoTilePlacement[] = matched.map(({ placement }, index) => {
-    const meta = widgetsById?.get(placement.widgetId);
-    const minCols = meta?.minCols ?? 1;
-    const minRows = meta?.minRows ?? 1;
-    const baseW = clampTileCols(placement.w, maxCols, minCols);
-    const focusW =
-      mode === "focus" && device !== "mobile" && index === 0
-        ? clampTileCols(Math.max(baseW, Math.ceil(maxCols * 0.5)), maxCols, minCols)
-        : baseW;
-    return {
-      id: placement.id,
-      widgetId: placement.widgetId,
-      w: focusW,
-      h: clampTileRows(placement.h, minRows),
-      order: index,
-    };
-  });
+  const prioritized: BentoTilePlacement[] = matched.map(
+    ({ placement }, index) => {
+      const meta = widgetsById?.get(placement.widgetId);
+      const minCols = meta?.minCols ?? 1;
+      const minRows = meta?.minRows ?? 1;
+      const baseW = clampTileCols(placement.w, maxCols, minCols);
+      const focusW =
+        mode === "focus" && device !== "mobile" && index === 0
+          ? clampTileCols(
+              Math.max(baseW, Math.ceil(maxCols * 0.5)),
+              maxCols,
+              minCols,
+            )
+          : baseW;
+      return {
+        id: placement.id,
+        widgetId: placement.widgetId,
+        w: focusW,
+        h: clampTileRows(placement.h, minRows),
+        order: index,
+      };
+    },
+  );
 
   if (device === "mobile") {
     return autoLayoutMobileByPriority(prioritized, widgetsById ?? new Map(), {
@@ -335,7 +350,11 @@ export function matchAttentionModeCommand(
   text: string,
 ): BentoAttentionModeId | null {
   const trimmed = text.trim();
-  if (!trimmed || trimmed.length > ATTENTION_MODE_COMMAND_MAX_LENGTH) {
+  if (
+    trimmed.includes("?") ||
+    !trimmed ||
+    trimmed.length > ATTENTION_MODE_COMMAND_MAX_LENGTH
+  ) {
     return null;
   }
   const normalized = normalizeCommandText(trimmed);

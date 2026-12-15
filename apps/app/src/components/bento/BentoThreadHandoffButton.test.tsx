@@ -193,9 +193,7 @@ describe("BentoThreadHandoffButton", () => {
     expect(
       screen.getByTestId("bento-handoff-autocompact-label").textContent,
     ).toContain("150k");
-    expect(
-      screen.getByTestId("bento-handoff-autocompact-marker"),
-    ).toBeTruthy();
+    expect(screen.getByTestId("bento-handoff-autocompact-marker")).toBeTruthy();
 
     expect(breakdown.textContent).toContain("История диалога");
     expect(breakdown.textContent).toContain("42k");

@@ -1,3 +1,4 @@
+import { GIT_PLUGIN_ID } from "@bb/domain";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { callPluginRpc } from "@/lib/plugin-sdk-hooks";
@@ -38,6 +39,7 @@ export interface ProjectConflictReport {
 }
 
 export interface UseProjectConflictRadarResult extends ProjectConflictReport {
+  readonly isError: boolean;
   readonly isLoading: boolean;
   readonly isFetching: boolean;
   readonly monitoredEnvironmentCount: number;
@@ -66,7 +68,6 @@ interface GitStatusRowPayload {
   readonly workspace?: GitStatusWorkspacePayload;
 }
 
-/** Normalize a workspace-relative path for cross-environment comparison. */
 export function normalizeConflictPath(rawPath: string): string {
   return rawPath
     .trim()
@@ -90,10 +91,6 @@ function compareThreadsByPriority(
   return right.updatedAt - left.updatedAt;
 }
 
-/**
- * Detect file overlaps across different environments and concurrent active threads
- * sharing a single working directory.
- */
 export function detectProjectConflicts(
   threads: readonly ConflictRadarThread[],
   changedFilesByEnv: Readonly<Record<string, readonly string[]>>,
@@ -116,7 +113,6 @@ export function detectProjectConflicts(
     }
   }
 
-  // Type 2: Shared working directory with >= 2 concurrently active/starting threads
   const sharedEnvironmentRisks: SharedEnvironmentRisk[] = [];
   for (const [environmentId, envThreads] of threadsByEnv.entries()) {
     const activeThreads = envThreads
@@ -138,7 +134,6 @@ export function detectProjectConflicts(
     return left.environmentId.localeCompare(right.environmentId);
   });
 
-  // Type 1: Overlapping changed files across >= 2 distinct environments
   const envsByFilePath = new Map<string, Set<string>>();
   for (const [environmentId, rawPaths] of Object.entries(changedFilesByEnv)) {
     if (!threadsByEnv.has(environmentId)) continue;
@@ -197,8 +192,7 @@ export function detectProjectConflicts(
   const highFileCount = fileConflicts.filter(
     (conflict) => conflict.severity === "high",
   ).length;
-  const totalRiskCount =
-    fileConflicts.length + sharedEnvironmentRisks.length;
+  const totalRiskCount = fileConflicts.length + sharedEnvironmentRisks.length;
   const highRiskCount = highFileCount + sharedEnvironmentRisks.length;
 
   return {
@@ -209,10 +203,6 @@ export function detectProjectConflicts(
   };
 }
 
-/**
- * Select up to 8 unique environment IDs from non-archived project threads,
- * prioritizing active/starting threads and then most recently updated.
- */
 export function selectMonitoredEnvironmentIds(
   threads: readonly ConflictRadarThread[],
 ): readonly string[] {
@@ -266,26 +256,30 @@ async function fetchChangedFilesByEnvironment(
     return {};
   }
 
-  try {
-    const response = (await callPluginRpc(fetch, "git", "status", {
-      keys: [...environmentIds],
-    })) as Record<string, unknown> | null | undefined;
+  const response = (await callPluginRpc(fetch, GIT_PLUGIN_ID, "status", {
+    keys: [...environmentIds],
+  })) as Record<string, unknown> | null | undefined;
 
-    if (typeof response !== "object" || response === null) {
-      return {};
-    }
-
-    const result: Record<string, readonly string[]> = {};
-    for (const envId of environmentIds) {
-      const paths = extractChangedPathsFromStatusRow(response[envId]);
-      if (paths.length > 0) {
-        result[envId] = paths;
-      }
-    }
-    return result;
-  } catch {
-    return {};
+  if (typeof response !== "object" || response === null) {
+    throw new Error("Git не вернул статус окружений");
   }
+
+  const result: Record<string, readonly string[]> = {};
+  for (const envId of environmentIds) {
+    const row = response[envId];
+    if (
+      !row ||
+      typeof row !== "object" ||
+      !("workspace" in row) ||
+      !row.workspace
+    )
+      throw new Error("Статус Git недоступен");
+    const paths = extractChangedPathsFromStatusRow(row);
+    if (paths.length > 0) {
+      result[envId] = paths;
+    }
+  }
+  return result;
 }
 
 export function useProjectConflictRadar(
@@ -313,7 +307,7 @@ export function useProjectConflictRadar(
       "bento",
       "conflict-radar",
       projectId,
-      monitoredEnvironmentIds,
+      [...monitoredEnvironmentIds].sort(),
     ] as const,
     queryFn: () => fetchChangedFilesByEnvironment(monitoredEnvironmentIds),
     enabled: shouldQueryGit,
@@ -340,6 +334,7 @@ export function useProjectConflictRadar(
 
   return {
     ...report,
+    isError: shouldQueryGit && query.isError,
     isLoading: shouldQueryGit && query.isLoading,
     isFetching: shouldQueryGit && query.isFetching,
     monitoredEnvironmentCount: monitoredEnvironmentIds.length,

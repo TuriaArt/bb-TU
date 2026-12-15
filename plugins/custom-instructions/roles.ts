@@ -102,9 +102,7 @@ export function isBuiltinRoleId(roleId: string): boolean {
   return BUILTIN_ROLES.some((role) => role.id === roleId);
 }
 
-export function mergeRoles(
-  customRoles: readonly ProjectRole[],
-): ProjectRole[] {
+export function mergeRoles(customRoles: readonly ProjectRole[]): ProjectRole[] {
   const byId = new Map<string, ProjectRole>();
   for (const role of BUILTIN_ROLES) {
     byId.set(role.id, role);

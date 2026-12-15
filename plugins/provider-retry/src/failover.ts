@@ -3,10 +3,6 @@ export interface FallbackModelEntry {
   model: string;
 }
 
-/**
- * Parses a comma-separated list of fallback models (`model-id` or `providerId:model-id`),
- * trimming whitespace, dropping empty entries, and deduplicating by `(providerId, model)`.
- */
 export function parseFallbackModels(raw: string): FallbackModelEntry[] {
   const entries: FallbackModelEntry[] = [];
   const seen = new Set<string>();
@@ -45,9 +41,6 @@ export interface PickNextFallbackModelInput {
   triedModels: readonly string[];
 }
 
-/**
- * Picks the next unused fallback model matching `providerId` and not equal to `currentModel`.
- */
 export function pickNextFallbackModel(
   input: PickNextFallbackModelInput,
 ): string | null {

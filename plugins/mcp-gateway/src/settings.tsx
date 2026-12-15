@@ -114,7 +114,8 @@ function Status({
 }
 
 function probeDetail(probe: Probe | undefined): string {
-  if (probe === undefined) return tr("Checking the server…", "Проверка сервера…");
+  if (probe === undefined)
+    return tr("Checking the server…", "Проверка сервера…");
   if (!probe.ok) {
     return probe.reason === "needs_sign_in"
       ? tr("The server asks you to sign in.", "Сервер запрашивает вход.")
@@ -243,7 +244,10 @@ function AddConnection({
             name={withHeader ? "ChevronDown" : "ChevronRight"}
             className="size-3.5 text-muted-foreground"
           />
-          {tr("Use an API key or header", "Использовать API-ключ или заголовок")}
+          {tr(
+            "Use an API key or header",
+            "Использовать API-ключ или заголовок",
+          )}
         </CollapsibleTrigger>
         <CollapsibleContent className="mt-3 space-y-2">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
@@ -603,9 +607,7 @@ function ConnectionPage({
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">{tr("Overview", "Обзор")}</TabsTrigger>
-          <TabsTrigger value="tools">
-            {tr("Tools", "Инструменты")}
-          </TabsTrigger>
+          <TabsTrigger value="tools">{tr("Tools", "Инструменты")}</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
           <div>
@@ -734,7 +736,11 @@ function ConnectionPage({
                   <span className="font-mono text-foreground">
                     {connection.slug}
                   </span>{" "}
-                  · {tr("the start of every tool name, as in", "префикс каждого инструмента, например")}{" "}
+                  ·{" "}
+                  {tr(
+                    "the start of every tool name, as in",
+                    "префикс каждого инструмента, например",
+                  )}{" "}
                   <span className="font-mono">{connection.slug}__tool</span>
                 </span>
                 <span />
@@ -1106,7 +1112,8 @@ export function ConnectionsSettings() {
         <SettingsList label={tr("Connections", "Подключения")}>
           <SettingsListMessage>
             {connections === null
-              ? (error ?? tr("Loading the connections…", "Загрузка подключений…"))
+              ? (error ??
+                tr("Loading the connections…", "Загрузка подключений…"))
               : tr(
                   "No connections yet. Add an MCP server and every agent in bb can use its tools.",
                   "Подключений пока нет. Добавьте MCP-сервер, чтобы все агенты в bb могли пользоваться его инструментами.",
@@ -1119,7 +1126,9 @@ export function ConnectionsSettings() {
             aria-hidden
             className={`hidden ${ROW_COLUMNS} border-b border-border px-4 py-2 text-xs text-muted-foreground @min-[34rem]/connections:grid`}
           >
-            <span className="col-span-2">{tr("Connection", "Подключение")}</span>
+            <span className="col-span-2">
+              {tr("Connection", "Подключение")}
+            </span>
             <span>{tr("Status", "Статус")}</span>
             <span>{tr("Available in", "Доступно в")}</span>
             <span />

@@ -1560,7 +1560,7 @@ describe("ThreadTimelineRows actions", () => {
           '[data-timeline-row-id="assistant_row"] button[aria-label]',
         ),
       ].map((button) => button.getAttribute("aria-label")),
-    ).toEqual(["Copy message", "Quote", "Summarize", "Message actions"]);
+    ).toEqual(["Copy message", "Озвучить", "Quote", "Summarize", "Message actions"]);
     fireEvent.pointerDown(
       screen.getByRole("button", { name: "Message actions" }),
     );

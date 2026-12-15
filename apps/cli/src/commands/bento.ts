@@ -312,7 +312,9 @@ function printPlacements(
   }
 }
 
-function defaultNotes(value: BentoScopeNotesState | undefined): BentoScopeNotesState {
+function defaultNotes(
+  value: BentoScopeNotesState | undefined,
+): BentoScopeNotesState {
   if (!value) return { ...DEFAULT_NOTES_STATE, items: [] };
   return {
     mode: value.mode === "note" ? "note" : "checklist",
@@ -376,12 +378,21 @@ export function registerBentoCommands(
           truncateCell(item.title, 24),
           item.source,
           formatPriority(item.mobilePriority),
-          item.mobileSize ? `${item.mobileSize[0]}x${item.mobileSize[1]}` : "auto",
+          item.mobileSize
+            ? `${item.mobileSize[0]}x${item.mobileSize[1]}`
+            : "auto",
           truncateCell(item.description ?? "", 40),
         ]);
         printBorderlessTable(
           {
-            head: ["ID", "Title", "Source", "MobilePrio", "MobSize", "Description"],
+            head: [
+              "ID",
+              "Title",
+              "Source",
+              "MobilePrio",
+              "MobSize",
+              "Description",
+            ],
             colWidths: columnWidths(rows, [22, 16, 11, 10, 8, 24]),
             trimTrailingWhitespace: true,
           },
@@ -396,7 +407,9 @@ export function registerBentoCommands(
 
   layout
     .command("show")
-    .description("Show normalized Bento layouts for desktop, tablet, and mobile")
+    .description(
+      "Show normalized Bento layouts for desktop, tablet, and mobile",
+    )
     .option("--scope <scope>", "Target scope ('office' or 'project:<id>')")
     .option("--project <id>", "Project ID (shorthand for --scope project:<id>)")
     .addOption(deviceOption())
@@ -409,7 +422,8 @@ export function registerBentoCommands(
           loadScopeCatalog(sdk, resolved),
           sdk.system.uiPreferences.list(),
         ]);
-        const layoutMap = preferences["bento.layouts"].value as BentoLayoutState;
+        const layoutMap = preferences["bento.layouts"]
+          .value as BentoLayoutState;
         const normalized = normalizeScopeDeviceLayouts(
           layoutMap[resolved.scopeKey],
           defaultLayouts,
@@ -434,7 +448,9 @@ export function registerBentoCommands(
     .requiredOption("--widget <id>", "Widget ID from `bb bento widgets`")
     .option("--scope <scope>", "Target scope ('office' or 'project:<id>')")
     .option("--project <id>", "Project ID (shorthand for --scope project:<id>)")
-    .addOption(deviceOption("Target device: all, desktop, tablet, or mobile", "all"))
+    .addOption(
+      deviceOption("Target device: all, desktop, tablet, or mobile", "all"),
+    )
     .option("--w <n>", "Tile width in grid columns", (v: string) =>
       parsePositiveIntOption(v, "--w"),
     )
@@ -447,7 +463,10 @@ export function registerBentoCommands(
     .option("--y <n>", "1-based Y grid row", (v: string) =>
       parsePositiveIntOption(v, "--y"),
     )
-    .option("--force", "Allow adding a widget ID not currently in scope catalog")
+    .option(
+      "--force",
+      "Allow adding a widget ID not currently in scope catalog",
+    )
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (opts: BentoLayoutAddOptions) => {
@@ -503,7 +522,9 @@ export function registerBentoCommands(
 
   layout
     .command("remove")
-    .description("Remove tile(s) by widget ID or tile ID from one or all devices")
+    .description(
+      "Remove tile(s) by widget ID or tile ID from one or all devices",
+    )
     .option("--widget <id>", "Widget ID to remove")
     .option("--tile <id>", "Specific tile ID to remove")
     .option("--scope <scope>", "Target scope ('office' or 'project:<id>')")
@@ -594,7 +615,9 @@ export function registerBentoCommands(
             w: clampedW,
             h: clampedH,
             order: index,
-            ...(tile.x !== undefined ? { x: clampTileX(tile.x, clampedW, cols) } : {}),
+            ...(tile.x !== undefined
+              ? { x: clampTileX(tile.x, clampedW, cols) }
+              : {}),
             ...(tile.y !== undefined ? { y: clampTileY(tile.y) } : {}),
           };
         });
@@ -645,7 +668,9 @@ export function registerBentoCommands(
 
   layout
     .command("auto-layout")
-    .description("Auto-pack placements (uses mobile priority ordering on phone)")
+    .description(
+      "Auto-pack placements (uses mobile priority ordering on phone)",
+    )
     .option("--scope <scope>", "Target scope ('office' or 'project:<id>')")
     .option("--project <id>", "Project ID (shorthand for --scope project:<id>)")
     .addOption(deviceOption())
@@ -707,9 +732,10 @@ export function registerBentoCommands(
     .command("preset")
     .description("Apply a named 3-device preset to a project Bento board")
     .addArgument(
-      new Argument("<preset>", "Preset id: code, ops, studio, or hybrid").choices(
-        ["code", "ops", "studio", "hybrid"],
-      ),
+      new Argument(
+        "<preset>",
+        "Preset id: code, ops, studio, or hybrid",
+      ).choices(["code", "ops", "studio", "hybrid"]),
     )
     .option("--project <id>", "Project ID (defaults to current thread project)")
     .option("--json", "Print machine-readable JSON output")
@@ -825,7 +851,9 @@ export function registerBentoCommands(
 
   notes
     .command("toggle <idOrIndex>")
-    .description("Toggle completion state of a checklist item by id or 1-based index")
+    .description(
+      "Toggle completion state of a checklist item by id or 1-based index",
+    )
     .option("--scope <scope>", "Target scope ('office' or 'project:<id>')")
     .option("--project <id>", "Project ID (shorthand for --scope project:<id>)")
     .option("--json", "Print machine-readable JSON output")

@@ -11,7 +11,10 @@ import {
   type BentoTilePlacement,
   type BentoWidgetCatalogMeta,
 } from "../src/bento.js";
-import { defaultUiPreferences, parseUiPreferenceValue } from "../src/ui-preferences.js";
+import {
+  defaultUiPreferences,
+  parseUiPreferenceValue,
+} from "../src/ui-preferences.js";
 
 const OFFICE_WIDGETS_BY_ID = new Map<string, BentoWidgetCatalogMeta>(
   BUILTIN_OFFICE_WIDGET_CATALOG.map((meta) => [meta.id, meta]),
@@ -42,9 +45,9 @@ describe("bento attention modes", () => {
       success: true,
       value: "focus",
     });
-    expect(parseUiPreferenceValue("bento.attentionMode", "invalid").success).toBe(
-      false,
-    );
+    expect(
+      parseUiPreferenceValue("bento.attentionMode", "invalid").success,
+    ).toBe(false);
   });
 
   it("returns original placements untouched in default mode", () => {
@@ -117,8 +120,24 @@ describe("bento attention modes", () => {
 
   it("soft-projects missing key widgets and includes pinned artifacts in review mode", () => {
     const minimalOffice: BentoTilePlacement[] = [
-      { id: "tile-1", widgetId: "office-recent", x: 1, y: 1, w: 4, h: 2, order: 0 },
-      { id: "tile-pin", widgetId: "pinned:art-1", x: 5, y: 1, w: 4, h: 2, order: 1 },
+      {
+        id: "tile-1",
+        widgetId: "office-recent",
+        x: 1,
+        y: 1,
+        w: 4,
+        h: 2,
+        order: 0,
+      },
+      {
+        id: "tile-pin",
+        widgetId: "pinned-artifact:art-1",
+        x: 5,
+        y: 1,
+        w: 4,
+        h: 2,
+        order: 1,
+      },
     ];
 
     const triageProjected = applyAttentionModeToPlacements({
@@ -128,10 +147,12 @@ describe("bento attention modes", () => {
       device: "desktop",
       widgetsById: OFFICE_WIDGETS_BY_ID,
     });
-    expect(triageProjected.some((t) => t.widgetId === "office-briefing")).toBe(true);
-    expect(triageProjected.some((t) => t.id === "mode-triage-office-briefing")).toBe(
+    expect(triageProjected.some((t) => t.widgetId === "office-briefing")).toBe(
       true,
     );
+    expect(
+      triageProjected.some((t) => t.id === "mode-triage-office-briefing"),
+    ).toBe(true);
 
     const reviewProjected = applyAttentionModeToPlacements({
       placements: minimalOffice,
@@ -140,13 +161,25 @@ describe("bento attention modes", () => {
       device: "desktop",
       widgetsById: OFFICE_WIDGETS_BY_ID,
     });
-    expect(reviewProjected.some((t) => t.widgetId === "pinned:art-1")).toBe(true);
-    expect(reviewProjected.some((t) => t.widgetId === "office-recent")).toBe(true);
+    expect(
+      reviewProjected.some((t) => t.widgetId === "pinned-artifact:art-1"),
+    ).toBe(true);
+    expect(reviewProjected.some((t) => t.widgetId === "office-recent")).toBe(
+      true,
+    );
   });
 
   it("never returns an empty board if no widgets match", () => {
     const customOnly: BentoTilePlacement[] = [
-      { id: "custom-1", widgetId: "office-media-cover", x: 1, y: 1, w: 4, h: 2, order: 0 },
+      {
+        id: "custom-1",
+        widgetId: "office-media-cover",
+        x: 1,
+        y: 1,
+        w: 4,
+        h: 2,
+        order: 0,
+      },
     ];
     const projected = applyAttentionModeToPlacements({
       placements: customOnly,
@@ -180,6 +213,7 @@ describe("bento attention modes", () => {
         "Сделай ревью этого пулл-реквеста и напиши подробный отчёт по всем изменениям",
       ),
     ).toBeNull();
+    expect(matchAttentionModeCommand("включи фокус?")).toBeNull();
     expect(matchAttentionModeCommand("")).toBeNull();
   });
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.52.1
+
+GG Desktop adds Russian read-aloud for completed assistant messages with local Silero setup on first use. General settings show installation progress and offer a retry. This release also includes the Bento workspace blueprints, attention modes, briefing, conflict radar and pinned artifact fixes.
+
 ## 0.52.0
 
 A faster, steadier bb with six new early-adopter experiments. On performance and stability: spinners and shimmer animations no longer burn a fifth of a CPU core while agents work, the app boots with a smaller payload and starts thread reads before React mounts, long-lived windows stay fast across days of uptime, failed turns offer one-click Resend or Continue, and ACP notices no longer kill running commands. For early adopters, this release adds **bb harness**, **MCP connections**, **Multiple server routes and device sign-in**, **Reply to several threads (Bulk reply)**, **Sidebar pagination**, and **remote inline-vis assets**.

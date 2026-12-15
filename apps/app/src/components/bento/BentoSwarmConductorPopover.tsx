@@ -1,13 +1,10 @@
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ThreadListEntry } from "@bb/domain";
 import { Icon } from "@bb/shared-ui/icon";
 import "@bb/shared-ui/icon-extended";
 import { cn } from "@bb/shared-ui/lib/utils";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@bb/shared-ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { transcribeVoiceInput } from "@/lib/api";
 import { getMutationErrorMessage } from "@/lib/mutation-errors";
@@ -35,7 +32,10 @@ interface DispatchSummary {
   errors: DispatchErrorItem[];
 }
 
-export function appendVoiceTranscript(current: string, transcript: string): string {
+export function appendVoiceTranscript(
+  current: string,
+  transcript: string,
+): string {
   const trimmed = transcript.trim();
   if (!trimmed) return current;
   if (!current) return trimmed;
@@ -118,7 +118,9 @@ export function BentoSwarmConductorPopover({
           if (validPrev.length > 0) return validPrev;
           return activeThreadIds;
         });
-        setMode(activeThreadIds.length > 0 ? "steer-if-active" : "queue-if-active");
+        setMode(
+          activeThreadIds.length > 0 ? "steer-if-active" : "queue-if-active",
+        );
         setCommand((prev) => {
           if (prev.trim().length > 0) return prev;
           return initialDraft?.trim() ? initialDraft : prev;
@@ -231,9 +233,7 @@ export function BentoSwarmConductorPopover({
     const trimmed = command.trim();
     if (!trimmed || selectedIds.length === 0 || isSending) return;
 
-    const mentionsLine = selectedIds
-      .map((id) => `@thread:${id}`)
-      .join(", ");
+    const mentionsLine = selectedIds.map((id) => `@thread:${id}`).join(", ");
     onRouteToOrchestrator(`Адресаты: ${mentionsLine}\n\n${trimmed}`);
     setOpen(false);
   }, [command, isSending, onRouteToOrchestrator, selectedIds]);
@@ -248,9 +248,8 @@ export function BentoSwarmConductorPopover({
           type="button"
           data-testid="bento-orchestrator-swarm-trigger"
           aria-label="Пульт Дирижёра"
-          title="Пульт Дирижёра — рассылка и подруливание воркеров"
           className={cn(
-            "bb-bento-pressable inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-[10.5px] font-medium transition-colors",
+            "bb-bento-pressable inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-2xs font-medium transition-colors",
             open
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground hover:bg-state-hover hover:text-foreground",
@@ -260,7 +259,7 @@ export function BentoSwarmConductorPopover({
           {activeBadgeCount > 0 ? (
             <span
               data-testid="bento-orchestrator-swarm-badge"
-              className="inline-flex min-w-[14px] items-center justify-center rounded-full bg-primary/18 px-1 text-[9.5px] font-semibold leading-tight text-primary"
+              className="inline-flex min-w-[14px] items-center justify-center rounded-full bg-primary/18 px-1 text-2xs font-semibold leading-tight text-primary"
             >
               {activeBadgeCount}
             </span>
@@ -276,7 +275,7 @@ export function BentoSwarmConductorPopover({
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="bb-bento-kicker">Пульт Дирижёра</span>
-            <span className="text-[10.5px] text-muted-foreground">
+            <span className="text-2xs text-muted-foreground">
               Выбрано: {selectedIds.length}
             </span>
           </div>
@@ -286,7 +285,7 @@ export function BentoSwarmConductorPopover({
               type="button"
               data-testid="bento-swarm-select-active"
               onClick={() => setSelectedIds(activeThreadIds)}
-              className="bb-bento-pressable h-5 cursor-pointer rounded border border-border/70 bg-background/50 px-1.5 text-[10.5px] font-medium text-foreground/90 hover:bg-state-hover"
+              className="bb-bento-pressable h-5 cursor-pointer rounded border border-border/70 bg-background/50 px-1.5 text-2xs font-medium text-foreground/90 hover:bg-state-hover"
             >
               Активные ({activeThreadIds.length})
             </button>
@@ -296,7 +295,7 @@ export function BentoSwarmConductorPopover({
               onClick={() =>
                 setSelectedIds(candidateThreads.map((thread) => thread.id))
               }
-              className="bb-bento-pressable h-5 cursor-pointer rounded border border-border/70 bg-background/50 px-1.5 text-[10.5px] font-medium text-foreground/90 hover:bg-state-hover"
+              className="bb-bento-pressable h-5 cursor-pointer rounded border border-border/70 bg-background/50 px-1.5 text-2xs font-medium text-foreground/90 hover:bg-state-hover"
             >
               Все ({candidateThreads.length})
             </button>
@@ -304,7 +303,7 @@ export function BentoSwarmConductorPopover({
               type="button"
               data-testid="bento-swarm-select-none"
               onClick={() => setSelectedIds([])}
-              className="bb-bento-pressable h-5 cursor-pointer rounded border border-border/70 bg-background/50 px-1.5 text-[10.5px] font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground"
+              className="bb-bento-pressable h-5 cursor-pointer rounded border border-border/70 bg-background/50 px-1.5 text-2xs font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground"
             >
               Сбросить
             </button>
@@ -313,7 +312,7 @@ export function BentoSwarmConductorPopover({
           {candidateThreads.length === 0 ? (
             <p
               data-testid="bento-swarm-empty"
-              className="rounded-md border border-dashed border-border/65 px-2.5 py-2 text-[11px] text-muted-foreground"
+              className="rounded-md border border-dashed border-border/65 px-2.5 py-2 text-2xs text-muted-foreground"
             >
               Нет доступных воркеров в текущем контуре
             </p>
@@ -345,10 +344,10 @@ export function BentoSwarmConductorPopover({
                           active ? "bg-success" : "bg-muted-foreground/45",
                         )}
                       />
-                      <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium">
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium">
                         {title}
                       </span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                      <span className="shrink-0 text-2xs text-muted-foreground">
                         {active ? "активен" : "ждёт"}
                       </span>
                     </label>
@@ -369,7 +368,7 @@ export function BentoSwarmConductorPopover({
               aria-pressed={mode === "steer-if-active"}
               onClick={() => setMode("steer-if-active")}
               className={cn(
-                "bb-bento-pressable h-6 cursor-pointer rounded px-2 text-[11px] font-medium transition-colors",
+                "bb-bento-pressable h-6 cursor-pointer rounded px-2 text-2xs font-medium transition-colors",
                 mode === "steer-if-active"
                   ? "bg-primary/18 text-primary"
                   : "text-muted-foreground hover:text-foreground",
@@ -383,7 +382,7 @@ export function BentoSwarmConductorPopover({
               aria-pressed={mode === "queue-if-active"}
               onClick={() => setMode("queue-if-active")}
               className={cn(
-                "bb-bento-pressable h-6 cursor-pointer rounded px-2 text-[11px] font-medium transition-colors",
+                "bb-bento-pressable h-6 cursor-pointer rounded px-2 text-2xs font-medium transition-colors",
                 mode === "queue-if-active"
                   ? "bg-primary/18 text-primary"
                   : "text-muted-foreground hover:text-foreground",
@@ -412,10 +411,6 @@ export function BentoSwarmConductorPopover({
                 voice.isRecording,
                 voice.isProcessing,
               )}
-              title={resolveVoiceButtonAriaLabel(
-                voice.isRecording,
-                voice.isProcessing,
-              )}
               disabled={isSending || voice.isProcessing}
               onClick={handleVoiceToggle}
               className={cn(
@@ -425,12 +420,11 @@ export function BentoSwarmConductorPopover({
                   : "text-muted-foreground hover:bg-state-hover hover:text-foreground",
               )}
             >
-              <Icon
-                name={voice.isProcessing ? "Spinner" : "Mic"}
-                className={cn(
-                  "size-3.5",
-                  voice.isProcessing && "animate-spin",
-                )}
+              <ActivityMotion
+                motion="spin"
+                active={voice.isProcessing}
+                icon={voice.isProcessing ? "Spinner" : "Mic"}
+                className="size-3.5"
                 aria-hidden="true"
               />
             </button>
@@ -440,7 +434,7 @@ export function BentoSwarmConductorPopover({
             <p
               role="alert"
               data-testid="bento-swarm-voice-error"
-              className="truncate text-[11px] text-destructive-text"
+              className="truncate text-2xs text-destructive-text"
             >
               {effectiveVoiceError}
             </p>
@@ -449,14 +443,14 @@ export function BentoSwarmConductorPopover({
           {summary ? (
             <div
               data-testid="bento-swarm-summary"
-              className="space-y-1 rounded-md border border-border/70 bg-background/50 px-2 py-1.5 text-[11px]"
+              className="space-y-1 rounded-md border border-border/70 bg-background/50 px-2 py-1.5 text-2xs"
             >
               <p className="font-medium text-foreground">
-                Отправлено: {summary.sent} · В очереди: {summary.queued} · Ошибок:{" "}
-                {summary.errors.length}
+                Отправлено: {summary.sent} · В очереди: {summary.queued} ·
+                Ошибок: {summary.errors.length}
               </p>
               {summary.errors.length > 0 ? (
-                <ul className="space-y-0.5 text-[10.5px] text-destructive-text">
+                <ul className="space-y-0.5 text-2xs text-destructive-text">
                   {summary.errors.map((err) => (
                     <li key={err.threadId} className="truncate">
                       {err.title}: {err.reason}
@@ -477,12 +471,13 @@ export function BentoSwarmConductorPopover({
                 command.trim().length === 0
               }
               onClick={() => void handleSend()}
-              className="bb-bento-pressable inline-flex h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-[11.5px] font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              className="bb-bento-pressable inline-flex h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isSending ? (
-                <Icon
-                  name="Spinner"
-                  className="size-3 animate-spin"
+                <ActivityMotion
+                  motion="spin"
+                  icon="Spinner"
+                  className="size-3"
                   aria-hidden="true"
                 />
               ) : null}
@@ -497,7 +492,7 @@ export function BentoSwarmConductorPopover({
                 command.trim().length === 0
               }
               onClick={handleRouteToOrchestrator}
-              className="bb-bento-pressable inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/80 bg-surface-raised/85 px-2.5 text-[11px] font-medium text-foreground hover:bg-state-hover disabled:cursor-not-allowed disabled:opacity-40"
+              className="bb-bento-pressable inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/80 bg-surface-raised/85 px-2.5 text-2xs font-medium text-foreground hover:bg-state-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               Через Оркестратора
             </button>

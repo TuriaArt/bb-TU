@@ -392,6 +392,8 @@ type ExpectedSystemKey =
   | "reloadConfig"
   | "setAiServiceSelection"
   | "testAiService"
+  | "speechSetup"
+  | "synthesizeSpeech"
   | "transcribeVoice"
   | "uiPreferences"
   | "updateExperiments"

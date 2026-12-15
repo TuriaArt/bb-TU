@@ -214,7 +214,10 @@ function PairingPanel({
                 >
                   {minting
                     ? t("settings.devices.pairing.makingCode", "Making a code…")
-                    : t("settings.devices.pairing.getNewCode", "Get a new code")}
+                    : t(
+                        "settings.devices.pairing.getNewCode",
+                        "Get a new code",
+                      )}
                 </Button>
               </>
             ) : (
@@ -263,14 +266,10 @@ function CredentialRow({
           )}
         </div>
         <p className="truncate text-xs text-subtle-foreground">
-          {t(
-            "settings.devices.credential.usedAt",
-            "{origin} · used {time}",
-            {
-              origin: credential.origin.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, ""),
-              time: formatRelativeTime({ timestamp: credential.lastUsedAt, now }),
-            },
-          )}
+          {t("settings.devices.credential.usedAt", "{origin} · used {time}", {
+            origin: credential.origin.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, ""),
+            time: formatRelativeTime({ timestamp: credential.lastUsedAt, now }),
+          })}
         </p>
       </div>
       <Button

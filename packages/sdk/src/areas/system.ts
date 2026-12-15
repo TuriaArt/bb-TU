@@ -200,6 +200,14 @@ export interface SystemArea {
   testAiService(
     args: SystemTestAiServiceArgs,
   ): Promise<SystemTestAiServiceResult>;
+  speechSetup(
+    start: boolean,
+    signal?: AbortSignal,
+  ): Promise<{ ready: boolean; busy: boolean; failed: boolean; stage: string }>;
+  synthesizeSpeech(input: {
+    text: string;
+    signal?: AbortSignal;
+  }): Promise<{ audio: string }>;
   transcribeVoice(
     args: SystemVoiceTranscriptionArgs,
   ): Promise<SystemVoiceTranscriptionResult>;
@@ -376,6 +384,22 @@ export function createSystemArea(args: CreateSdkAreaArgs): SystemArea {
     },
     async reloadConfig() {
       return transport.readJson(transport.api.v1.system.config.reload.$post());
+    },
+    async speechSetup(start, signal) {
+      return transport.readJson(
+        transport.api.v1.system["speech-setup"].$post(
+          { json: { start } },
+          ...signalRequestArgs(signal),
+        ),
+      );
+    },
+    async synthesizeSpeech(input) {
+      return transport.readJson(
+        transport.api.v1.system.speech.$post(
+          { json: { text: input.text } },
+          ...signalRequestArgs(input.signal),
+        ),
+      );
     },
     async transcribeVoice(input) {
       if (input.file.size === 0) {

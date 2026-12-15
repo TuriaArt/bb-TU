@@ -180,7 +180,8 @@ export const BUILTIN_WORKSPACE_BLUEPRINTS: readonly BentoWorkspaceBlueprint[] =
       customWidget: {
         id: "sprint-pulse",
         title: "Пульс спринта",
-        description: "Компактные метрики спринта: открытые задачи, PR и статус сборки.",
+        description:
+          "Компактные метрики спринта: открытые задачи, PR и статус сборки.",
         icon: "Activity",
         scopes: ["project"],
         mobilePriority: 1,
@@ -233,7 +234,8 @@ export const BUILTIN_WORKSPACE_BLUEPRINTS: readonly BentoWorkspaceBlueprint[] =
       customWidget: {
         id: "ops-checklist",
         title: "Операционный чеклист",
-        description: "Быстрый интерактивный чеклист регулярных операционных действий.",
+        description:
+          "Быстрый интерактивный чеклист регулярных операционных действий.",
         icon: "CheckSquare",
         scopes: ["project", "office"],
         mobilePriority: 2,
@@ -252,7 +254,8 @@ export const BUILTIN_WORKSPACE_BLUEPRINTS: readonly BentoWorkspaceBlueprint[] =
         {
           id: "studio-art-director",
           name: "Арт-директор",
-          description: "Визуальный язык, композиция, иерархия и анти-слоп аудит",
+          description:
+            "Визуальный язык, композиция, иерархия и анти-слоп аудит",
           icon: "Palette",
           instructions:
             "Следи за целостностью дизайн-системы, плотностью информации, контрастом и отсутствием шаблонных AI-паттернов.",
@@ -263,7 +266,8 @@ export const BUILTIN_WORKSPACE_BLUEPRINTS: readonly BentoWorkspaceBlueprint[] =
         {
           id: "studio-ui-engineer",
           name: "UI-инженер",
-          description: "Верстка по токенам, микровзаимодействия и проверка в браузере",
+          description:
+            "Верстка по токенам, микровзаимодействия и проверка в браузере",
           icon: "Layout",
           instructions:
             "Реализуй интерфейсы на токенах BB, проверяй состояния hover/focus/empty и адаптивы на 3 устройствах через browser-automation.",
@@ -286,7 +290,8 @@ export const BUILTIN_WORKSPACE_BLUEPRINTS: readonly BentoWorkspaceBlueprint[] =
       customWidget: {
         id: "studio-links",
         title: "Референсы и макеты",
-        description: "Быстрые ссылки на дизайн-систему, Figma-макеты и визуальные стенды.",
+        description:
+          "Быстрые ссылки на дизайн-систему, Figma-макеты и визуальные стенды.",
         icon: "Link",
         scopes: ["project"],
         mobilePriority: 2,
@@ -305,7 +310,8 @@ export const BUILTIN_WORKSPACE_BLUEPRINTS: readonly BentoWorkspaceBlueprint[] =
         {
           id: "radar-analyst",
           name: "Аналитик-ресерчер",
-          description: "Сбор первоисточников, сравнение вариантов и фиксация фактов",
+          description:
+            "Сбор первоисточников, сравнение вариантов и фиксация фактов",
           icon: "Search",
           instructions:
             "Собирай проверяемые факты из кода, документации и веба, структурируй выводы и сохраняй устойчивые знания в bb memory.",
@@ -339,7 +345,8 @@ export const BUILTIN_WORKSPACE_BLUEPRINTS: readonly BentoWorkspaceBlueprint[] =
       customWidget: {
         id: "radar-kpi",
         title: "Радар гипотез",
-        description: "Сводка активных гипотез, проверенных источников и открытых вопросов.",
+        description:
+          "Сводка активных гипотез, проверенных источников и открытых вопросов.",
         icon: "Radar",
         scopes: ["project", "office"],
         mobilePriority: 1,
@@ -392,14 +399,16 @@ export function buildBlueprintDeviceLayouts(
     wDesktop: number;
     h: number;
     mobilePriority?: BentoMobilePriority;
-  }> = [...(blueprint.extraWidgets ?? []).map((item) => ({
-    widgetId: item.widgetId,
-    wDesktop: item.wDesktop ?? 4,
-    h: item.h ?? 2,
-    ...(item.mobilePriority !== undefined
-      ? { mobilePriority: item.mobilePriority }
-      : {}),
-  }))];
+  }> = [
+    ...(blueprint.extraWidgets ?? []).map((item) => ({
+      widgetId: item.widgetId,
+      wDesktop: item.wDesktop ?? 4,
+      h: item.h ?? 2,
+      ...(item.mobilePriority !== undefined
+        ? { mobilePriority: item.mobilePriority }
+        : {}),
+    })),
+  ];
 
   if (options.includeCustomWidgetId) {
     additions.push({

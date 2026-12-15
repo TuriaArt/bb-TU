@@ -1,4 +1,8 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dispatcher } from "undici";
@@ -72,13 +76,13 @@ describe("shouldBypassProxy", () => {
     expect(shouldBypassProxy("https://api.anthropic.com/v1/messages")).toBe(
       false,
     );
-    expect(
-      shouldBypassProxy("https://generativelanguage.googleapis.com"),
-    ).toBe(false);
-    expect(shouldBypassProxy("https://skills.sh/api/search")).toBe(false);
-    expect(shouldBypassProxy("https://raw.githubusercontent.com/org/repo")).toBe(
+    expect(shouldBypassProxy("https://generativelanguage.googleapis.com")).toBe(
       false,
     );
+    expect(shouldBypassProxy("https://skills.sh/api/search")).toBe(false);
+    expect(
+      shouldBypassProxy("https://raw.githubusercontent.com/org/repo"),
+    ).toBe(false);
     expect(shouldBypassProxy("https://8.8.8.8")).toBe(false);
   });
 
@@ -169,7 +173,6 @@ describe("ServerProxyController lifecycle", () => {
     );
     expect(setGlobalSpy).toHaveBeenCalledTimes(1);
 
-    // Switching proxyUrl closes previous proxy dispatcher without losing original snapshot
     await controller.enable({
       proxyUrl: "http://127.0.0.1:10829",
       noProxyEntries: [],
@@ -291,7 +294,6 @@ describe("fetch() split-tunneling integration", () => {
       proxyUrl: `http://127.0.0.1:${proxyStub.port}`,
     });
 
-    // 1. Localhost/127.0.0.1 must bypass the proxy and hit directServer
     const directRes = await fetch(
       `http://127.0.0.1:${directServer.port}/local-check`,
     );
@@ -303,7 +305,6 @@ describe("fetch() split-tunneling integration", () => {
     expect(directHits).toEqual(["/local-check"]);
     expect(proxyHits).toEqual([]);
 
-    // 2. External hostname must go through ProxyAgent -> proxyStub
     const proxiedRes = await fetch("http://api.groq.com/openai/v1/models");
     expect(proxiedRes.status).toBe(200);
     expect(await proxiedRes.json()).toEqual({
@@ -313,7 +314,6 @@ describe("fetch() split-tunneling integration", () => {
     expect(proxyHits).toEqual(["CONNECT api.groq.com:80"]);
     expect(directHits).toEqual(["/local-check"]);
 
-    // 3. After disable(), external requests no longer go through proxyStub
     await controller.disable();
   });
 });

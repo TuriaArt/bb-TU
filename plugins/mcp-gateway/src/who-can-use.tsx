@@ -105,7 +105,10 @@ export function WhoCanUse({
         id={`${id}-all`}
         value="all"
         title={tr("All projects", "Все проекты")}
-        detail={tr("Every agent, in every project.", "Все агенты в каждом проекте.")}
+        detail={tr(
+          "Every agent, in every project.",
+          "Все агенты в каждом проекте.",
+        )}
         disabled={disabled}
       />
       <Choice

@@ -197,7 +197,10 @@ export function upsertPinnedArtifact(
   const existing = findMatchingPinnedArtifact(current, scopeKey, detail);
   const id = existing?.id ?? generateArtifactId();
 
-  if (!existing && Object.keys(current).length >= BENTO_PINNED_ARTIFACTS_MAX_ENTRIES) {
+  if (
+    !existing &&
+    Object.keys(current).length >= BENTO_PINNED_ARTIFACTS_MAX_ENTRIES
+  ) {
     return null;
   }
 

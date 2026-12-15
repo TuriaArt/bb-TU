@@ -221,7 +221,10 @@ export function ApprovalCard({
         )}
       </dl>
       {payload.warnings.length === 0 ? null : (
-        <ul className="space-y-1.5" aria-label={tr("Warnings", "Предупреждения")}>
+        <ul
+          className="space-y-1.5"
+          aria-label={tr("Warnings", "Предупреждения")}
+        >
           {payload.warnings.map((warning) => (
             <li
               key={warning}

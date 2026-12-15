@@ -1,3 +1,4 @@
+import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import {
   useCallback,
   useEffect,
@@ -29,11 +30,7 @@ import {
 import { Icon } from "@bb/shared-ui/icon";
 import "@bb/shared-ui/icon-extended";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@bb/shared-ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { desktopAttentionThreads } from "@/components/layout/faviconAttentionDot";
 import {
@@ -46,7 +43,11 @@ import {
   useSendThreadMessage,
 } from "@/hooks/mutations/thread-runtime-mutations";
 import { useSystemEnvironmentProviders } from "@/hooks/queries/environment-provider-queries";
-import { selectHosts, selectPrimaryHost, useHosts } from "@/hooks/queries/host-queries";
+import {
+  selectHosts,
+  selectPrimaryHost,
+  useHosts,
+} from "@/hooks/queries/host-queries";
 import { useProjectDefaultExecutionOptions } from "@/hooks/queries/project-default-execution-options-query";
 import { stripProjectThreads } from "@/hooks/queries/project-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
@@ -110,7 +111,10 @@ function parseBentoOrchestratorModelsMap(
     if (!scopeKey || typeof entry !== "object" || entry === null) continue;
     const candidate = entry as { providerId?: unknown; model?: unknown };
     const pref: BentoOrchestratorModelPreference = {};
-    if (typeof candidate.providerId === "string" && candidate.providerId.length > 0) {
+    if (
+      typeof candidate.providerId === "string" &&
+      candidate.providerId.length > 0
+    ) {
       pref.providerId = candidate.providerId;
     }
     if (typeof candidate.model === "string" && candidate.model.length > 0) {
@@ -123,10 +127,9 @@ function parseBentoOrchestratorModelsMap(
 
 export const bentoOrchestratorModelsAtom = createSyncedPreferenceAtom(
   "bento.orchestratorModels",
-  createLastKnownLocalStorageStore<Record<string, BentoOrchestratorModelPreference>>(
-    "bb.bento.orchestratorModels.v1",
-    parseBentoOrchestratorModelsMap,
-  ),
+  createLastKnownLocalStorageStore<
+    Record<string, BentoOrchestratorModelPreference>
+  >("bb.bento.orchestratorModels.v1", parseBentoOrchestratorModelsMap),
   createMigratingLegacyStore<Record<string, BentoOrchestratorModelPreference>>(
     "bb.bento.orchestratorModels.v1",
     parseBentoOrchestratorModelsMap,
@@ -164,14 +167,20 @@ interface SummaryHighlight {
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
       return false;
     }
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   });
 
   useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
       return;
     }
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -192,7 +201,9 @@ function cleanMessagePreviewText(raw: string): string {
   return withoutRolePrefix;
 }
 
-function toTimestampMs(value: number | string | null | undefined): number | null {
+function toTimestampMs(
+  value: number | string | null | undefined,
+): number | null {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
     return value;
   }
@@ -236,8 +247,8 @@ function buildOrchestratorContextPrefix(args: {
       : []),
     `- Создать дочернюю сессию: bb thread spawn --parent-self --project ${targetProjectId} [--provider <id>] [--model <id>] --prompt "..."`,
     "- Список провайдеров/моделей (только если пользователь назвал конкретную модель): bb provider models",
-    "- Список тредов / написать в тред: bb thread list | bb thread tell <id> \"...\"",
-    "- Широковещательная рассылка и live steering воркеров: bb bulk-reply send --thread <id1> --thread <id2> --mode steer-if-active \"...\"",
+    '- Список тредов / написать в тред: bb thread list | bb thread tell <id> "..."',
+    '- Широковещательная рассылка и live steering воркеров: bb bulk-reply send --thread <id1> --thread <id2> --mode steer-if-active "..."',
     "- Плагины: bb plugin list --json | bb plugin enable <id> (сторонние из bb-community — только после подтверждения пользователя)",
     "- Bento (3 устройства) и заметки: bb bento widgets | bb bento layout show/add/remove/auto-layout/preset | bb bento notes",
     "- Роли, память, темы, автоматизации: bb instructions roles/memory | bb theme | bb automation | bb tasks",
@@ -405,7 +416,9 @@ export function BentoOrchestratorWidget({
       const all = [
         ...sidebarData.projects.flatMap((project) => project.threads),
         ...sidebarData.personalProject.threads,
-      ].filter((thread) => thread.archivedAt == null && thread.deletedAt == null);
+      ].filter(
+        (thread) => thread.archivedAt == null && thread.deletedAt == null,
+      );
       return {
         scopeThreads: all,
         projectCount: sidebarData.projects.length,
@@ -413,7 +426,9 @@ export function BentoOrchestratorWidget({
     }
     const matched = isProjectless
       ? sidebarData.personalProject
-      : sidebarData.projects.find((candidate) => candidate.id === effectiveProjectId);
+      : sidebarData.projects.find(
+          (candidate) => candidate.id === effectiveProjectId,
+        );
     const projectThreads = (matched?.threads ?? []).filter(
       (thread) => thread.archivedAt == null && thread.deletedAt == null,
     );
@@ -585,7 +600,9 @@ export function BentoOrchestratorWidget({
     },
   );
   const projectDefaults =
-    currentProject?.defaultExecutionOptions ?? projectDefaultsQuery.data ?? null;
+    currentProject?.defaultExecutionOptions ??
+    projectDefaultsQuery.data ??
+    null;
 
   const resolveProviderRouting = useCallback(
     (environmentSelectionValue: string) => {
@@ -602,7 +619,10 @@ export function BentoOrchestratorWidget({
       });
       const parsed = parseEnvironmentValue(effectiveValue);
       if (parsed?.type === "reuse" && parsed.environmentId !== null) {
-        return { query: { environmentId: parsed.environmentId }, newMachine: false };
+        return {
+          query: { environmentId: parsed.environmentId },
+          newMachine: false,
+        };
       }
       return {
         query: primaryHostId !== null ? { hostId: primaryHostId } : {},
@@ -659,7 +679,10 @@ export function BentoOrchestratorWidget({
     ],
     [creationOptions.modelOptions, creationOptions.moreModelOptions],
   );
-  const providersList = creationOptions.providers ?? [];
+  const providersList = useMemo(
+    () => creationOptions.providers ?? [],
+    [creationOptions.providers],
+  );
   const serverPlacedProvider = useMemo(
     () =>
       findServerPlacedProvider(
@@ -696,8 +719,9 @@ export function BentoOrchestratorWidget({
   );
   const activeModelDisplayLabel =
     creationOptions.activeModel?.displayName ||
-    allModelOptions.find((option) => option.value === creationOptions.selectedModel)
-      ?.label ||
+    allModelOptions.find(
+      (option) => option.value === creationOptions.selectedModel,
+    )?.label ||
     creationOptions.selectedModel ||
     "Модель";
 
@@ -797,9 +821,7 @@ export function BentoOrchestratorWidget({
         setAttachments((current) => [...current, ...uploaded]);
       }
       if (failedNames.length > 0) {
-        setSubmitError(
-          `Не удалось прикрепить: ${failedNames.join(", ")}`,
-        );
+        setSubmitError(`Не удалось прикрепить: ${failedNames.join(", ")}`);
       }
       setIsUploadingAttachments(false);
     },
@@ -986,7 +1008,11 @@ export function BentoOrchestratorWidget({
 
   const handleSubmit = useCallback(async () => {
     const trimmed = prompt.trim();
-    if ((!trimmed && attachments.length === 0) || isSending || isUploadingAttachments) {
+    if (
+      (!trimmed && attachments.length === 0) ||
+      isSending ||
+      isUploadingAttachments
+    ) {
       return;
     }
     setSubmitError(null);
@@ -1217,7 +1243,7 @@ export function BentoOrchestratorWidget({
           />
           <span
             data-testid="bento-orchestrator-summary-text"
-            className="truncate text-[11.5px] font-medium text-foreground/90"
+            className="truncate text-xs font-medium text-foreground/90"
           >
             {currentHighlight?.label}
           </span>
@@ -1268,7 +1294,6 @@ export function BentoOrchestratorWidget({
               type="button"
               data-testid="bento-orchestrator-new-dialog"
               aria-label="Новый диалог"
-              title="Новый диалог (текущий останется в истории)"
               onClick={handleResetBoundThread}
               className="bb-bento-pressable inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
             >
@@ -1281,7 +1306,7 @@ export function BentoOrchestratorWidget({
       {showNewDayBanner ? (
         <div
           data-testid="bento-orchestrator-new-day-banner"
-          className="flex shrink-0 items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/8 px-2.5 py-1 text-[11px]"
+          className="flex shrink-0 items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/8 px-2.5 py-1 text-2xs"
         >
           <span className="truncate text-foreground/85">
             Диалог за прошлый день · долгая память сохранена
@@ -1291,7 +1316,7 @@ export function BentoOrchestratorWidget({
               type="button"
               data-testid="bento-orchestrator-new-day-button"
               onClick={handleResetBoundThread}
-              className="bb-bento-pressable inline-flex h-5 cursor-pointer items-center gap-1 rounded bg-primary/15 px-2 text-[10.5px] font-medium text-primary hover:bg-primary/25"
+              className="bb-bento-pressable inline-flex h-5 cursor-pointer items-center gap-1 rounded bg-primary/15 px-2 text-2xs font-medium text-primary hover:bg-primary/25"
             >
               <Icon name="RotateCcw" className="size-2.5" aria-hidden="true" />
               <span>Начать новый день</span>
@@ -1320,7 +1345,7 @@ export function BentoOrchestratorWidget({
               <div
                 key={message.id}
                 className={cn(
-                  "flex min-w-0 flex-col gap-0.5 rounded-md px-2 py-1 text-[12px] leading-relaxed",
+                  "flex min-w-0 flex-col gap-0.5 rounded-md px-2 py-1 text-xs leading-relaxed",
                   message.role === "user"
                     ? "ml-6 bg-secondary/75 text-foreground"
                     : "mr-2 bg-surface-raised/60 text-foreground/95",
@@ -1328,7 +1353,7 @@ export function BentoOrchestratorWidget({
               >
                 <span
                   className={cn(
-                    "text-[10px] font-semibold uppercase tracking-wide",
+                    "text-2xs font-semibold uppercase tracking-wide",
                     message.role === "assistant"
                       ? "text-primary"
                       : "text-muted-foreground",
@@ -1342,10 +1367,11 @@ export function BentoOrchestratorWidget({
               </div>
             ))}
             {isThreadRunning ? (
-              <div className="flex items-center gap-1.5 px-1 text-[11px] text-primary">
-                <Icon
-                  name="Spinner"
-                  className="size-3 animate-spin"
+              <div className="flex items-center gap-1.5 px-1 text-2xs text-primary">
+                <ActivityMotion
+                  motion="spin"
+                  icon="Spinner"
+                  className="size-3"
                   aria-hidden="true"
                 />
                 <span>Оркестратор работает...</span>
@@ -1354,9 +1380,10 @@ export function BentoOrchestratorWidget({
           </div>
         ) : activeThreadId && timelineQuery.isLoading ? (
           <div className="flex items-center gap-2 rounded-lg border border-dashed border-border/65 px-2.5 py-2 text-xs text-muted-foreground">
-            <Icon
-              name="Spinner"
-              className="size-3.5 animate-spin"
+            <ActivityMotion
+              motion="spin"
+              icon="Spinner"
+              className="size-3.5"
               aria-hidden="true"
             />
             <span>Загрузка диалога оркестратора...</span>
@@ -1373,11 +1400,11 @@ export function BentoOrchestratorWidget({
       </div>
 
       <div className="flex shrink-0 flex-col gap-1">
-        {submitError ?? voice.microphoneWarning ? (
+        {(submitError ?? voice.microphoneWarning) ? (
           <p
             role="alert"
             data-testid="bento-orchestrator-error"
-            className="truncate text-[11px] text-destructive-text"
+            className="truncate text-2xs text-destructive-text"
           >
             {submitError ?? voice.microphoneWarning}
           </p>
@@ -1391,7 +1418,7 @@ export function BentoOrchestratorWidget({
               <div
                 key={attachment.path}
                 data-testid="bento-orchestrator-attachment-item"
-                className="group relative inline-flex items-center gap-1.5 rounded-md border border-border/75 bg-surface-raised/85 p-1 pr-5 text-[11px] text-foreground"
+                className="group relative inline-flex items-center gap-1.5 rounded-md border border-border/75 bg-surface-raised/85 p-1 pr-5 text-2xs text-foreground"
               >
                 {attachment.type === "localImage" ? (
                   <img
@@ -1409,7 +1436,7 @@ export function BentoOrchestratorWidget({
                     aria-hidden="true"
                   />
                 )}
-                <span className="max-w-[110px] truncate text-[11px]">
+                <span className="max-w-[110px] truncate text-2xs">
                   {attachment.name}
                 </span>
                 <button
@@ -1424,10 +1451,11 @@ export function BentoOrchestratorWidget({
               </div>
             ))}
             {isUploadingAttachments ? (
-              <div className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-border/70 px-2 text-[11px] text-muted-foreground">
-                <Icon
-                  name="Spinner"
-                  className="size-3 animate-spin"
+              <div className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-border/70 px-2 text-2xs text-muted-foreground">
+                <ActivityMotion
+                  motion="spin"
+                  icon="Spinner"
+                  className="size-3"
                   aria-hidden="true"
                 />
                 <span>Загрузка...</span>
@@ -1464,7 +1492,6 @@ export function BentoOrchestratorWidget({
             type="button"
             data-testid="bento-orchestrator-attach-button"
             aria-label="Прикрепить фото или файл"
-            title="Прикрепить фото или файл (⌘V / drag & drop)"
             disabled={isSending || isUploadingAttachments}
             onClick={() => fileInputRef.current?.click()}
             className="bb-bento-pressable inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
@@ -1478,10 +1505,6 @@ export function BentoOrchestratorWidget({
               voice.isRecording,
               voice.isProcessing,
             )}
-            title={resolveVoiceButtonAriaLabel(
-              voice.isRecording,
-              voice.isProcessing,
-            )}
             disabled={isSending || voice.isProcessing}
             onClick={handleVoiceToggle}
             className={cn(
@@ -1491,12 +1514,11 @@ export function BentoOrchestratorWidget({
                 : "text-muted-foreground hover:bg-state-hover hover:text-foreground",
             )}
           >
-            <Icon
-              name={voice.isProcessing ? "Spinner" : "Mic"}
-              className={cn(
-                "size-3.5",
-                voice.isProcessing && "animate-spin",
-              )}
+            <ActivityMotion
+              motion="spin"
+              active={voice.isProcessing}
+              icon={voice.isProcessing ? "Spinner" : "Mic"}
+              className="size-3.5"
               aria-hidden="true"
             />
           </button>
@@ -1570,7 +1592,7 @@ export function BentoOrchestratorWidget({
                 type="button"
                 data-testid="bento-orchestrator-model-trigger"
                 title={`Модель оркестратора: ${activeModelDisplayLabel}${isServerPlaced ? " (быстрый серверный движок)" : ""}`}
-                className="bb-bento-pressable inline-flex h-7 max-w-[140px] shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-surface-raised/80 px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
+                className="bb-bento-pressable inline-flex h-7 max-w-[140px] shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-surface-raised/80 px-2 text-2xs font-medium text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
               >
                 {isServerPlaced ? (
                   <span
@@ -1603,7 +1625,7 @@ export function BentoOrchestratorWidget({
                       type="button"
                       data-testid="bento-orchestrator-reset-thread"
                       onClick={handleResetBoundThread}
-                      className="bb-bento-pressable inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-[10.5px] font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground"
+                      className="bb-bento-pressable inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-2xs font-medium text-muted-foreground hover:bg-state-hover hover:text-foreground"
                     >
                       <Icon name="Plus" className="size-3" aria-hidden="true" />
                       <span>Новый чат</span>
@@ -1638,7 +1660,7 @@ export function BentoOrchestratorWidget({
                       }
                     }}
                     className={cn(
-                      "bb-bento-pressable flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 text-[11px] font-medium transition-colors",
+                      "bb-bento-pressable flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 text-2xs font-medium transition-colors",
                       creationOptions.selectedProviderId === "bb-harness" &&
                         selectedRole.id === "office-dispatcher"
                         ? "border-primary/45 bg-primary/15 text-primary"
@@ -1680,7 +1702,7 @@ export function BentoOrchestratorWidget({
                             handleSelectProvider(providerOption.value)
                           }
                           className={cn(
-                            "bb-bento-pressable h-6 cursor-pointer rounded-md border px-2 text-[11px] font-medium transition-colors",
+                            "bb-bento-pressable h-6 cursor-pointer rounded-md border px-2 text-2xs font-medium transition-colors",
                             isCurrent
                               ? "border-primary/45 bg-primary/15 text-primary"
                               : "border-border/70 bg-background/50 text-muted-foreground hover:bg-state-hover hover:text-foreground",
@@ -1695,9 +1717,10 @@ export function BentoOrchestratorWidget({
 
                 {creationOptions.isLoadingModels ? (
                   <div className="flex items-center gap-1.5 px-2 py-3 text-xs text-muted-foreground">
-                    <Icon
-                      name="Spinner"
-                      className="size-3.5 animate-spin"
+                    <ActivityMotion
+                      motion="spin"
+                      icon="Spinner"
+                      className="size-3.5"
                       aria-hidden="true"
                     />
                     <span>Загрузка моделей...</span>
@@ -1708,7 +1731,8 @@ export function BentoOrchestratorWidget({
                     className="rounded-md border border-border/70 bg-background/50 px-2.5 py-2 text-xs text-muted-foreground"
                   >
                     <p className="font-medium text-foreground">
-                      Подключите аккаунт/модель в Настройки → Плагины → bb harness
+                      Подключите аккаунт/модель в Настройки → Плагины → bb
+                      harness
                     </p>
                   </div>
                 ) : allModelOptions.length === 0 ? (
@@ -1761,9 +1785,11 @@ export function BentoOrchestratorWidget({
             aria-label="Отправить оркестратору"
             className="bb-bento-pressable inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-primary text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Icon
-              name={isSending ? "Spinner" : "Sent"}
-              className={cn("size-3.5", isSending && "animate-spin")}
+            <ActivityMotion
+              motion="spin"
+              active={isSending}
+              icon={isSending ? "Spinner" : "Sent"}
+              className="size-3.5"
               aria-hidden="true"
             />
           </button>

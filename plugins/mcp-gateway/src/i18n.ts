@@ -5,9 +5,8 @@ export function isRussianLocale(): boolean {
     }
   ).process;
   if (maybeProcess?.env?.VITEST) return false;
-  const metaEnv = (
-    import.meta as { env?: { VITEST?: unknown; MODE?: string } }
-  ).env;
+  const metaEnv = (import.meta as { env?: { VITEST?: unknown; MODE?: string } })
+    .env;
   if (metaEnv?.VITEST || metaEnv?.MODE === "test") return false;
   try {
     const stored = globalThis.localStorage
@@ -34,9 +33,7 @@ export function isRussianLocale(): boolean {
         navigator.language?.toLowerCase().startsWith("ru") === true
       );
     }
-  } catch {
-    // Ignore storage access errors
-  }
+  } catch {}
   return true;
 }
 

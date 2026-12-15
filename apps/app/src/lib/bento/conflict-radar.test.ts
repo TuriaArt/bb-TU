@@ -142,9 +142,10 @@ describe("conflict-radar", () => {
       environmentId: "env-shared",
       severity: "high",
     });
-    expect(
-      report.sharedEnvironmentRisks[0]?.threads.map((t) => t.id),
-    ).toEqual(["thr-active-1", "thr-starting-2"]);
+    expect(report.sharedEnvironmentRisks[0]?.threads.map((t) => t.id)).toEqual([
+      "thr-active-1",
+      "thr-starting-2",
+    ]);
     expect(report.totalRiskCount).toBe(1);
     expect(report.highRiskCount).toBe(1);
   });

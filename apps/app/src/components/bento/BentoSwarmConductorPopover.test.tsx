@@ -40,10 +40,30 @@ function makeThread(
 }
 
 const sampleThreads: ThreadListEntry[] = [
-  makeThread({ id: "thr_orch", title: "Orchestrator", status: "active", updatedAt: 300 }),
-  makeThread({ id: "thr_worker_1", title: "Worker One", status: "active", updatedAt: 250 }),
-  makeThread({ id: "thr_worker_2", title: "Worker Two", status: "starting", updatedAt: 200 }),
-  makeThread({ id: "thr_worker_3", title: "Worker Idle", status: "idle", updatedAt: 150 }),
+  makeThread({
+    id: "thr_orch",
+    title: "Orchestrator",
+    status: "active",
+    updatedAt: 300,
+  }),
+  makeThread({
+    id: "thr_worker_1",
+    title: "Worker One",
+    status: "active",
+    updatedAt: 250,
+  }),
+  makeThread({
+    id: "thr_worker_2",
+    title: "Worker Two",
+    status: "starting",
+    updatedAt: 200,
+  }),
+  makeThread({
+    id: "thr_worker_3",
+    title: "Worker Idle",
+    status: "idle",
+    updatedAt: 150,
+  }),
 ];
 
 beforeEach(() => {
@@ -72,9 +92,15 @@ describe("BentoSwarmConductorPopover", () => {
 
     expect(screen.queryByTestId("bento-swarm-thread-thr_orch")).toBeNull();
 
-    const w1 = screen.getByTestId("bento-swarm-thread-thr_worker_1") as HTMLInputElement;
-    const w2 = screen.getByTestId("bento-swarm-thread-thr_worker_2") as HTMLInputElement;
-    const w3 = screen.getByTestId("bento-swarm-thread-thr_worker_3") as HTMLInputElement;
+    const w1 = screen.getByTestId(
+      "bento-swarm-thread-thr_worker_1",
+    ) as HTMLInputElement;
+    const w2 = screen.getByTestId(
+      "bento-swarm-thread-thr_worker_2",
+    ) as HTMLInputElement;
+    const w3 = screen.getByTestId(
+      "bento-swarm-thread-thr_worker_3",
+    ) as HTMLInputElement;
 
     expect(w1.checked).toBe(true);
     expect(w2.checked).toBe(true);
@@ -133,7 +159,9 @@ describe("BentoSwarmConductorPopover", () => {
     }
 
     const summary = await screen.findByTestId("bento-swarm-summary");
-    expect(summary.textContent).toContain("Отправлено: 1 · В очереди: 1 · Ошибок: 1");
+    expect(summary.textContent).toContain(
+      "Отправлено: 1 · В очереди: 1 · Ошибок: 1",
+    );
     expect(summary.textContent).toContain("Worker Two: Worker busy");
   });
 

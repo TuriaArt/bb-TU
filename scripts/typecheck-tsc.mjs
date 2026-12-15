@@ -59,9 +59,7 @@ function buildPackageNameMap() {
         if (typeof pkgJson.name === "string" && pkgJson.name.length > 0) {
           map.set(pkgJson.name, relative(repoRoot, pkgDir));
         }
-      } catch {
-        // Ignore malformed package.json
-      }
+      } catch {}
     }
   }
   return map;
@@ -96,7 +94,9 @@ function parseTargets(argv) {
   let pkgMap = null;
   const resolved = [];
   for (const target of rawTargets) {
-    const normalized = target.replace(/\/tsconfig\.json$/, "").replace(/\/+$/, "");
+    const normalized = target
+      .replace(/\/tsconfig\.json$/, "")
+      .replace(/\/+$/, "");
     const directTsconfig = resolve(repoRoot, normalized, "tsconfig.json");
     if (existsSync(directTsconfig)) {
       resolved.push(relative(repoRoot, resolve(repoRoot, normalized)));
@@ -137,7 +137,10 @@ function runTscForTarget(tscPath, targetDir) {
   console.log(`${icon} ${targetDir} (${elapsedSec}s)`);
 
   if (!ok) {
-    const output = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
+    const output = [result.stdout, result.stderr]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
     if (output) {
       console.error(output);
     }

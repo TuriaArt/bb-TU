@@ -455,6 +455,8 @@ Sidebar width and open state are per window and stay local to the browser.
 Host files and voice transcription
 
 bb file read|write|list|paths|mkdir|move|remove ...
+bb voice setup [--install]  # check or prepare the local Russian voice
+bb voice speak <text> <new-output.wav>  # Russian Silero, up to 320 characters
 bb voice transcribe <audio-file> [--type <mime>] [--prompt <context>]
 --type defaults to audio/webm
 

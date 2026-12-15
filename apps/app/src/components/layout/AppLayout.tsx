@@ -292,7 +292,8 @@ function SidebarTriggerOverlay({
   const isFramed = useIsSidebarFramed();
   const keepsCollapsedRail = useSidebarKeepsCollapsedRail();
   const isFocusMode = useSidebarFocusMode();
-  const isSidebarIslandVisible = !isCompactViewport && (open || keepsCollapsedRail);
+  const isSidebarIslandVisible =
+    !isCompactViewport && (open || keepsCollapsedRail);
   const isInlineCompactIsland =
     !isFramed &&
     !isCompactViewport &&
@@ -386,8 +387,14 @@ function SidebarTriggerOverlay({
       )}
     >
       <SidebarTrigger
-        data-header-pill={!isCompactViewport && !isSidebarIslandVisible ? "trigger" : undefined}
-        className={!isCompactViewport && !isSidebarIslandVisible ? "rounded-full" : undefined}
+        data-header-pill={
+          !isCompactViewport && !isSidebarIslandVisible ? "trigger" : undefined
+        }
+        className={
+          !isCompactViewport && !isSidebarIslandVisible
+            ? "rounded-full"
+            : undefined
+        }
         {...triggerProps}
       />
     </div>
@@ -604,7 +611,8 @@ function AppLayoutContent({ children }: AppLayoutProps) {
   const isGlobalSettingsView =
     matchPath(`${SETTINGS_ROUTE_PATH}/*`, location.pathname) !== null;
   const isBentoCanvas =
-    bentoEnabled && ((isRootView && !isBentoComposeRoute) || isProjectBentoRoute);
+    bentoEnabled &&
+    ((isRootView && !isBentoComposeRoute) || isProjectBentoRoute);
   const isBentoSidebarHidden =
     bentoEnabled &&
     (isBentoCanvas ||
@@ -737,7 +745,10 @@ function AppLayoutContent({ children }: AppLayoutProps) {
   const liveWidthRef = useRef(0);
   const animationFrameRef = useRef<number | null>(null);
   const showHeader =
-    !showBentoCompass && !isThreadView && !isRootView && pluginPanelRoute === null;
+    !showBentoCompass &&
+    !isThreadView &&
+    !isRootView &&
+    pluginPanelRoute === null;
   const [desktopInfo] = useState(getBbDesktopInfo);
   const desktopWindowState = useDesktopWindowState();
   const usesDesktopChrome = shouldUseMacosDesktopChrome(desktopInfo);
@@ -1030,7 +1041,9 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                       </Suspense>
                     ) : showHeader ? (
                       <AppHeader
-                        isPluginsWorkspace={resourceWorkspaceHeaderMeta !== null}
+                        isPluginsWorkspace={
+                          resourceWorkspaceHeaderMeta !== null
+                        }
                         usesDesktopChrome={usesDesktopChrome}
                         usesProjectChromeStyle={isRootView || isArchivedView}
                         bentoEnabled={bentoEnabled}

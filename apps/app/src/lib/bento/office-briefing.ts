@@ -75,6 +75,9 @@ export interface OfficeBriefingMcpConnection {
   readonly status?: string;
   readonly error?: string | null;
   readonly signIn?: {
+    readonly needsMoreAccess?: boolean;
+    readonly expiresAt?: number | null;
+    readonly renews?: boolean;
     readonly status?: string;
   } | null;
 }
@@ -148,7 +151,14 @@ function isBriefingAutomation(item: OfficeBriefingAutomationItem): boolean {
 function isMcpConnectionErrored(conn: OfficeBriefingMcpConnection): boolean {
   if (typeof conn.error === "string" && conn.error.length > 0) return true;
   if (conn.status === "error" || conn.status === "failed") return true;
-  if (conn.signIn?.status === "error") return true;
+  if (
+    conn.signIn?.needsMoreAccess ||
+    (conn.signIn?.expiresAt != null &&
+      !conn.signIn.renews &&
+      conn.signIn.expiresAt <= Date.now()) ||
+    conn.signIn?.status === "error"
+  )
+    return true;
   return false;
 }
 
@@ -169,10 +179,7 @@ export function synthesizeOfficePulse(
     projectNameById.set(project.id, project.name);
   }
   if (input.personalProject) {
-    projectNameById.set(
-      input.personalProject.id,
-      input.personalProject.name,
-    );
+    projectNameById.set(input.personalProject.id, input.personalProject.name);
   }
 
   const resolveProjectName = (projectId: string): string => {
@@ -563,17 +570,24 @@ export async function setupDailyBriefingAutomation(
 
   const fetchImpl = args.fetchImpl ?? fetch;
   const resolvedTimezone =
-    args.timezone ||
-    Intl.DateTimeFormat().resolvedOptions().timeZone ||
-    "UTC";
+    args.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   try {
+    const projectId = args.projectId ?? PERSONAL_PROJECT_ID;
+    const model =
+      args.model?.trim() ||
+      (
+        await sdk.projects.newThreadExecution({
+          projectId,
+          providerId: BB_HARNESS_PROVIDER_ID,
+        })
+      ).model;
     const created = (await callPluginRpc(
       fetchImpl,
       "automations",
       "automations_create",
       {
-        projectId: args.projectId ?? PERSONAL_PROJECT_ID,
+        projectId,
         name: OFFICE_BRIEFING_AUTOMATION_NAME,
         enabled: true,
         trigger: {
@@ -585,7 +599,7 @@ export async function setupDailyBriefingAutomation(
           mode: "agent",
           prompt: args.prompt,
           providerId: BB_HARNESS_PROVIDER_ID,
-          model: args.model || "default",
+          model,
           reasoningLevel: "medium",
           permissionMode: "auto",
           environment: SERVER_PLACED_THREAD_ENVIRONMENT,
@@ -594,8 +608,9 @@ export async function setupDailyBriefingAutomation(
       },
     )) as { id?: string };
 
-    const automationId =
-      typeof created?.id === "string" ? created.id : "gg-office-briefing";
+    if (!created?.id)
+      throw new Error("Сервис не вернул идентификатор автоматизации");
+    const automationId = created.id;
     const briefing: BentoOfficeBriefing = {
       summary: args.currentBriefing?.summary ?? "",
       highlights: args.currentBriefing?.highlights ?? [],

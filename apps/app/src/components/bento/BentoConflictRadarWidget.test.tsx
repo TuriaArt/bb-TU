@@ -55,6 +55,27 @@ function renderWidget(projectId = "proj_1") {
 }
 
 describe("BentoConflictRadarWidget", () => {
+  it("reports unavailable Git instead of a clean result", async () => {
+    useSidebarNavigationMock.mockReturnValue({
+      data: {
+        projects: [
+          {
+            id: "proj_1",
+            threads: ["a", "b"].map((id) => ({
+              id,
+              environmentId: id,
+              status: "idle",
+              updatedAt: 1,
+            })),
+          },
+        ],
+      },
+    });
+    callPluginRpcMock.mockRejectedValue(new Error("offline"));
+    renderWidget();
+    await screen.findByText("Не удалось проверить Git");
+    expect(screen.queryByText(/Пересечений файлов/)).toBeNull();
+  });
   it("renders calm empty state when there are no conflicts and allows manual refresh", async () => {
     useSidebarNavigationMock.mockReturnValue({
       data: {
@@ -109,7 +130,9 @@ describe("BentoConflictRadarWidget", () => {
     renderWidget();
 
     expect(
-      await screen.findByText("Пересечений файлов между сессиями не обнаружено"),
+      await screen.findByText(
+        "Пересечений файлов между сессиями не обнаружено",
+      ),
     ).toBeTruthy();
 
     await waitFor(() => {
@@ -188,9 +211,7 @@ describe("BentoConflictRadarWidget", () => {
 
     renderWidget();
 
-    expect(
-      await screen.findByTestId("bento-conflict-shared-env"),
-    ).toBeTruthy();
+    expect(await screen.findByTestId("bento-conflict-shared-env")).toBeTruthy();
     expect(screen.getByText("Общая рабочая директория")).toBeTruthy();
     expect(await screen.findByText("src/shared/auth.ts")).toBeTruthy();
 

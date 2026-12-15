@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import VolumeHighIcon from "@hugeicons/core-free-icons/VolumeHighIcon";
+import StopIcon from "@hugeicons/core-free-icons/StopIcon";
 import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
@@ -192,6 +194,8 @@ const CORE_ICON_MAP = {
   Loading: Loading03Icon,
   MessageQuestion: MessageQuestionIcon,
   MessageCirclePlus: BubbleChatAddIcon,
+  VolumeHigh: VolumeHighIcon,
+  StopSpeech: StopIcon,
   MessageSquarePlus: BubbleChatAddIcon,
   MessageSquare: BubbleChatIcon,
   MoreHorizontal: MoreHorizontalIcon,
