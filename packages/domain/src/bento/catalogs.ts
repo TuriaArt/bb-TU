@@ -87,6 +87,25 @@ export const BUILTIN_OFFICE_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] = 
     mobileSize: [2, 2],
   },
   {
+    id: "office-briefing",
+    title: "Брифинг штаба",
+    description:
+      "Проактивная сводка Офиса: пульс проектов, задачи needs-me, автоматизации и сигналы MCP",
+    icon: "FileText",
+    scopes: ["office"],
+    sizes: [
+      [4, 2],
+      [3, 2],
+      [6, 2],
+      [4, 3],
+      [2, 2],
+    ],
+    minCols: 2,
+    minRows: 2,
+    mobilePriority: 1,
+    mobileSize: [2, 2],
+  },
+  {
     id: "office-recent",
     title: "Недавние",
     description: "Последние активные сессии со статусами в реальном времени",

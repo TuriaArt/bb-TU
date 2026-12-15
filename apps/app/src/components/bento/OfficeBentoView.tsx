@@ -54,6 +54,7 @@ import { getThreadDisplayTitle } from "@/lib/thread-title";
 import { BentoGrid } from "./BentoGrid";
 import { BentoMediaCoverWidget } from "./BentoMediaCoverWidget";
 import { BentoNotesWidget } from "./BentoNotesWidget";
+import { BentoOfficeBriefingWidget } from "./BentoOfficeBriefingWidget";
 import { BentoOrchestratorWidget } from "./BentoOrchestratorWidget";
 import { BentoPinnedArtifactWidget } from "./BentoPinnedArtifactWidget";
 import { useBentoAttentionItems } from "./BentoPulsePopover";
@@ -557,6 +558,7 @@ function buildOfficeWidgetRegistry(): ReadonlyMap<string, BentoWidgetDefinition>
   ));
   register("office-projects", () => <OfficeProjectsWidget />);
   register("office-pulse", () => <OfficePulseWidget />);
+  register("office-briefing", () => <BentoOfficeBriefingWidget />);
   register("office-recent", () => <OfficeRecentWidget />);
   register("office-plugins", () => <OfficePluginsWidget />);
   register("office-quick-actions", () => <OfficeQuickActionsWidget />);
