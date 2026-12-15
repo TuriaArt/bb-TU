@@ -16,9 +16,9 @@ import { useSendThreadMessage } from "@/hooks/mutations/thread-runtime-mutations
 import { useThreadTimeline } from "@/hooks/queries/thread-detail-queries";
 import { useThread } from "@/hooks/queries/thread-queries";
 import { useOpenNewThread } from "@/hooks/useOpenNewThread";
+import { sdk } from "@/lib/sdk";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
-
-const HANDOFF_RECOMMEND_PERCENT = 25;
+import { analyzeContextUsage, formatCompactTokens } from "./handoff-context";
 
 export interface BentoThreadHandoffButtonProps {
   projectId: string;
@@ -44,6 +44,15 @@ const SMART_HANDOFF_SUMMARY_REQUEST = [
   "Без лишних вводных, только суть.",
 ].join("\n");
 
+const MAX_BREAKDOWN_CATEGORIES = 5;
+
+function getCompactErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return `Не удалось сжать контекст: ${error.message.trim()}`;
+  }
+  return "Не удалось сжать контекст: провайдер не поддерживает ручную компакцию или вернул ошибку.";
+}
+
 export function BentoThreadHandoffButton({
   projectId,
   threadId,
@@ -56,31 +65,35 @@ export function BentoThreadHandoffButton({
   const [handoffBaselineCount, setHandoffBaselineCount] = useState<
     number | null
   >(null);
+  const [isCompacting, setIsCompacting] = useState(false);
+  const [compactError, setCompactError] = useState<string | null>(null);
+  const [compactSuccess, setCompactSuccess] = useState(false);
 
-  const contextPercent = useMemo(() => {
-    const usage = timelineQuery.data?.contextWindowUsage;
-    const contextWindowTokens =
-      usage?.snapshot?.contextWindowTokens ?? usage?.modelContextWindow;
-    if (
-      !usage ||
-      typeof usage.usedTokens !== "number" ||
-      typeof contextWindowTokens !== "number" ||
-      contextWindowTokens <= 0
-    ) {
-      return null;
-    }
-    return Math.min(
-      100,
-      Math.max(0, Math.round((usage.usedTokens / contextWindowTokens) * 100)),
-    );
-  }, [timelineQuery.data?.contextWindowUsage]);
+  const analysis = useMemo(
+    () => analyzeContextUsage(timelineQuery.data?.contextWindowUsage),
+    [timelineQuery.data?.contextWindowUsage],
+  );
 
-  const isRecommended =
-    contextPercent !== null && contextPercent >= HANDOFF_RECOMMEND_PERCENT;
+  const contextPercent = analysis?.usedPercent ?? null;
+  const pressure = analysis?.pressure ?? "calm";
+  const isCritical = pressure === "critical";
+  const isRecommended = pressure === "recommended" || isCritical;
+
+  const threadStatus = threadQuery.data?.status;
+  const isThreadBusy =
+    threadStatus === "active" || threadStatus === "starting";
 
   const threadTitle = threadQuery.data
     ? getThreadDisplayTitle(threadQuery.data)
     : "Сессия";
+
+  const handleOpenChange = useCallback((nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setCompactError(null);
+      setCompactSuccess(false);
+    }
+  }, []);
 
   const handleFastHandoff = useCallback(() => {
     const initialPrompt = buildFastHandoffPrompt({
@@ -97,7 +110,7 @@ export function BentoThreadHandoffButton({
 
   const rows = timelineQuery.data?.rows ?? [];
   let readySummaryText: string | null = null;
-  if (handoffBaselineCount !== null && threadQuery.data?.status === "idle") {
+  if (handoffBaselineCount !== null && threadStatus === "idle") {
     for (let index = rows.length - 1; index >= handoffBaselineCount; index -= 1) {
       const row = rows[index];
       if (
@@ -134,8 +147,40 @@ export function BentoThreadHandoffButton({
     });
   };
 
+  const handleCompactInPlace = async () => {
+    if (isCompacting || isThreadBusy) return;
+    setIsCompacting(true);
+    setCompactError(null);
+    setCompactSuccess(false);
+    try {
+      await sdk.threads.compact({ threadId });
+      setCompactSuccess(true);
+    } catch (error) {
+      setCompactError(getCompactErrorMessage(error));
+    } finally {
+      setIsCompacting(false);
+    }
+  };
+
+  const tooltipText = useMemo(() => {
+    if (isCritical && analysis) {
+      if (analysis.autoCompactAtTokens !== null) {
+        return `Контекст ${analysis.usedPercent}% — близко к порогу автосжатия (${formatCompactTokens(analysis.autoCompactAtTokens)}). Рекомендуется сжать или перенести сессию.`;
+      }
+      return `Контекст заполнен на ${analysis.usedPercent}% — критический уровень, рекомендуется сжать или перенести в новую сессию.`;
+    }
+    if (isRecommended && analysis) {
+      return `Контекст заполнен на ${analysis.usedPercent}% — удобно перенести в новую чистую сессию`;
+    }
+    return "Перенести задачу в новую чистую сессию (Handoff)";
+  }, [analysis, isCritical, isRecommended]);
+
+  const visibleCategories = analysis
+    ? analysis.usedCategories.slice(0, MAX_BREAKDOWN_CATEGORIES)
+    : [];
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
@@ -148,9 +193,11 @@ export function BentoThreadHandoffButton({
                 "bb-bento-pressable inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors",
                 readySummaryText
                   ? "border-success/50 bg-success/15 text-success hover:bg-success/20"
-                  : isRecommended
-                    ? "border-primary/40 bg-primary/12 text-primary hover:bg-primary/18"
-                    : "border-transparent text-muted-foreground hover:bg-state-hover hover:text-foreground",
+                  : isCritical
+                    ? "border-destructive/50 bg-destructive/12 text-destructive-text hover:bg-destructive/18"
+                    : isRecommended
+                      ? "border-primary/40 bg-primary/12 text-primary hover:bg-primary/18"
+                      : "border-transparent text-muted-foreground hover:bg-state-hover hover:text-foreground",
               )}
             >
               <Icon
@@ -163,21 +210,31 @@ export function BentoThreadHandoffButton({
               ) : handoffBaselineCount !== null ? (
                 <span className="text-[11px] text-muted-foreground">Бриф…</span>
               ) : isRecommended && contextPercent !== null ? (
-                <span
-                  data-testid="bento-handoff-percent"
-                  className="rounded bg-primary/20 px-1 text-[10px] font-semibold tabular-nums text-primary"
-                >
-                  {contextPercent}%
-                </span>
+                <>
+                  {isCritical ? (
+                    <span
+                      data-testid="bento-handoff-critical-dot"
+                      aria-hidden="true"
+                      className="size-1.5 shrink-0 rounded-full bg-destructive-text motion-safe:animate-pulse"
+                    />
+                  ) : null}
+                  <span
+                    data-testid="bento-handoff-percent"
+                    className={cn(
+                      "rounded px-1 text-[10px] font-semibold tabular-nums",
+                      isCritical
+                        ? "bg-destructive/15 text-destructive-text"
+                        : "bg-primary/20 text-primary",
+                    )}
+                  >
+                    {contextPercent}%
+                  </span>
+                </>
               ) : null}
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent>
-          {isRecommended && contextPercent !== null
-            ? `Контекст заполнен на ${contextPercent}% — удобно перенести в новую чистую сессию`
-            : "Перенести задачу в новую чистую сессию (Handoff)"}
-        </TooltipContent>
+        <TooltipContent>{tooltipText}</TooltipContent>
       </Tooltip>
 
       <PopoverContent
@@ -194,15 +251,78 @@ export function BentoThreadHandoffButton({
               <span
                 className={cn(
                   "rounded px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums",
-                  isRecommended
-                    ? "bg-primary/15 text-primary"
-                    : "bg-secondary text-muted-foreground",
+                  isCritical
+                    ? "bg-destructive/15 text-destructive-text"
+                    : isRecommended
+                      ? "bg-primary/15 text-primary"
+                      : "bg-secondary text-muted-foreground",
                 )}
               >
                 Контекст {contextPercent}%
               </span>
             ) : null}
           </div>
+
+          {analysis ? (
+            <div
+              data-testid="bento-handoff-context-breakdown"
+              className="space-y-1.5 rounded-lg border border-border/60 bg-background/40 p-2"
+            >
+              <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums">
+                <span className="font-medium text-foreground">
+                  {analysis.estimated ? "~" : ""}
+                  {formatCompactTokens(analysis.usedTokens)} /{" "}
+                  {formatCompactTokens(analysis.contextWindowTokens)}
+                </span>
+                {analysis.autoCompactAtTokens !== null ? (
+                  <span
+                    data-testid="bento-handoff-autocompact-label"
+                    className="text-[10.5px] text-muted-foreground"
+                  >
+                    Автосжатие: {formatCompactTokens(analysis.autoCompactAtTokens)}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-200",
+                    isCritical
+                      ? "bg-destructive"
+                      : isRecommended
+                        ? "bg-primary"
+                        : "bg-muted-foreground/60",
+                  )}
+                  style={{ width: `${analysis.usedPercent}%` }}
+                />
+                {analysis.autoCompactPercent !== null ? (
+                  <span
+                    data-testid="bento-handoff-autocompact-marker"
+                    aria-hidden="true"
+                    className="absolute inset-y-0 w-0.5 bg-foreground/70"
+                    style={{ left: `${analysis.autoCompactPercent}%` }}
+                  />
+                ) : null}
+              </div>
+
+              {visibleCategories.length > 0 ? (
+                <ul className="space-y-0.5 pt-0.5">
+                  {visibleCategories.map((category) => (
+                    <li
+                      key={category.id}
+                      className="flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground"
+                    >
+                      <span className="min-w-0 truncate">{category.label}</span>
+                      <span className="shrink-0 tabular-nums text-foreground/85">
+                        {formatCompactTokens(category.tokens)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             {readySummaryText ? (
@@ -216,6 +336,50 @@ export function BentoThreadHandoffButton({
                 <Icon name="ArrowUpRight" className="size-4 shrink-0" aria-hidden="true" />
               </button>
             ) : null}
+
+            <button
+              type="button"
+              disabled={isCompacting || isThreadBusy}
+              data-testid="bento-handoff-compact"
+              onClick={handleCompactInPlace}
+              className="bb-bento-pressable flex w-full cursor-pointer items-start gap-2.5 rounded-lg border border-border/70 bg-background/50 p-2.5 text-left transition-colors hover:border-primary/45 hover:bg-state-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Icon
+                name="Minimize2"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs font-medium text-foreground">
+                  {isCompacting
+                    ? "Сжатие контекста…"
+                    : "Сжать на месте (Compact)"}
+                </div>
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  {isThreadBusy
+                    ? "Дождитесь завершения активного шага, чтобы сжать историю."
+                    : "Уплотняет текущую историю без открытия новой сессии."}
+                </p>
+              </div>
+            </button>
+
+            {compactError ? (
+              <p
+                data-testid="bento-handoff-compact-error"
+                role="alert"
+                className="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[11px] leading-snug text-destructive-text"
+              >
+                {compactError}
+              </p>
+            ) : compactSuccess ? (
+              <p
+                data-testid="bento-handoff-compact-success"
+                className="rounded-md border border-success/40 bg-success/12 px-2 py-1.5 text-[11px] leading-snug text-success"
+              >
+                Контекст сжат
+              </p>
+            ) : null}
+
             <button
               type="button"
               data-testid="bento-handoff-fast"
