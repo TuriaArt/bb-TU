@@ -786,4 +786,36 @@ describe("BentoOrchestratorWidget", () => {
       ),
     ).toBeDefined();
   });
+
+  it("renders voice input button safely in jsdom and opens Swarm Conductor popover", () => {
+    const store = createStore();
+    const { wrapper: QueryWrapper } = createQueryClientTestHarness();
+
+    render(
+      <QueryWrapper>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoOrchestratorWidget scope="project" projectId="proj_alpha" />
+          </MemoryRouter>
+        </Provider>
+      </QueryWrapper>,
+    );
+
+    const voiceButton = screen.getByTestId("bento-orchestrator-voice");
+    expect(voiceButton).toBeDefined();
+    fireEvent.click(voiceButton);
+    expect(screen.getByTestId("bento-orchestrator-error").textContent).toContain(
+      "Голосовой ввод",
+    );
+
+    const swarmTrigger = screen.getByTestId("bento-orchestrator-swarm-trigger");
+    expect(
+      screen.getByTestId("bento-orchestrator-swarm-badge").textContent,
+    ).toBe("1");
+    fireEvent.click(swarmTrigger);
+
+    expect(screen.getByTestId("bento-swarm-thread-thr_pending")).toBeDefined();
+    expect(screen.getByTestId("bento-swarm-mode-steer")).toBeDefined();
+    expect(screen.getByTestId("bento-swarm-mode-queue")).toBeDefined();
+  });
 });

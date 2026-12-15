@@ -68,11 +68,18 @@ import {
   type BentoProjectRole,
 } from "./BentoRolePicker";
 import { callPluginRpc } from "@/lib/plugin-sdk-hooks";
+import { transcribeVoiceInput } from "@/lib/api";
 import { buildProjectAttachmentContentUrl } from "@/lib/file-content-urls";
 import { getMutationErrorMessage } from "@/lib/mutation-errors";
 import { isProjectlessProjectId } from "@/lib/route-paths";
 import { sdk } from "@/lib/sdk";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
+import {
+  BentoSwarmConductorPopover,
+  appendVoiceTranscript,
+  resolveVoiceButtonAriaLabel,
+} from "./BentoSwarmConductorPopover";
 import {
   buildReuseThreadOptions,
   resolveRootComposeEffectiveEnvironmentValue,
@@ -224,6 +231,7 @@ function buildOrchestratorContextPrefix(args: {
     `- Создать дочернюю сессию: bb thread spawn --parent-self --project ${targetProjectId} [--provider <id>] [--model <id>] --prompt "..."`,
     "- Список провайдеров/моделей (только если пользователь назвал конкретную модель): bb provider models",
     "- Список тредов / написать в тред: bb thread list | bb thread tell <id> \"...\"",
+    "- Широковещательная рассылка и live steering воркеров: bb bulk-reply send --thread <id1> --thread <id2> --mode steer-if-active \"...\"",
     "- Плагины: bb plugin list --json | bb plugin enable <id> (сторонние из bb-community — только после подтверждения пользователя)",
     "- Bento (3 устройства) и заметки: bb bento widgets | bb bento layout show/add/remove/auto-layout/preset | bb bento notes",
     "- Роли, память, темы, автоматизации: bb instructions roles/memory | bb theme | bb automation | bb tasks",
@@ -267,7 +275,55 @@ export function BentoOrchestratorWidget({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(true);
   const prefersReducedMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const voice = useVoiceInput({
+    recordingKey: null,
+    onTranscribe: async ({ file, signal }) => {
+      if (!mountedRef.current) {
+        throw new DOMException("Cancelled", "AbortError");
+      }
+      const result = await transcribeVoiceInput(file, undefined, signal);
+      if (!mountedRef.current) {
+        throw new DOMException("Cancelled", "AbortError");
+      }
+      return result.text;
+    },
+    onTranscript: (transcript) => {
+      if (!mountedRef.current) return;
+      setSubmitError(null);
+      setPrompt((prev) => appendVoiceTranscript(prev, transcript));
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+    },
+  });
+
+  const handleVoiceToggle = useCallback(() => {
+    if (voice.isProcessing) return;
+    if (voice.isRecording) {
+      voice.stop("insert");
+      return;
+    }
+    if (!voice.isSupported) {
+      setSubmitError(
+        voice.unsupportedReason === "insecure-origin"
+          ? "Голосовой ввод требует HTTPS"
+          : "Голосовой ввод недоступен в этом браузере",
+      );
+      return;
+    }
+    setSubmitError(null);
+    void voice.start();
+  }, [voice]);
 
   const effectiveProjectId =
     scope === "project" && projectId ? projectId : PERSONAL_PROJECT_ID;
@@ -1167,6 +1223,17 @@ export function BentoOrchestratorWidget({
               })}
             </div>
           ) : null}
+          <BentoSwarmConductorPopover
+            scopeThreads={scopeThreads}
+            excludeThreadId={activeThreadId}
+            initialDraft={prompt}
+            onRouteToOrchestrator={(text) => {
+              setPrompt(text);
+              requestAnimationFrame(() => {
+                inputRef.current?.focus();
+              });
+            }}
+          />
           {activeThreadId ? (
             <button
               type="button"
@@ -1277,13 +1344,13 @@ export function BentoOrchestratorWidget({
       </div>
 
       <div className="flex shrink-0 flex-col gap-1">
-        {submitError ? (
+        {submitError ?? voice.microphoneWarning ? (
           <p
             role="alert"
             data-testid="bento-orchestrator-error"
             className="truncate text-[11px] text-destructive-text"
           >
-            {submitError}
+            {submitError ?? voice.microphoneWarning}
           </p>
         ) : null}
         {attachments.length > 0 || isUploadingAttachments ? (
@@ -1374,6 +1441,35 @@ export function BentoOrchestratorWidget({
             className="bb-bento-pressable inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Icon name="Paperclip" className="size-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="bento-orchestrator-voice"
+            aria-label={resolveVoiceButtonAriaLabel(
+              voice.isRecording,
+              voice.isProcessing,
+            )}
+            title={resolveVoiceButtonAriaLabel(
+              voice.isRecording,
+              voice.isProcessing,
+            )}
+            disabled={isSending || voice.isProcessing}
+            onClick={handleVoiceToggle}
+            className={cn(
+              "bb-bento-pressable inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+              voice.isRecording
+                ? "bg-destructive/15 text-destructive-text"
+                : "text-muted-foreground hover:bg-state-hover hover:text-foreground",
+            )}
+          >
+            <Icon
+              name={voice.isProcessing ? "Spinner" : "Mic"}
+              className={cn(
+                "size-3.5",
+                voice.isProcessing && "animate-spin",
+              )}
+              aria-hidden="true"
+            />
           </button>
           <textarea
             ref={inputRef}
