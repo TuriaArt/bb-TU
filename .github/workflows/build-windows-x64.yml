@@ -34,7 +34,7 @@ jobs:
           package-manager-cache: false
 
       - name: Set up pnpm
-        run: npm install --global pnpm@${{ env.PNPM_VERSION }} --ignore-scripts
+        run: npm install --global pnpm@${{ env.PNPM_VERSION }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
