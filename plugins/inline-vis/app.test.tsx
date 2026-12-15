@@ -287,7 +287,7 @@ describe("InlineVisDirective", () => {
     );
     expect(frameBox(iframe).style.height).toBe("224px");
     expect(slot.queryByRole("status")).toBeNull();
-    expect(slot.queryByRole("button")).toBeNull();
+    expect(slot.getByRole("button", { name: "Pin to Bento board" })).toBeTruthy();
     expect(slot.queryByText("inline-vis")).toBeNull();
 
     const open = slot.getByRole("link", {
@@ -757,5 +757,106 @@ describe("expanded page opener", () => {
 
     expect(slot.getByText("Built-in preview")).toBeTruthy();
     expect(slot.queryByTestId("bb-file-preview")).toBeNull();
+  });
+});
+
+describe("pin to bento board", () => {
+  it("dispatches pin event from inline-vis fence", async () => {
+    const dispatched: CustomEvent[] = [];
+    const listener = (event: Event) => {
+      if (event instanceof CustomEvent) dispatched.push(event);
+    };
+    window.addEventListener("bb:bento-pin-inline-vis", listener);
+
+    const slot = renderSlot(app.codeFenceRenderers[0]!, {
+      language: "inline-vis",
+      code: "<h1>Chart</h1>",
+      status: "closed",
+      index: 0,
+      message,
+      Original: () => <pre>fallback</pre>,
+    });
+
+    await findFrame(slot);
+    const pinBtn = slot.getByRole("button", { name: "Pin to Bento board" });
+    fireEvent.click(pinBtn);
+
+    window.removeEventListener("bb:bento-pin-inline-vis", listener);
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]?.detail).toEqual({
+      kind: "html-inline",
+      title: "inline-vis",
+      htmlContent: "<h1>Chart</h1>",
+      sourceThreadId: "thr_1",
+      projectId: "proj_1",
+    });
+  });
+
+  it("dispatches pin event from HTML directive", async () => {
+    const dispatched: CustomEvent[] = [];
+    const listener = (event: Event) => {
+      if (event instanceof CustomEvent) dispatched.push(event);
+    };
+    window.addEventListener("bb:bento-pin-inline-vis", listener);
+
+    const slot = renderSlot(app.messageDirectives[0]!, directiveProps({ file: "reports/chart.html" }), {
+      rpc: {
+        preparePreview: () => htmlPreview("reports/chart.html"),
+      },
+    });
+
+    await findFrame(slot);
+    const pinBtn = slot.getByRole("button", { name: "Pin to Bento board" });
+    fireEvent.click(pinBtn);
+
+    window.removeEventListener("bb:bento-pin-inline-vis", listener);
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]?.detail).toMatchObject({
+      kind: "workspace-file",
+      title: "chart.html",
+      filePath: "reports/chart.html",
+      environmentId: "env_1",
+      sourceThreadId: "thr_1",
+      projectId: "proj_1",
+    });
+  });
+
+  it("dispatches pin event from Markdown directive", async () => {
+    const dispatched: CustomEvent[] = [];
+    const listener = (event: Event) => {
+      if (event instanceof CustomEvent) dispatched.push(event);
+    };
+    window.addEventListener("bb:bento-pin-inline-vis", listener);
+
+    const slot = renderSlot(
+      app.messageDirectives[0]!,
+      directiveProps({ file: "notes.md", source: "thread-storage" }),
+      {
+        rpc: {
+          preparePreview: () => ({
+            ...markdownPreview("notes.md", "# Notes"),
+            source: "thread-storage" as const,
+            target: {
+              kind: "thread-storage" as const,
+              threadId: "thr_1",
+              path: "notes.md",
+            },
+          }),
+        },
+      },
+    );
+
+    const pinBtn = await slot.findByRole("button", { name: "Pin to Bento board" });
+    fireEvent.click(pinBtn);
+
+    window.removeEventListener("bb:bento-pin-inline-vis", listener);
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]?.detail).toEqual({
+      kind: "thread-storage-file",
+      title: "notes.md",
+      filePath: "notes.md",
+      sourceThreadId: "thr_1",
+      projectId: "proj_1",
+    });
   });
 });

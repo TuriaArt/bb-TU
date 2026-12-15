@@ -28,6 +28,10 @@ import {
   OFFICE_WIDGET_META_BY_ID,
 } from "@/lib/bento/office-catalog";
 import { usePluginBentoWidgets } from "@/lib/bento/plugin-widgets";
+import {
+  bentoPinnedArtifactsAtom,
+  createPinnedArtifactWidgetMeta,
+} from "@/lib/bento/pinned-artifacts";
 import type {
   BentoDeviceProfile,
   BentoTilePlacement,
@@ -51,6 +55,7 @@ import { BentoGrid } from "./BentoGrid";
 import { BentoMediaCoverWidget } from "./BentoMediaCoverWidget";
 import { BentoNotesWidget } from "./BentoNotesWidget";
 import { BentoOrchestratorWidget } from "./BentoOrchestratorWidget";
+import { BentoPinnedArtifactWidget } from "./BentoPinnedArtifactWidget";
 import { useBentoAttentionItems } from "./BentoPulsePopover";
 import { ProjectFolderCard } from "./ProjectFolderCard";
 
@@ -578,14 +583,23 @@ export function OfficeBentoView() {
   const orchestratorThreads = useAtomValue(bentoOrchestratorThreadsAtom);
   const { data: sidebarData } = useSidebarNavigation();
   const pluginWidgets = usePluginBentoWidgets("office");
+  const pinnedArtifacts = useAtomValue(bentoPinnedArtifactsAtom);
 
   const widgetsById = useMemo<ReadonlyMap<string, BentoWidgetDefinition>>(() => {
     const map = new Map(OFFICE_WIDGET_REGISTRY);
     for (const widget of pluginWidgets) {
       map.set(widget.id, widget);
     }
+    for (const artifact of Object.values(pinnedArtifacts)) {
+      if (artifact.scopeKey !== OFFICE_SCOPE_KEY) continue;
+      const meta = createPinnedArtifactWidgetMeta(artifact);
+      map.set(meta.id, {
+        ...meta,
+        render: () => <BentoPinnedArtifactWidget artifactId={artifact.id} />,
+      });
+    }
     return map;
-  }, [pluginWidgets]);
+  }, [pinnedArtifacts, pluginWidgets]);
 
   const handleUpdateDevicePlacements = useCallback(
     (device: BentoDeviceProfile, nextPlacements: BentoTilePlacement[]) => {
