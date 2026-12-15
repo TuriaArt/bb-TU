@@ -35,6 +35,7 @@ import {
   shouldReserveMacosTrafficLights,
   shouldUseMacosDesktopChrome,
 } from "@/lib/bb-desktop";
+import { useBentoAttentionModeHotkeys } from "@/lib/bento/attention-modes";
 import {
   bentoActiveDeviceAtom,
   bentoEditModeAtom,
@@ -90,6 +91,7 @@ import {
   SETTINGS_ROUTE_PATH,
 } from "@/lib/route-paths";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
+import { BentoAttentionModePicker } from "./BentoAttentionModePicker";
 import { BentoPulsePopover } from "./BentoPulsePopover";
 import { BentoQuickInboxPopover } from "./BentoQuickInboxPopover";
 import { BentoThreadSplitControls } from "./BentoThreadSplitControls";
@@ -137,6 +139,7 @@ export function BentoTopCompass() {
   const [composeProjectId] = useRootComposeProjectId();
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [projectSwitcherOpen, setProjectSwitcherOpen] = useState(false);
+  useBentoAttentionModeHotkeys();
   void sessionStage;
 
   const currentEditDevice: BentoDeviceProfile =
@@ -908,6 +911,7 @@ export function BentoTopCompass() {
         ) : null}
 
         <BentoPulsePopover />
+        {isBentoCanvas ? <BentoAttentionModePicker /> : null}
 
         {isBentoCanvas ? (
           <>

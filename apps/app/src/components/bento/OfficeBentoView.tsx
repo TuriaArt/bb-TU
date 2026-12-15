@@ -16,6 +16,10 @@ import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import { useOpenNewThread } from "@/hooks/useOpenNewThread";
 import { useThreadListEntryStatus } from "@/hooks/useThreadListEntryStatus";
 import {
+  bentoAttentionModeAtom,
+  projectScopeLayoutsForAttentionMode,
+} from "@/lib/bento/attention-modes";
+import {
   bentoEditModeAtom,
   bentoFavoriteProjectIdsAtom,
   bentoLayoutsAtom,
@@ -54,6 +58,7 @@ import { getThreadDisplayTitle } from "@/lib/thread-title";
 import { BentoGrid } from "./BentoGrid";
 import { BentoMediaCoverWidget } from "./BentoMediaCoverWidget";
 import { BentoNotesWidget } from "./BentoNotesWidget";
+import { BentoOfficeBriefingWidget } from "./BentoOfficeBriefingWidget";
 import { BentoOrchestratorWidget } from "./BentoOrchestratorWidget";
 import { BentoPinnedArtifactWidget } from "./BentoPinnedArtifactWidget";
 import { useBentoAttentionItems } from "./BentoPulsePopover";
@@ -557,6 +562,7 @@ function buildOfficeWidgetRegistry(): ReadonlyMap<string, BentoWidgetDefinition>
   ));
   register("office-projects", () => <OfficeProjectsWidget />);
   register("office-pulse", () => <OfficePulseWidget />);
+  register("office-briefing", () => <BentoOfficeBriefingWidget />);
   register("office-recent", () => <OfficeRecentWidget />);
   register("office-plugins", () => <OfficePluginsWidget />);
   register("office-quick-actions", () => <OfficeQuickActionsWidget />);
@@ -580,6 +586,7 @@ export function OfficeBentoView() {
   const openNewThread = useOpenNewThread();
   const isEditMode = useAtomValue(bentoEditModeAtom);
   const [layouts, setLayouts] = useAtom(bentoLayoutsAtom);
+  const attentionMode = useAtomValue(bentoAttentionModeAtom);
   const orchestratorThreads = useAtomValue(bentoOrchestratorThreadsAtom);
   const { data: sidebarData } = useSidebarNavigation();
   const pluginWidgets = usePluginBentoWidgets("office");
@@ -647,6 +654,20 @@ export function OfficeBentoView() {
     [navigate, openNewThread, orchestratorThreads.office, sidebarData],
   );
 
+  const effectiveScopeLayouts = useMemo(
+    () =>
+      isEditMode
+        ? layouts[OFFICE_SCOPE_KEY]
+        : projectScopeLayoutsForAttentionMode({
+            scopeLayouts: layouts[OFFICE_SCOPE_KEY],
+            defaultDeviceLayouts: DEFAULT_OFFICE_DEVICE_LAYOUTS,
+            mode: attentionMode,
+            scope: "office",
+            widgetsById,
+          }),
+    [attentionMode, isEditMode, layouts, widgetsById],
+  );
+
   return (
     <div
       data-testid="office-bento-view"
@@ -655,7 +676,7 @@ export function OfficeBentoView() {
       <BentoGrid
         scope="office"
         scopeKey={OFFICE_SCOPE_KEY}
-        scopeLayouts={layouts[OFFICE_SCOPE_KEY]}
+        scopeLayouts={effectiveScopeLayouts}
         defaultDeviceLayouts={DEFAULT_OFFICE_DEVICE_LAYOUTS}
         widgetsById={widgetsById}
         isEditMode={isEditMode}

@@ -1,5 +1,8 @@
 import { z } from "zod";
 import {
+  bentoAttentionModeSchema,
+} from "./bento/attention-modes.js";
+import {
   BENTO_MEDIA_DATA_URL_MAX_LENGTH,
   BENTO_MEDIA_MAP_MAX_ENTRIES,
   BENTO_NOTES_ITEM_TEXT_MAX_LENGTH,
@@ -215,6 +218,23 @@ export type BentoPinnedArtifactsMap = z.infer<
   typeof bentoPinnedArtifactsMapSchema
 >;
 
+export const BENTO_OFFICE_BRIEFING_SUMMARY_MAX_LENGTH = 4_000;
+export const BENTO_OFFICE_BRIEFING_HIGHLIGHTS_MAX_ITEMS = 8;
+export const BENTO_OFFICE_BRIEFING_HIGHLIGHT_MAX_LENGTH = 240;
+
+export const bentoOfficeBriefingSchema = z.object({
+  summary: z.string().max(BENTO_OFFICE_BRIEFING_SUMMARY_MAX_LENGTH),
+  highlights: z
+    .array(z.string().min(1).max(BENTO_OFFICE_BRIEFING_HIGHLIGHT_MAX_LENGTH))
+    .max(BENTO_OFFICE_BRIEFING_HIGHLIGHTS_MAX_ITEMS),
+  updatedAt: z.number().int().nonnegative(),
+  sourceThreadId: z.string().min(1).max(160).optional(),
+  automationId: z.string().min(1).max(160).optional(),
+  scheduleLabel: z.string().min(1).max(120).optional(),
+});
+
+export type BentoOfficeBriefing = z.infer<typeof bentoOfficeBriefingSchema>;
+
 export const UI_PREFERENCE_KEYS = [
   "sidebar.organizationMode",
   "sidebar.threadGrouping.environment",
@@ -254,6 +274,8 @@ export const UI_PREFERENCE_KEYS = [
   "bento.orchestratorModels",
   "bento.sessionStage",
   "bento.pinnedArtifacts",
+  "bento.officeBriefing",
+  "bento.attentionMode",
 ] as const;
 export type UiPreferenceKey = (typeof UI_PREFERENCE_KEYS)[number];
 const uiPreferenceKeySchema = z.enum(UI_PREFERENCE_KEYS);
@@ -474,6 +496,16 @@ export const uiPreferenceDefinitions = {
     bentoPinnedArtifactsMapSchema,
     {},
     "Pinned inline-vis HTML and file artifacts rendered as persistent Bento tiles per scope (office or project:<id>).",
+  ),
+  "bento.officeBriefing": defineUiPreference(
+    bentoOfficeBriefingSchema.nullable(),
+    null,
+    "Proactive Chief-of-Staff Office briefing summary, highlights, and linked bb-harness thread/automation metadata.",
+  ),
+  "bento.attentionMode": defineUiPreference(
+    bentoAttentionModeSchema,
+    "default",
+    "Active non-destructive Bento attention mode (default, triage, focus, review, mobile-remote).",
   ),
 } as const satisfies Record<UiPreferenceKey, UiPreferenceDefinition>;
 

@@ -12,6 +12,7 @@ import { createStore, Provider } from "jotai";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClientTestHarness } from "@/test/queryClientTestHarness";
+import { bentoAttentionModeAtom } from "@/lib/bento/attention-modes";
 import { bentoOrchestratorThreadsAtom } from "@/lib/bento/stage-atoms";
 import {
   bentoOrchestratorModelsAtom,
@@ -817,5 +818,39 @@ describe("BentoOrchestratorWidget", () => {
     expect(screen.getByTestId("bento-swarm-thread-thr_pending")).toBeDefined();
     expect(screen.getByTestId("bento-swarm-mode-steer")).toBeDefined();
     expect(screen.getByTestId("bento-swarm-mode-queue")).toBeDefined();
+  });
+
+  it("intercepts explicit attention mode commands without calling LLM", () => {
+    const store = createStore();
+    const { wrapper: QueryWrapper } = createQueryClientTestHarness();
+
+    render(
+      <QueryWrapper>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoOrchestratorWidget scope="project" projectId="proj_alpha" />
+          </MemoryRouter>
+        </Provider>
+      </QueryWrapper>,
+    );
+
+    const input = screen.getByTestId(
+      "bento-orchestrator-input",
+    ) as HTMLTextAreaElement;
+
+    fireEvent.change(input, { target: { value: "/mode focus" } });
+    fireEvent.click(screen.getByTestId("bento-orchestrator-send"));
+
+    expect(store.get(bentoAttentionModeAtom)).toBe("focus");
+    expect(input.value).toBe("");
+    expect(createThreadMutateAsyncMock).not.toHaveBeenCalled();
+    expect(sendMessageMutateAsyncMock).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "включи триаж" } });
+    fireEvent.click(screen.getByTestId("bento-orchestrator-send"));
+
+    expect(store.get(bentoAttentionModeAtom)).toBe("triage");
+    expect(input.value).toBe("");
+    expect(createThreadMutateAsyncMock).not.toHaveBeenCalled();
   });
 });

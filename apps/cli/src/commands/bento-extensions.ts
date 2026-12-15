@@ -12,6 +12,11 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  BENTO_BLUEPRINT_CUSTOM_WIDGET_ID_REGEX,
+  type BentoBlueprintCustomWidgetTemplate,
+  type BentoMobilePriority,
+} from "@bb/domain/bento";
 import { loadCliConfig } from "@bb/config/cli";
 import { parseDataDirEnvValue, resolveProdDataDir } from "@bb/config/runtime";
 import {
@@ -440,5 +445,465 @@ export async function initBentoExtensions(
     zodLinked,
     installed,
     builtFiles,
+  };
+}
+
+export interface ScaffoldCustomBentoWidgetOptions {
+  id: string;
+  template: BentoBlueprintCustomWidgetTemplate;
+  title: string;
+  description?: string;
+  icon?: string;
+  scopes: readonly ("office" | "project")[];
+  projectIds?: readonly string[];
+  mobilePriority?: BentoMobilePriority;
+  dir?: string;
+  install?: boolean;
+  dryRun?: boolean;
+  serverUrl?: string;
+  bbVersion?: string;
+  toolchain?: PluginBuildToolchain;
+}
+
+export interface ScaffoldCustomBentoWidgetResult {
+  widgetId: string;
+  filePath: string;
+  indexUpdated: boolean;
+  built: boolean;
+}
+
+function toWidgetExportName(id: string): string {
+  const parts = id.split("-").filter((part) => part.length > 0);
+  const camel = parts
+    .map((part, index) =>
+      index === 0 ? part : `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`,
+    )
+    .join("");
+  return `${camel}Widget`;
+}
+
+function renderCustomWidgetSource(
+  options: ScaffoldCustomBentoWidgetOptions,
+  exportName: string,
+): string {
+  const icon = options.icon?.trim() || "Sparkles";
+  const description = options.description?.trim() || options.title;
+  const mobilePriority = options.mobilePriority ?? 2;
+  const scopesLiteral = JSON.stringify(options.scopes);
+  const projectIdsLine =
+    options.projectIds && options.projectIds.length > 0
+      ? `\n  projectIds: ${JSON.stringify(options.projectIds)},`
+      : "";
+  const mobilePriorityLiteral =
+    typeof mobilePriority === "string"
+      ? JSON.stringify(mobilePriority)
+      : String(mobilePriority);
+
+  if (options.template === "checklist-board") {
+    return `import { useState } from "react";
+import type { PluginBentoWidgetRegistration } from "@get-bb/plugin-sdk/app";
+
+interface ChecklistItem {
+  id: string;
+  label: string;
+  done: boolean;
+}
+
+const INITIAL_ITEMS: readonly ChecklistItem[] = [
+  { id: "1", label: "Проверить цели и текущую фазу", done: false },
+  { id: "2", label: "Разобрать входящие задачи", done: false },
+  { id: "3", label: "Зафиксировать решения в .bb/decisions.md", done: false },
+];
+
+function ChecklistBoardBody({ height }: { height: number }) {
+  const [items, setItems] = useState<readonly ChecklistItem[]>(INITIAL_ITEMS);
+  const doneCount = items.filter((item) => item.done).length;
+
+  const toggleItem = (id: string) => {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, done: !item.done } : item,
+      ),
+    );
+  };
+
+  if (height === 1) {
+    return (
+      <div
+        className="flex h-full items-center justify-between gap-2 px-3 text-xs"
+        style={{ color: "var(--foreground)" }}
+      >
+        <span className="truncate font-medium">{${JSON.stringify(options.title)}}</span>
+        <span
+          className="shrink-0 tabular-nums"
+          style={{ color: "var(--muted-foreground)" }}
+        >
+          {doneCount}/{items.length}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-3"
+      style={{ color: "var(--foreground)" }}
+    >
+      <div
+        className="flex items-center justify-between text-[11px]"
+        style={{ color: "var(--muted-foreground)" }}
+      >
+        <span className="truncate">{${JSON.stringify(description)}}</span>
+        <span className="shrink-0 tabular-nums">
+          {doneCount}/{items.length}
+        </span>
+      </div>
+      <div className="flex flex-col gap-1">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => toggleItem(item.id)}
+            className="flex min-h-[36px] items-center gap-2 rounded-md border px-2.5 text-left text-xs transition-transform active:scale-[0.97]"
+            style={{
+              backgroundColor: "var(--surface-raised)",
+              borderColor: "var(--border)",
+              color: item.done ? "var(--muted-foreground)" : "var(--foreground)",
+              textDecoration: item.done ? "line-through" : "none",
+            }}
+          >
+            <span
+              className="inline-block h-3 w-3 shrink-0 rounded-sm border"
+              style={{
+                borderColor: item.done ? "var(--primary)" : "var(--border)",
+                backgroundColor: item.done ? "var(--primary)" : "transparent",
+              }}
+            />
+            <span className="truncate">{item.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export const ${exportName}: PluginBentoWidgetRegistration = {
+  id: ${JSON.stringify(options.id)},
+  title: ${JSON.stringify(options.title)},
+  description: ${JSON.stringify(description)},
+  icon: ${JSON.stringify(icon)},
+  scopes: ${scopesLiteral},${projectIdsLine}
+  sizes: [
+    [3, 1],
+    [4, 1],
+    [4, 2],
+    [3, 2],
+  ],
+  minCols: 2,
+  minRows: 1,
+  mobilePriority: ${mobilePriorityLiteral},
+  mobileSize: [2, 2],
+  render: ({ height }) => <ChecklistBoardBody height={height} />,
+};
+`;
+  }
+
+  if (options.template === "links-hub") {
+    return `import type { PluginBentoWidgetRegistration } from "@get-bb/plugin-sdk/app";
+
+const QUICK_LINKS = [
+  { label: "План проекта (.bb/plan.md)", hint: "Этапы" },
+  { label: "Решения (.bb/decisions.md)", hint: "Журнал" },
+  { label: "Задачи (bb tasks)", hint: "Бэклог" },
+] as const;
+
+export const ${exportName}: PluginBentoWidgetRegistration = {
+  id: ${JSON.stringify(options.id)},
+  title: ${JSON.stringify(options.title)},
+  description: ${JSON.stringify(description)},
+  icon: ${JSON.stringify(icon)},
+  scopes: ${scopesLiteral},${projectIdsLine}
+  sizes: [
+    [3, 1],
+    [4, 1],
+    [4, 2],
+    [3, 2],
+  ],
+  minCols: 2,
+  minRows: 1,
+  mobilePriority: ${mobilePriorityLiteral},
+  mobileSize: [2, 2],
+  render: ({ height }) => {
+    if (height === 1) {
+      return (
+        <div
+          className="flex h-full items-center justify-between gap-2 px-3 text-xs"
+          style={{ color: "var(--foreground)" }}
+        >
+          <span className="truncate font-medium">{${JSON.stringify(options.title)}}</span>
+          <span
+            className="shrink-0 tabular-nums"
+            style={{ color: "var(--primary)" }}
+          >
+            {QUICK_LINKS.length} ссылки
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-3"
+        style={{ color: "var(--foreground)" }}
+      >
+        <div
+          className="truncate text-[11px]"
+          style={{ color: "var(--muted-foreground)" }}
+        >
+          {${JSON.stringify(description)}}
+        </div>
+        <div className="flex flex-col gap-1">
+          {QUICK_LINKS.map((link) => (
+            <div
+              key={link.label}
+              className="flex min-h-[36px] items-center justify-between gap-2 rounded-md border px-2.5 text-xs"
+              style={{
+                backgroundColor: "var(--surface-raised)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <span className="truncate">{link.label}</span>
+              <span
+                className="shrink-0 text-[11px]"
+                style={{ color: "var(--primary)" }}
+              >
+                {link.hint}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  },
+};
+`;
+  }
+
+  return `import type { PluginBentoWidgetRegistration } from "@get-bb/plugin-sdk/app";
+
+const METRICS = [
+  { label: "Статус", value: "Активен" },
+  { label: "Фокус", value: "Спринт" },
+  { label: "Готовность", value: "100%" },
+] as const;
+
+export const ${exportName}: PluginBentoWidgetRegistration = {
+  id: ${JSON.stringify(options.id)},
+  title: ${JSON.stringify(options.title)},
+  description: ${JSON.stringify(description)},
+  icon: ${JSON.stringify(icon)},
+  scopes: ${scopesLiteral},${projectIdsLine}
+  sizes: [
+    [3, 1],
+    [4, 1],
+    [4, 2],
+    [3, 2],
+  ],
+  minCols: 2,
+  minRows: 1,
+  mobilePriority: ${mobilePriorityLiteral},
+  mobileSize: [2, 2],
+  render: ({ height }) => {
+    if (height === 1) {
+      return (
+        <div
+          className="flex h-full items-center justify-between gap-2 px-3 text-xs"
+          style={{ color: "var(--foreground)" }}
+        >
+          <span className="truncate font-medium">{${JSON.stringify(options.title)}}</span>
+          <span
+            className="shrink-0 font-medium tabular-nums"
+            style={{ color: "var(--primary)" }}
+          >
+            {METRICS[0].value}
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
+        style={{ color: "var(--foreground)" }}
+      >
+        <div
+          className="truncate text-[11px]"
+          style={{ color: "var(--muted-foreground)" }}
+        >
+          {${JSON.stringify(description)}}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {METRICS.map((metric) => (
+            <div
+              key={metric.label}
+              className="flex flex-col gap-0.5 rounded-md border p-2"
+              style={{
+                backgroundColor: "var(--surface-raised)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <span
+                className="truncate text-[10px]"
+                style={{ color: "var(--muted-foreground)" }}
+              >
+                {metric.label}
+              </span>
+              <span className="truncate text-sm font-semibold tabular-nums">
+                {metric.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  },
+};
+`;
+}
+
+function updateWidgetsIndexSource(
+  currentSource: string,
+  widgetId: string,
+  exportName: string,
+): { nextSource: string; updated: boolean } {
+  const importStatement = `import { ${exportName} } from "./${widgetId}.js";`;
+  const hasImport =
+    currentSource.includes(`./${widgetId}.js`) ||
+    currentSource.includes(`{ ${exportName} }`);
+  const arrayRegex =
+    /export const CUSTOM_BENTO_WIDGETS:\s*readonly PluginBentoWidgetRegistration\[\]\s*=\s*\[([\s\S]*?)\];/u;
+  const match = arrayRegex.exec(currentSource);
+  if (!match) {
+    throw new Error(
+      "Could not locate CUSTOM_BENTO_WIDGETS array in widgets/index.ts.",
+    );
+  }
+
+  const inner = match[1] ?? "";
+  const existingEntries = inner
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  const hasEntry = existingEntries.includes(exportName);
+
+  if (hasImport && hasEntry) {
+    return { nextSource: currentSource, updated: false };
+  }
+
+  let nextSource = currentSource;
+  if (!hasImport) {
+    const lines = nextSource.split(/\r?\n/u);
+    let lastImportIdx = -1;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i]!.startsWith("import ")) {
+        lastImportIdx = i;
+      }
+    }
+    if (lastImportIdx >= 0) {
+      lines.splice(lastImportIdx + 1, 0, importStatement);
+      nextSource = lines.join("\n");
+    } else {
+      nextSource = `${importStatement}\n${nextSource}`;
+    }
+  }
+
+  if (!hasEntry) {
+    const nextEntries = [...existingEntries, exportName];
+    const formattedArray = `export const CUSTOM_BENTO_WIDGETS: readonly PluginBentoWidgetRegistration[] = [\n  ${nextEntries.join(",\n  ")},\n];`;
+    nextSource = nextSource.replace(arrayRegex, formattedArray);
+  }
+
+  return { nextSource, updated: true };
+}
+
+export async function scaffoldCustomBentoWidget(
+  options: ScaffoldCustomBentoWidgetOptions,
+): Promise<ScaffoldCustomBentoWidgetResult> {
+  if (!BENTO_BLUEPRINT_CUSTOM_WIDGET_ID_REGEX.test(options.id)) {
+    throw new Error(
+      `Invalid custom widget id '${options.id}'. Expected ^[a-z][a-z0-9-]{1,40}$.`,
+    );
+  }
+  if (!options.title.trim()) {
+    throw new Error("Custom widget title must be non-empty.");
+  }
+  if (options.scopes.length === 0) {
+    throw new Error("Custom widget must specify at least one scope.");
+  }
+  if (
+    options.template !== "kpi-pulse" &&
+    options.template !== "checklist-board" &&
+    options.template !== "links-hub"
+  ) {
+    throw new Error(`Unsupported widget template '${String(options.template)}'.`);
+  }
+
+  const targetDir = resolve(
+    options.dir ?? join(homedir(), ".bb", "bento-widgets"),
+  );
+  const filePath = join(targetDir, "widgets", `${options.id}.tsx`);
+  const indexPath = join(targetDir, "widgets", "index.ts");
+  const widgetId = `plugin:${USER_EXTENSIONS_PLUGIN_ID}:${options.id}`;
+
+  if (options.dryRun) {
+    return {
+      widgetId,
+      filePath,
+      indexUpdated: true,
+      built: false,
+    };
+  }
+
+  if (!(await pathExists(indexPath)) || !(await pathExists(join(targetDir, "package.json")))) {
+    await initBentoExtensions({
+      dir: targetDir,
+      install: false,
+      ...(options.bbVersion !== undefined ? { bbVersion: options.bbVersion } : {}),
+    });
+  }
+
+  const exportName = toWidgetExportName(options.id);
+  const source = renderCustomWidgetSource(options, exportName);
+  await mkdir(dirname(filePath), { recursive: true });
+  await writeFile(filePath, source, "utf8");
+
+  const currentIndex = await readFile(indexPath, "utf8");
+  const { nextSource, updated } = updateWidgetsIndexSource(
+    currentIndex,
+    options.id,
+    exportName,
+  );
+  if (updated) {
+    await writeFile(indexPath, nextSource, "utf8");
+  }
+
+  let built = false;
+  if (options.install) {
+    await initBentoExtensions({
+      dir: targetDir,
+      install: true,
+      syncTypes: true,
+      ...(options.serverUrl !== undefined ? { serverUrl: options.serverUrl } : {}),
+      ...(options.bbVersion !== undefined ? { bbVersion: options.bbVersion } : {}),
+      ...(options.toolchain !== undefined ? { toolchain: options.toolchain } : {}),
+    });
+    built = true;
+  }
+
+  return {
+    widgetId,
+    filePath,
+    indexUpdated: updated,
+    built,
   };
 }

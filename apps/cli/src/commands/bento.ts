@@ -3,6 +3,9 @@ import {
   addWidgetToScopeLayouts,
   autoLayoutMobileByPriority,
   autoLayoutPlacements,
+  BENTO_ATTENTION_MODE_IDS,
+  BENTO_ATTENTION_MODES,
+  bentoAttentionModeSchema,
   BENTO_DEVICE_PROFILES,
   BENTO_NOTES_ITEM_TEXT_MAX_LENGTH,
   BENTO_NOTES_MAX_ITEMS,
@@ -17,6 +20,7 @@ import {
   clampTileY,
   DEFAULT_OFFICE_DEVICE_LAYOUTS,
   DEFAULT_PROJECT_DEVICE_LAYOUTS,
+  getBentoAttentionModeSpec,
   getColsForDevice,
   getProjectScopeKey,
   hydratePlacements2D,
@@ -36,6 +40,7 @@ import {
 import type { UiPreferenceKey, UiPreferenceValue } from "@bb/domain";
 import { BbHttpError, type BbSdk } from "@bb/sdk";
 import { z } from "zod";
+import { registerBentoBlueprintCommands } from "./bento-blueprints.js";
 import { action } from "../action.js";
 import { createCliBbSdk } from "../client.js";
 import { outputJson, type JsonOutputOptions } from "../command-result.js";
@@ -159,7 +164,7 @@ function resolveScope(
   );
 }
 
-function resolvePresetProjectId(
+export function resolvePresetProjectId(
   opts: { project?: string },
   getContext: () => ContextSnapshot,
 ): string {
@@ -179,7 +184,7 @@ function isUiPreferenceConflict(error: unknown): boolean {
   return error instanceof BbHttpError && error.status === 409;
 }
 
-async function updateUiPreference<Key extends UiPreferenceKey>(
+export async function updateUiPreference<Key extends UiPreferenceKey>(
   sdk: BbSdk,
   key: Key,
   updater: (current: UiPreferenceValue<Key>) => UiPreferenceValue<Key>,
@@ -204,7 +209,7 @@ async function updateUiPreference<Key extends UiPreferenceKey>(
   }
 }
 
-async function loadScopeCatalog(
+export async function loadScopeCatalog(
   sdk: BbSdk,
   resolved: { scope: "office" | "project"; projectId?: string },
 ): Promise<{
@@ -943,6 +948,100 @@ export function registerBentoCommands(
         if (result.installed) {
           console.log(`Installed/reloaded ${result.pluginId} successfully.`);
         }
+      }),
+    );
+
+  registerBentoBlueprintCommands(bento, getUrl, getContext);
+
+  const modeCmd = bento
+    .command("mode")
+    .description(
+      "Inspect or switch non-destructive Bento attention modes (default, triage, focus, review, mobile-remote)",
+    );
+
+  modeCmd
+    .command("list")
+    .description("List available Bento attention modes")
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(async (opts: JsonOutputOptions) => {
+        const modes = BENTO_ATTENTION_MODES.map((spec) => ({
+          id: spec.id,
+          label: spec.label,
+          shortLabel: spec.shortLabel,
+          shortcut: `Alt+Shift+${spec.shortcutDigit}`,
+          description: spec.description,
+        }));
+        if (outputJson(opts, { modes })) return;
+        const rows = modes.map((m) => [
+          m.id,
+          m.label,
+          m.shortcut,
+          truncateCell(m.description, 56),
+        ]);
+        printBorderlessTable(
+          {
+            head: ["MODE", "LABEL", "HOTKEY", "DESCRIPTION"],
+            colWidths: columnWidths(rows, [15, 18, 13, 56]),
+            trimTrailingWhitespace: true,
+          },
+          rows,
+        );
+      }),
+    );
+
+  modeCmd
+    .command("get")
+    .description("Show the active Bento attention mode")
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(async (opts: JsonOutputOptions) => {
+        const sdk = createCliBbSdk(getUrl());
+        const { preferences } = await sdk.system.uiPreferences.list();
+        const raw = preferences["bento.attentionMode"]?.value;
+        const parsed = bentoAttentionModeSchema.safeParse(raw);
+        const mode = parsed.success ? parsed.data : "default";
+        const spec = getBentoAttentionModeSpec(mode);
+        const payload = {
+          mode,
+          label: spec.label,
+          shortcut: `Alt+Shift+${spec.shortcutDigit}`,
+          description: spec.description,
+        };
+        if (outputJson(opts, payload)) return;
+        console.log(`${spec.id} (${spec.label}) — ${spec.description}`);
+      }),
+    );
+
+  modeCmd
+    .command("set <mode>")
+    .description(
+      `Set the active Bento attention mode (${BENTO_ATTENTION_MODE_IDS.join("|")})`,
+    )
+    .option("--json", "Print machine-readable JSON output")
+    .action(
+      action(async (modeArg: string, opts: JsonOutputOptions) => {
+        const parsed = bentoAttentionModeSchema.safeParse(modeArg.trim());
+        if (!parsed.success) {
+          throw new Error(
+            `Unknown attention mode '${modeArg}'. Expected one of: ${BENTO_ATTENTION_MODE_IDS.join(", ")}.`,
+          );
+        }
+        const sdk = createCliBbSdk(getUrl());
+        const saved = await updateUiPreference(
+          sdk,
+          "bento.attentionMode",
+          () => parsed.data,
+        );
+        const spec = getBentoAttentionModeSpec(saved);
+        const payload = {
+          mode: saved,
+          label: spec.label,
+          shortcut: `Alt+Shift+${spec.shortcutDigit}`,
+          description: spec.description,
+        };
+        if (outputJson(opts, payload)) return;
+        console.log(`Bento attention mode set to '${saved}' (${spec.label}).`);
       }),
     );
 }

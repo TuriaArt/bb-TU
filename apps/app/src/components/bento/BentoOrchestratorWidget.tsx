@@ -9,12 +9,17 @@ import {
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
+import { toast } from "sonner";
 import {
   findLocalPathProjectSourceForHost,
   PERSONAL_PROJECT_ID,
   type ThreadListEntry,
 } from "@bb/domain";
+import {
+  getBentoAttentionModeSpec,
+  matchAttentionModeCommand,
+} from "@bb/domain/bento";
 import {
   PERSONAL_WORKSPACE_ENVIRONMENT_PROVIDER_ID,
   PROJECT_CHECKOUT_ENVIRONMENT_PROVIDER_ID,
@@ -50,6 +55,7 @@ import { useThreadDefaultExecutionOptions } from "@/hooks/queries/thread-default
 import { useThreadTimeline } from "@/hooks/queries/thread-detail-queries";
 import { useThread } from "@/hooks/queries/thread-queries";
 import { useThreadCreationOptions } from "@/hooks/useThreadCreationOptions";
+import { bentoAttentionModeAtom } from "@/lib/bento/attention-modes";
 import {
   bentoOrchestratorThreadsAtom,
   createLastKnownLocalStorageStore,
@@ -256,6 +262,7 @@ export function BentoOrchestratorWidget({
   const [orchestratorModels, setOrchestratorModels] = useAtom(
     bentoOrchestratorModelsAtom,
   );
+  const setAttentionMode = useSetAtom(bentoAttentionModeAtom);
   const [selectedRole, setSelectedRole] = useState<BentoProjectRole>(
     () =>
       DEFAULT_PROJECT_ROLES.find((role) => role.id === "partner") ??
@@ -300,6 +307,17 @@ export function BentoOrchestratorWidget({
     onTranscript: (transcript) => {
       if (!mountedRef.current) return;
       setSubmitError(null);
+      const currentInput = inputRef.current?.value ?? "";
+      const matchedMode =
+        currentInput.trim().length === 0
+          ? matchAttentionModeCommand(transcript)
+          : null;
+      if (matchedMode) {
+        setAttentionMode(matchedMode);
+        const spec = getBentoAttentionModeSpec(matchedMode);
+        toast.success(`Режим внимания: ${spec.label}`);
+        return;
+      }
       setPrompt((prev) => appendVoiceTranscript(prev, transcript));
       requestAnimationFrame(() => {
         inputRef.current?.focus();
@@ -973,6 +991,16 @@ export function BentoOrchestratorWidget({
     }
     setSubmitError(null);
 
+    const matchedMode =
+      attachments.length === 0 ? matchAttentionModeCommand(trimmed) : null;
+    if (matchedMode) {
+      setAttentionMode(matchedMode);
+      setPrompt("");
+      const spec = getBentoAttentionModeSpec(matchedMode);
+      toast.success(`Режим внимания: ${spec.label}`);
+      return;
+    }
+
     const userInput = promptDraftToInput({
       text: prompt,
       attachments,
@@ -1108,6 +1136,7 @@ export function BentoOrchestratorWidget({
   }, [
     activeThreadId,
     attachments,
+    setAttentionMode,
     createThread,
     creationOptions.activeModel,
     creationOptions.executionInputSources,

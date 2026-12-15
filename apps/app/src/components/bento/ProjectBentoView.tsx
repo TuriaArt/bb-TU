@@ -18,6 +18,10 @@ import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import { useOpenNewThread } from "@/hooks/useOpenNewThread";
 import { useThreadListEntryStatus } from "@/hooks/useThreadListEntryStatus";
 import {
+  bentoAttentionModeAtom,
+  projectScopeLayoutsForAttentionMode,
+} from "@/lib/bento/attention-modes";
+import {
   bentoEditModeAtom,
   bentoLayoutsAtom,
   bentoOrchestratorThreadsAtom,
@@ -568,6 +572,7 @@ export function ProjectBentoView({ projectId }: { projectId: string }) {
   const openNewThread = useOpenNewThread();
   const isEditMode = useAtomValue(bentoEditModeAtom);
   const [layouts, setLayouts] = useAtom(bentoLayoutsAtom);
+  const attentionMode = useAtomValue(bentoAttentionModeAtom);
   const orchestratorThreads = useAtomValue(bentoOrchestratorThreadsAtom);
   const scopeKey = getProjectScopeKey(projectId);
   const pluginWidgets = usePluginBentoWidgets("project", { projectId });
@@ -628,6 +633,20 @@ export function ProjectBentoView({ projectId }: { projectId: string }) {
     [navigate, openNewThread, orchestratorThreads.projects, projectId],
   );
 
+  const effectiveScopeLayouts = useMemo(
+    () =>
+      isEditMode
+        ? layouts[scopeKey]
+        : projectScopeLayoutsForAttentionMode({
+            scopeLayouts: layouts[scopeKey],
+            defaultDeviceLayouts: DEFAULT_PROJECT_DEVICE_LAYOUTS,
+            mode: attentionMode,
+            scope: "project",
+            widgetsById,
+          }),
+    [attentionMode, isEditMode, layouts, scopeKey, widgetsById],
+  );
+
   return (
     <div
       data-testid="project-bento-view"
@@ -637,7 +656,7 @@ export function ProjectBentoView({ projectId }: { projectId: string }) {
       <BentoGrid
         scope="project"
         scopeKey={scopeKey}
-        scopeLayouts={layouts[scopeKey]}
+        scopeLayouts={effectiveScopeLayouts}
         defaultDeviceLayouts={DEFAULT_PROJECT_DEVICE_LAYOUTS}
         widgetsById={widgetsById}
         isEditMode={isEditMode}
