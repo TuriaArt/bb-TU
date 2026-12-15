@@ -53,6 +53,7 @@ function VpnProxySettings() {
   const rpc = useRpc<typeof vpnProxyRpcContract>();
   const [state, setState] = useState<VpnStateView | null>(null);
   const [inputUrl, setInputUrl] = useState("");
+  const [bypassInput, setBypassInput] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<TestResultView | null>(null);
@@ -65,6 +66,7 @@ function VpnProxySettings() {
         if (!active) return;
         setState(loaded);
         setInputUrl(loaded.subscriptionInput);
+        setBypassInput(loaded.bypassDomains);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -87,6 +89,7 @@ function VpnProxySettings() {
       const next = await fn();
       setState(next);
       setInputUrl(next.subscriptionInput);
+      setBypassInput(next.bypassDomains);
       if (!next.running) setTestResult(null);
     } catch (err: unknown) {
       setError(errorMessage(err));
@@ -133,6 +136,9 @@ function VpnProxySettings() {
   const statusMeta: string[] = [];
   if (state.running) {
     statusMeta.push(`Активен · http://127.0.0.1:${state.httpPort}`);
+    if (state.serverProxyActive) {
+      statusMeta.push("Серверный контур активен");
+    }
   } else if (busyAction === "connect") {
     statusMeta.push(
       state.xrayInstalled
@@ -181,7 +187,68 @@ function VpnProxySettings() {
             </div>
           }
         />
+        <SettingsListItem
+          title="Серверный трафик (bb-harness, MCP, Skills, Whisper)"
+          description="Направляет серверные HTTP/fetch-запросы через Xray-туннель. Локальные адреса (localhost, LAN, Tailscale) идут напрямую (split-tunneling)."
+          control={
+            <Switch
+              checked={state.routeServerTraffic}
+              disabled={isBusy}
+              aria-label="Маршрутизировать серверный трафик через VPN"
+              onCheckedChange={(checked) => {
+                void runAction("routing", () =>
+                  rpc.call("updateRouting", { routeServerTraffic: checked }),
+                );
+              }}
+            />
+          }
+        />
       </SettingsList>
+
+      <div className="space-y-2 rounded-lg border border-border p-3">
+        <div className="text-sm font-medium text-foreground">
+          Исключения (NO_PROXY)
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Домены и хосты через запятую, которые всегда идут напрямую в обход
+          VPN.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="text"
+            value={bypassInput}
+            disabled={isBusy}
+            placeholder="corp.internal, my-mcp.local"
+            aria-label="Исключения (NO_PROXY)"
+            className="h-8 min-w-56 flex-1 font-mono text-xs"
+            onChange={(event) => {
+              setBypassInput(event.target.value);
+              if (error !== null) setError(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void runAction("bypass", () =>
+                  rpc.call("updateRouting", { bypassDomains: bypassInput }),
+                );
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isBusy || bypassInput === state.bypassDomains}
+            onClick={() =>
+              void runAction("bypass", () =>
+                rpc.call("updateRouting", { bypassDomains: bypassInput }),
+              )
+            }
+          >
+            {busyAction === "bypass" ? "Сохранение…" : "Сохранить"}
+          </Button>
+        </div>
+      </div>
 
       {testResult?.ok ? (
         <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">

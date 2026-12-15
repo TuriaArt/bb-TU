@@ -2,6 +2,11 @@ import { join } from "node:path";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import {
+  buildNoProxyValue,
+  parseBypassDomains,
+  ServerProxyController,
+} from "./src/server-proxy.js";
+import {
   fetchSubscription,
   type ParsedProxyNode,
   type SubscriptionUserInfo,
@@ -11,7 +16,6 @@ import { XrayManager } from "./src/xray-manager.js";
 const STORAGE_KEY = "vpn_proxy_state";
 const DEFAULT_HTTP_PORT = 10819;
 const DEFAULT_SOCKS_PORT = 10818;
-const DEFAULT_NO_PROXY = "localhost,127.0.0.1,::1,[::1]";
 
 const userInfoSchema = z
   .object({
@@ -47,6 +51,9 @@ const vpnStateOutputSchema = z
     selectedNodeId: z.string().nullable(),
     httpPort: z.number(),
     socksPort: z.number(),
+    routeServerTraffic: z.boolean(),
+    bypassDomains: z.string(),
+    serverProxyActive: z.boolean(),
     lastError: z.string().nullable(),
   })
   .strict();
@@ -94,6 +101,15 @@ export const vpnProxyRpcContract = defineRpcContract({
     input: z.null(),
     output: vpnStateOutputSchema,
   },
+  updateRouting: {
+    input: z
+      .object({
+        routeServerTraffic: z.boolean().optional(),
+        bypassDomains: z.string().max(2000).optional(),
+      })
+      .strict(),
+    output: vpnStateOutputSchema,
+  },
 });
 
 interface PersistedVpnState {
@@ -105,6 +121,8 @@ interface PersistedVpnState {
   selectedNodeId: string | null;
   httpPort: number;
   socksPort: number;
+  routeServerTraffic: boolean;
+  bypassDomains: string;
 }
 
 const DEFAULT_PERSISTED_STATE: PersistedVpnState = {
@@ -116,6 +134,8 @@ const DEFAULT_PERSISTED_STATE: PersistedVpnState = {
   selectedNodeId: null,
   httpPort: DEFAULT_HTTP_PORT,
   socksPort: DEFAULT_SOCKS_PORT,
+  routeServerTraffic: true,
+  bypassDomains: "",
 };
 
 function sanitizeNodeForUi(node: ParsedProxyNode) {
@@ -133,6 +153,7 @@ function sanitizeNodeForUi(node: ParsedProxyNode) {
 export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
   const baseDir = join(bb.server.experimental_dataDir, "plugins", "vpn-proxy");
   const xray = new XrayManager(baseDir);
+  const serverProxy = new ServerProxyController();
 
   const stored = await bb.storage.kv.get<Partial<PersistedVpnState>>(
     STORAGE_KEY,
@@ -149,6 +170,12 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
       typeof stored?.socksPort === "number" && stored.socksPort > 0
         ? stored.socksPort
         : DEFAULT_SOCKS_PORT,
+    routeServerTraffic:
+      typeof stored?.routeServerTraffic === "boolean"
+        ? stored.routeServerTraffic
+        : true,
+    bypassDomains:
+      typeof stored?.bypassDomains === "string" ? stored.bypassDomains : "",
   };
 
   async function saveState(): Promise<void> {
@@ -178,12 +205,26 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
       selectedNodeId: state.selectedNodeId,
       httpPort: state.httpPort,
       socksPort: state.socksPort,
+      routeServerTraffic: state.routeServerTraffic,
+      bypassDomains: state.bypassDomains,
+      serverProxyActive: serverProxy.getStatus().active,
       lastError: status.lastError,
     };
   }
 
   let startingPromise: Promise<void> | null = null;
   let runGeneration = 0;
+
+  async function syncServerProxy(xrayRunning: boolean): Promise<void> {
+    if (xrayRunning && state.routeServerTraffic) {
+      await serverProxy.enable({
+        proxyUrl: `http://127.0.0.1:${state.httpPort}`,
+        noProxyEntries: parseBypassDomains(state.bypassDomains),
+      });
+    } else {
+      await serverProxy.disable();
+    }
+  }
 
   async function startSelectedNode(): Promise<void> {
     const node = getSelectedNode();
@@ -201,7 +242,13 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
       await run;
       if (gen !== runGeneration) {
         await xray.stop();
+        await serverProxy.disable();
+        return;
       }
+      await syncServerProxy(true);
+    } catch (error: unknown) {
+      await serverProxy.disable();
+      throw error;
     } finally {
       if (startingPromise === run) {
         startingPromise = null;
@@ -241,7 +288,7 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
       { name: "HTTP_PROXY", value: proxyUrl, reason },
       { name: "HTTPS_PROXY", value: proxyUrl, reason },
       { name: "ALL_PROXY", value: proxyUrl, reason },
-      { name: "NO_PROXY", value: DEFAULT_NO_PROXY, reason },
+      { name: "NO_PROXY", value: buildNoProxyValue(state.bypassDomains), reason },
     ];
   });
 
@@ -317,6 +364,7 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
     async disconnect() {
       runGeneration += 1;
       state.enabled = false;
+      await serverProxy.disable();
       await xray.stop();
       await saveState();
       return buildStateView();
@@ -339,6 +387,7 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
     async clearSubscription() {
       runGeneration += 1;
       state.enabled = false;
+      await serverProxy.disable();
       await xray.stop();
       state = {
         ...DEFAULT_PERSISTED_STATE,
@@ -346,6 +395,20 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
         socksPort: state.socksPort,
       };
       await saveState();
+      return buildStateView();
+    },
+
+    async updateRouting({ routeServerTraffic, bypassDomains }) {
+      if (typeof routeServerTraffic === "boolean") {
+        state.routeServerTraffic = routeServerTraffic;
+      }
+      if (typeof bypassDomains === "string") {
+        state.bypassDomains = parseBypassDomains(bypassDomains).join(", ");
+      }
+      await saveState();
+
+      const status = await xray.getStatus();
+      await syncServerProxy(status.running);
       return buildStateView();
     },
   });
@@ -360,6 +423,7 @@ export default async function vpnProxyPlugin(bb: BbPluginApi): Promise<void> {
   }
 
   bb.onDispose(async () => {
+    await serverProxy.dispose();
     await xray.stop();
   });
 }
