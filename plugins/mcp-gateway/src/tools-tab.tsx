@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/settings-section";
 import { Switch } from "@/components/ui/switch";
 import type { rpcContract } from "./server.js";
+import { isRussianLocale, pluralRu, tr } from "./i18n.js";
 
 type Contract = typeof rpcContract;
 type ToolList = StandardSchemaV1InferOutput<Contract["tools.list"]["output"]>;
@@ -56,7 +57,10 @@ function ToolRow({
         )}
       </div>
       <Switch
-        aria-label={`${tool.tool} on for agents`}
+        aria-label={tr(
+          `${tool.tool} on for agents`,
+          `${tool.tool} включён для агентов`,
+        )}
         checked={tool.enabled}
         disabled={pending}
         onCheckedChange={onSwitch}
@@ -103,18 +107,21 @@ export function ToolsTab({
 
   if (listing === null) {
     return (
-      <SettingsList label="Tools">
-        <SettingsListMessage>Loading the tools…</SettingsListMessage>
+      <SettingsList label={tr("Tools", "Инструменты")}>
+        <SettingsListMessage>
+          {tr("Loading the tools…", "Загрузка инструментов…")}
+        </SettingsListMessage>
       </SettingsList>
     );
   }
   if (listing.tools.length === 0) {
     return (
-      <SettingsList label="Tools">
+      <SettingsList label={tr("Tools", "Инструменты")}>
         <SettingsListMessage
           tone={listing.failed.length > 0 ? "error" : "muted"}
         >
-          {listing.failed[0]?.error ?? "This server offers no tools."}
+          {listing.failed[0]?.error ??
+            tr("This server offers no tools.", "Этот сервер не предоставляет инструментов.")}
         </SettingsListMessage>
       </SettingsList>
     );
@@ -122,9 +129,14 @@ export function ToolsTab({
   const truncated = !showAll && listing.tools.length > TRUNCATE_ABOVE;
   const shown = truncated ? listing.tools.slice(0, TOOLS_SHOWN) : listing.tools;
   const off = listing.tools.filter((tool) => !tool.enabled).length;
+  const totalToolsText = isRussianLocale()
+    ? `${listing.tools.length} ${pluralRu(listing.tools.length, "инструмент", "инструмента", "инструментов")}`
+    : listing.tools.length === 1
+      ? "1 tool"
+      : `${listing.tools.length} tools`;
   return (
     <div className="flex flex-col gap-3">
-      <SettingsList label="Tools">
+      <SettingsList label={tr("Tools", "Инструменты")}>
         {shown.map((tool) => (
           <ToolRow
             key={tool.name}
@@ -141,18 +153,24 @@ export function ToolsTab({
       )}
       <p className="text-xs text-muted-foreground">
         {truncated
-          ? `${TOOLS_SHOWN} of ${listing.tools.length} tools. `
-          : `${listing.tools.length === 1 ? "1 tool" : `${listing.tools.length} tools`}${off === 0 ? "" : `, ${off} off`}. `}
+          ? tr(
+              `${TOOLS_SHOWN} of ${listing.tools.length} tools. `,
+              `${TOOLS_SHOWN} из ${listing.tools.length} инструментов. `,
+            )
+          : `${totalToolsText}${off === 0 ? "" : tr(`, ${off} off`, `, выкл: ${off}`)}. `}
         {truncated ? (
           <button
             type="button"
             className="font-medium text-foreground underline underline-offset-2"
             onClick={() => setShowAll(true)}
           >
-            Show all
+            {tr("Show all", "Показать все")}
           </button>
         ) : (
-          "A tool that is off is hidden from every agent."
+          tr(
+            "A tool that is off is hidden from every agent.",
+            "Выключенный инструмент скрыт от всех агентов.",
+          )
         )}
       </p>
     </div>

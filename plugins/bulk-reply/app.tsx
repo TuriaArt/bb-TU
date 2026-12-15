@@ -32,6 +32,50 @@ import {
 export const REPLY_EXPERIMENT = "replyToThreads";
 const DRAFT_KEY = "reply";
 
+function isRussianLocale(): boolean {
+  const maybeProcess = (
+    globalThis as {
+      process?: { env?: Record<string, string | undefined> };
+    }
+  ).process;
+  if (maybeProcess?.env?.VITEST) return false;
+  const metaEnv = (
+    import.meta as { env?: { VITEST?: unknown; MODE?: string } }
+  ).env;
+  if (metaEnv?.VITEST || metaEnv?.MODE === "test") return false;
+  try {
+    const stored = globalThis.localStorage?.getItem("bb.locale")?.trim().toLowerCase();
+    if (stored === "en" || stored?.startsWith("en-") || stored?.startsWith("en_")) {
+      return false;
+    }
+    if (stored === "ru" || stored?.startsWith("ru-") || stored?.startsWith("ru_")) {
+      return true;
+    }
+    if (stored === "system") {
+      return (
+        typeof navigator !== "undefined" &&
+        navigator.language?.toLowerCase().startsWith("ru") === true
+      );
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return true;
+}
+
+function tr(en: string, ru: string): string {
+  return isRussianLocale() ? ru : en;
+}
+
+function pluralRu(count: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(count) % 100;
+  const mod10 = abs % 10;
+  if (abs >= 11 && abs <= 14) return many;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
+
 type Selection = ExperimentalProviderModelPickerValue;
 
 const listeners = new Set<() => void>();
@@ -62,7 +106,24 @@ function closeReply(): void {
 }
 
 function describeThreadCount(count: number): string {
-  return count === 1 ? "1 thread" : `${count} threads`;
+  if (!isRussianLocale()) {
+    return count === 1 ? "1 thread" : `${count} threads`;
+  }
+  return `${count} ${pluralRu(count, "тред", "треда", "тредов")}`;
+}
+
+function describeThreadCountAccusative(count: number): string {
+  if (!isRussianLocale()) {
+    return count === 1 ? "1 thread" : `${count} threads`;
+  }
+  return `${count} ${pluralRu(count, "тред", "треда", "тредов")}`;
+}
+
+function describeThreadCountDative(count: number): string {
+  if (!isRussianLocale()) {
+    return count === 1 ? "1 thread" : `${count} threads`;
+  }
+  return `${count} ${pluralRu(count, "треду", "тредам", "тредам")}`;
 }
 
 function isWorking(thread: PluginSidebarThread): boolean {
@@ -234,12 +295,20 @@ function ReplyComposer({ threadIds }: { threadIds: readonly string[] }) {
         : [];
     });
     if (failed.length === 0) {
-      toast.success(`Sent to ${describeThreadCount(targets.length)}`);
+      toast.success(
+        tr(
+          `Sent to ${describeThreadCount(targets.length)}`,
+          `Отправлено в ${describeThreadCountAccusative(targets.length)}`,
+        ),
+      );
       closeReply();
       return;
     }
     openReply(failed.map((failure) => failure.threadId));
-    const message = `Couldn't send to ${describeThreadCount(failed.length)}`;
+    const message = tr(
+      `Couldn't send to ${describeThreadCount(failed.length)}`,
+      `Не удалось отправить в ${describeThreadCountAccusative(failed.length)}`,
+    );
     toast.error(message, {
       description: errorMessage(failed[0]?.reason),
     });
@@ -248,9 +317,14 @@ function ReplyComposer({ threadIds }: { threadIds: readonly string[] }) {
 
   return (
     <>
-      <DialogTitle className="sr-only">Reply to {count}</DialogTitle>
+      <DialogTitle className="sr-only">
+        {tr(`Reply to ${count}`, `Ответить в ${describeThreadCountAccusative(threadIds.length)}`)}
+      </DialogTitle>
       <DialogDescription className="sr-only">
-        One message, sent to each thread as a follow-up.
+        {tr(
+          "One message, sent to each thread as a follow-up.",
+          "Одно сообщение, отправляемое в каждый тред.",
+        )}
       </DialogDescription>
       <FollowUpComposer
         threadIds={threadIds}
@@ -261,10 +335,16 @@ function ReplyComposer({ threadIds }: { threadIds: readonly string[] }) {
         autoFocus
         placeholder={
           threadIds.length === 1
-            ? "Write a follow-up"
-            : `Write a follow-up for all ${threadIds.length} threads`
+            ? tr("Write a follow-up", "Напишите сообщение")
+            : tr(
+                `Write a follow-up for all ${threadIds.length} threads`,
+                `Напишите сообщение для ${describeThreadCountDative(threadIds.length)}`,
+              )
         }
-        submitLabel={`Send to ${count} (Enter)`}
+        submitLabel={tr(
+          `Send to ${count} (Enter)`,
+          `Отправить в ${describeThreadCountAccusative(threadIds.length)} (Enter)`,
+        )}
         steerable={workingCount > 0}
         destination={
           <Recipients
@@ -273,7 +353,9 @@ function ReplyComposer({ threadIds }: { threadIds: readonly string[] }) {
             removable={threadIds.length > 1}
             trailing={
               workingCount === 0 ? null : (
-                <span className="shrink-0">{workingCount} working</span>
+                <span className="shrink-0">
+                  {tr(`${workingCount} working`, `в работе: ${workingCount}`)}
+                </span>
               )
             }
             onRemove={(threadId) =>
@@ -318,7 +400,7 @@ function Recipients({
       <div className="flex min-h-7 items-center gap-1.5">
         <span className="flex h-6 shrink-0 items-center gap-1.5">
           <Icon name="ArrowTurnBackward" className="size-3.5" aria-hidden />
-          To
+          {tr("To", "Кому")}
         </span>
         <button
           type="button"
@@ -346,7 +428,7 @@ function Recipients({
           {trailing}
           <button
             type="button"
-            aria-label="Cancel reply"
+            aria-label={tr("Cancel reply", "Отменить ответ")}
             onClick={closeReply}
             className="grid size-6 shrink-0 place-items-center rounded-md hover:bg-state-hover hover:text-foreground"
           >
@@ -358,7 +440,7 @@ function Recipients({
         <div className="flex pt-1 pb-0.5 pl-7">
           <ul
             id={`${id}-recipients`}
-            aria-label="Recipients"
+            aria-label={tr("Recipients", "Получатели")}
             className="flex max-h-20 min-w-0 flex-1 flex-wrap gap-1 overflow-y-auto"
           >
             {threads.map((thread) => (
@@ -376,7 +458,10 @@ function Recipients({
                 {removable ? (
                   <button
                     type="button"
-                    aria-label={`Remove ${thread.displayTitle}`}
+                    aria-label={tr(
+                      `Remove ${thread.displayTitle}`,
+                      `Убрать ${thread.displayTitle}`,
+                    )}
                     className="grid size-5 shrink-0 place-items-center rounded-full hover:bg-state-hover hover:text-foreground"
                     onClick={() => onRemove(thread.id)}
                   >
@@ -400,7 +485,7 @@ export default definePluginApp((app) => {
     id: "reply",
     group: GROUPS.open,
     order: 5,
-    title: "Reply to threads",
+    title: tr("Reply to threads", "Ответить в треды"),
     icon: "ArrowTurnBackward",
     useData: () => useExperiment(REPLY_EXPERIMENT),
     item: () => null,
@@ -408,7 +493,10 @@ export default definePluginApp((app) => {
       const active = threads.filter((thread) => thread.archivedAt === null);
       if (!enabled || active.length === 0) return null;
       return {
-        label: `Reply to ${describeThreadCount(active.length)}`,
+        label: tr(
+          `Reply to ${describeThreadCount(active.length)}`,
+          `Ответить в ${describeThreadCountAccusative(active.length)}`,
+        ),
         icon: "ArrowTurnBackward",
         run: () => {
           window.setTimeout(

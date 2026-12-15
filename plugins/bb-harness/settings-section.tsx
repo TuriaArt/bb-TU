@@ -23,6 +23,7 @@ import {
   SettingsListMessage,
 } from "@bb/shared-ui/settings-section";
 import { EXPERIMENT_KEY } from "./src/declaration.js";
+import { isRussianLocale, pluralRu, tr } from "./i18n.js";
 import {
   signInsRpcContract,
   type SignIn,
@@ -51,18 +52,24 @@ function errorText(error: unknown): string {
 
 function describeSignIn(signIn: SignIn | null): string {
   if (signIn === null) {
-    return "Not signed in";
+    return tr("Not signed in", "Вход не выполнен");
   }
   const how =
     signIn.kind === "key"
-      ? "Signed in with an API key"
+      ? tr("Signed in with an API key", "Вход по API-ключу")
       : signIn.subscription
-        ? "Signed in with a subscription"
-        : "Signed in";
+        ? tr("Signed in with a subscription", "Вход по подписке")
+        : tr("Signed in", "Вход выполнен");
   if (signIn.models === 0) {
-    return `${how}, but this provider offers no models for that kind of sign-in`;
+    return tr(
+      `${how}, but this provider offers no models for that kind of sign-in`,
+      `${how}, но этот провайдер не предоставляет моделей для такого способа входа`,
+    );
   }
-  return `${how}, ${signIn.models} ${signIn.models === 1 ? "model" : "models"}`;
+  if (!isRussianLocale()) {
+    return `${how}, ${signIn.models} ${signIn.models === 1 ? "model" : "models"}`;
+  }
+  return `${how}, ${signIn.models} ${pluralRu(signIn.models, "модель", "модели", "моделей")}`;
 }
 
 function Working({ children }: { children: string }) {
@@ -128,7 +135,7 @@ function PromptForm({
           aria-label={prompt.message}
         />
         <Button type="submit" variant="outline" disabled={busy || empty}>
-          Continue
+          {tr("Continue", "Продолжить")}
         </Button>
       </div>
     </form>
@@ -267,14 +274,14 @@ function SignInAttempt({
     return (
       <div className="space-y-2 pt-2">
         <p role="alert" className="text-xs text-destructive-text">
-          {startError ?? step?.error ?? "The sign-in did not finish."}
+          {startError ?? step?.error ?? tr("The sign-in did not finish.", "Вход не был завершён.")}
         </p>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            Try again
+            {tr("Try again", "Повторить")}
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            Close
+            {tr("Close", "Закрыть")}
           </Button>
         </div>
       </div>
@@ -283,7 +290,7 @@ function SignInAttempt({
   if (step === null) {
     return (
       <div className="pt-2">
-        <Working>Starting the sign-in…</Working>
+        <Working>{tr("Starting the sign-in…", "Начинаем вход…")}</Working>
       </div>
     );
   }
@@ -293,7 +300,10 @@ function SignInAttempt({
         <div className="space-y-2">
           <Button type="button" size="sm" asChild>
             <UrlLink href={step.authUrl.url} target="_blank" rel="noreferrer">
-              Open the {provider.name} sign-in page
+              {tr(
+                `Open the ${provider.name} sign-in page`,
+                `Открыть страницу входа ${provider.name}`,
+              )}
               <Icon name="ExternalLink" className="size-3.5" />
             </UrlLink>
           </Button>
@@ -307,7 +317,7 @@ function SignInAttempt({
       {step.deviceCode === null ? null : (
         <div className="space-y-1.5">
           <p className="text-xs text-muted-foreground">
-            Enter this code at{" "}
+            {tr("Enter this code at", "Введите этот код на странице")}{" "}
             <UrlLink
               href={step.deviceCode.verificationUri}
               target="_blank"
@@ -318,7 +328,7 @@ function SignInAttempt({
             </UrlLink>
           </p>
           <p
-            aria-label="Sign-in code"
+            aria-label={tr("Sign-in code", "Код входа")}
             className="font-mono text-base font-semibold tracking-widest"
           >
             {step.deviceCode.userCode}
@@ -351,11 +361,12 @@ function SignInAttempt({
       )}
       {step.prompt === null || step.progress !== null ? (
         <Working>
-          {step.progress ?? "Waiting for the sign-in to finish…"}
+          {step.progress ??
+            tr("Waiting for the sign-in to finish…", "Ожидание завершения входа…")}
         </Working>
       ) : null}
       <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-        Cancel
+        {tr("Cancel", "Отмена")}
       </Button>
     </div>
   );
@@ -411,22 +422,25 @@ function KeyForm({
           type="password"
           autoComplete="off"
           spellCheck={false}
-          placeholder="API key"
-          aria-label={`${provider.name} API key`}
+          placeholder={tr("API key", "API-ключ")}
+          aria-label={tr(`${provider.name} API key`, `API-ключ ${provider.name}`)}
         />
         <Button
           type="submit"
           variant="outline"
           disabled={busy || key.trim() === ""}
         >
-          Save
+          {tr("Save", "Сохранить")}
         </Button>
         <Button type="button" variant="ghost" onClick={onClose}>
-          Cancel
+          {tr("Cancel", "Отмена")}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        The key is kept sealed on this bb server and is not shown again.
+        {tr(
+          "The key is kept sealed on this bb server and is not shown again.",
+          "Ключ хранится на этом сервере bb в зашифрованном виде и больше не отображается.",
+        )}
       </p>
       {error === null ? null : (
         <p role="alert" className="text-xs text-destructive-text">
@@ -477,14 +491,14 @@ function RenameForm({
           onChange={(event) => setLabel(event.target.value)}
           maxLength={80}
           autoComplete="off"
-          aria-label={`Name of ${account.label}`}
-          placeholder="Work, Personal…"
+          aria-label={tr(`Name of ${account.label}`, `Название для ${account.label}`)}
+          placeholder={tr("Work, Personal…", "Рабочий, личный…")}
         />
         <Button type="submit" variant="outline" disabled={busy}>
-          Save
+          {tr("Save", "Сохранить")}
         </Button>
         <Button type="button" variant="ghost" onClick={onClose}>
-          Cancel
+          {tr("Cancel", "Отмена")}
         </Button>
       </div>
       {error === null ? null : (
@@ -516,12 +530,15 @@ function MethodButtons({
           size="sm"
           aria-label={
             adding
-              ? `Sign in to another ${provider.name} account`
-              : `Sign in to ${provider.name}`
+              ? tr(
+                  `Sign in to another ${provider.name} account`,
+                  `Войти в другой аккаунт ${provider.name}`,
+                )
+              : tr(`Sign in to ${provider.name}`, `Войти в ${provider.name}`)
           }
           onClick={() => onPick("subscription")}
         >
-          Sign in
+          {tr("Sign in", "Войти")}
         </Button>
       ) : null}
       {offers("key") ? (
@@ -531,12 +548,18 @@ function MethodButtons({
           size="sm"
           aria-label={
             adding
-              ? `Add an API key for ${provider.name}`
-              : `Use an API key for ${provider.name}`
+              ? tr(
+                  `Add an API key for ${provider.name}`,
+                  `Добавить API-ключ для ${provider.name}`,
+                )
+              : tr(
+                  `Use an API key for ${provider.name}`,
+                  `Использовать API-ключ для ${provider.name}`,
+                )
           }
           onClick={() => onPick("key")}
         >
-          Use an API key
+          {tr("Use an API key", "Ввести API-ключ")}
         </Button>
       ) : null}
     </div>
@@ -625,7 +648,10 @@ function AccountMenu({
           size="icon"
           disabled={busy}
           className="size-8 shrink-0 text-muted-foreground data-[state=open]:bg-state-active data-[state=open]:text-foreground"
-          aria-label={`Actions for ${account.label}`}
+          aria-label={tr(
+            `Actions for ${account.label}`,
+            `Действия для ${account.label}`,
+          )}
         >
           <Icon name="MoreHorizontal" />
         </Button>
@@ -633,16 +659,18 @@ function AccountMenu({
       <DropdownMenuContent align="end" mobileTitle={account.label}>
         {account.isDefault ? null : (
           <DropdownMenuItem onSelect={onMakeDefault}>
-            Make default
+            {tr("Make default", "Сделать основным")}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onRename}>
+          {tr("Rename", "Переименовать")}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignInAgain}>
-          Sign in again
+          {tr("Sign in again", "Войти снова")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onSignOut}>
-          Sign out
+          {tr("Sign out", "Выйти")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -699,10 +727,10 @@ function AccountRow({
       type="button"
       variant="outline"
       size="sm"
-      aria-label={`Sign in to ${named} again`}
+      aria-label={tr(`Sign in to ${named} again`, `Войти в ${named} снова`)}
       onClick={signInAgain}
     >
-      Sign in again
+      {tr("Sign in again", "Войти снова")}
     </Button>
   ) : null;
   const signOut = (
@@ -712,7 +740,7 @@ function AccountRow({
       size="sm"
       onClick={() => show("sign-out")}
     >
-      Sign out
+      {tr("Sign out", "Выйти")}
     </Button>
   );
   const control =
@@ -732,10 +760,10 @@ function AccountRow({
             )
           }
         >
-          Sign out of {named}
+          {tr(`Sign out of ${named}`, `Выйти из ${named}`)}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={close}>
-          Keep
+          {tr("Keep", "Оставить")}
         </Button>
       </div>
     ) : mine !== null ? undefined : several ? (
@@ -768,22 +796,31 @@ function AccountRow({
   const description =
     mine === "sign-out"
       ? next === undefined
-        ? "Threads that use its models will say so and wait until someone signs in again."
-        : `Threads that use this account switch to ${next.label}.`
+        ? tr(
+            "Threads that use its models will say so and wait until someone signs in again.",
+            "Треды, использующие его модели, сообщат об этом и будут ждать повторного входа.",
+          )
+        : tr(
+            `Threads that use this account switch to ${next.label}.`,
+            `Треды, использующие этот аккаунт, переключатся на ${next.label}.`,
+          )
       : ranOut
         ? undefined
         : describeSignIn(account);
   const shownError =
     error ??
     (ranOut && mine !== "sign-out"
-      ? `The sign-in has run out. Sign in again to use ${several ? "this account" : "its models"}.`
+      ? tr(
+          `The sign-in has run out. Sign in again to use ${several ? "this account" : "its models"}.`,
+          `Сессия входа истекла. Войдите снова, чтобы использовать ${several ? "этот аккаунт" : "его модели"}.`,
+        )
       : null);
   return (
     <SettingsListItem
       title={named}
       meta={
         several
-          ? [provider.name, account.isDefault ? "Default" : null]
+          ? [provider.name, account.isDefault ? tr("Default", "Основной") : null]
           : undefined
       }
       description={description}
@@ -838,13 +875,13 @@ function AddingRow({
     setOpen({ provider: provider.id, adding: true, what: kind });
   return (
     <SettingsListItem
-      title={`New ${provider.name} account`}
+      title={tr(`New ${provider.name} account`, `Новый аккаунт ${provider.name}`)}
       control={
         mine === "add" ? (
           <div className="flex gap-2">
             <MethodButtons provider={provider} adding onPick={pick} />
             <Button type="button" variant="ghost" size="sm" onClick={close}>
-              Cancel
+              {tr("Cancel", "Отмена")}
             </Button>
           </div>
         ) : undefined
@@ -890,11 +927,16 @@ function AddAccount({
             className="-ml-3 text-muted-foreground"
           >
             <Icon name="Plus" className="size-3.5" />
-            Add another account
+            {tr("Add another account", "Добавить ещё аккаунт")}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" mobileTitle="Add an account to">
-          <DropdownMenuLabel>Add an account to</DropdownMenuLabel>
+        <DropdownMenuContent
+          align="start"
+          mobileTitle={tr("Add an account to", "Добавить аккаунт в")}
+        >
+          <DropdownMenuLabel>
+            {tr("Add an account to", "Добавить аккаунт в")}
+          </DropdownMenuLabel>
           {providers.map((provider) => (
             <DropdownMenuItem key={provider.id} onSelect={() => open(provider)}>
               {provider.name}
@@ -932,7 +974,7 @@ function ProviderRows({
     return (
       <SettingsListItem
         title={provider.name}
-        description="Not signed in"
+        description={tr("Not signed in", "Вход не выполнен")}
         control={
           mine === null ? (
             <MethodButtons provider={provider} adding={false} onPick={pick} />
@@ -979,8 +1021,10 @@ export function ModelSignIns() {
   if (!useExperiment(EXPERIMENT_KEY)) {
     return (
       <SettingsListMessage>
-        bb harness is an early adopter feature and is turned off. Turn on bb
-        harness under Settings, Experiments to sign in and use it.
+        {tr(
+          "bb harness is an early adopter feature and is turned off. Turn on bb harness under Settings, Experiments to sign in and use it.",
+          "bb harness — экспериментальная функция, и сейчас она выключена. Включите bb harness в разделе Настройки → Эксперименты, чтобы войти и использовать его.",
+        )}
       </SettingsListMessage>
     );
   }
@@ -1005,8 +1049,11 @@ function SignIns() {
     return (
       <SettingsListMessage tone={list.error === null ? "muted" : "error"}>
         {list.error === null
-          ? "Loading…"
-          : `The sign-ins could not be read: ${list.error.message}`}
+          ? tr("Loading…", "Загрузка…")
+          : tr(
+              `The sign-ins could not be read: ${list.error.message}`,
+              `Не удалось загрузить подключения: ${list.error.message}`,
+            )}
       </SettingsListMessage>
     );
   }
@@ -1032,11 +1079,13 @@ function SignIns() {
     <div className="space-y-6">
       {signedIn.length === 0 ? (
         <SettingsListMessage>
-          Not signed in to any model provider yet, so bb harness has no model to
-          use. Sign in to one below.
+          {tr(
+            "Not signed in to any model provider yet, so bb harness has no model to use. Sign in to one below.",
+            "Вы ещё не вошли ни в один провайдер моделей, поэтому у bb harness нет доступных моделей. Войдите ниже.",
+          )}
         </SettingsListMessage>
       ) : (
-        <SettingsList title="Signed in">
+        <SettingsList title={tr("Signed in", "Подключено")}>
           {signedIn.map(row)}
           {addable.length === 0 || open?.adding === true ? null : (
             <AddAccount providers={addable} setOpen={setOpen} />
@@ -1044,7 +1093,9 @@ function SignIns() {
         </SettingsList>
       )}
       <div className="space-y-2">
-        <SettingsList title="Model providers">{shown.map(row)}</SettingsList>
+        <SettingsList title={tr("Model providers", "Провайдеры моделей")}>
+          {shown.map(row)}
+        </SettingsList>
         {hidden > 0 || all ? (
           <Button
             type="button"
@@ -1053,7 +1104,9 @@ function SignIns() {
             className="text-muted-foreground"
             onClick={() => setAll((value) => !value)}
           >
-            {all ? "Show fewer" : `Show ${hidden} more`}
+            {all
+              ? tr("Show fewer", "Свернуть")
+              : tr(`Show ${hidden} more`, `Показать ещё ${hidden}`)}
           </Button>
         ) : null}
       </div>

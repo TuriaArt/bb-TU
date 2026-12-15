@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import type { rpcContract } from "./server.js";
 import { signInEvent } from "./settings-text.js";
 import { signInCardPayloadSchema } from "./sign-in-card.js";
+import { tr } from "./i18n.js";
 
 type Contract = typeof rpcContract;
 
@@ -93,13 +94,16 @@ export function SignInCard({
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          This sign-in request is invalid.
+          {tr(
+            "This sign-in request is invalid.",
+            "Этот запрос на вход некорректен.",
+          )}
         </p>
         <Button
           variant="outline"
           onClick={() => void cancel().catch(() => undefined)}
         >
-          Dismiss
+          {tr("Dismiss", "Закрыть")}
         </Button>
       </div>
     );
@@ -145,8 +149,11 @@ export function SignInCard({
     phase === "starting" || phase === "finishing" || phase === "done";
   const title =
     payload.need === "more_access"
-      ? `${payload.name} needs more access`
-      : `Sign in to ${payload.name}`;
+      ? tr(
+          `${payload.name} needs more access`,
+          `${payload.name} требует больше прав`,
+        )
+      : tr(`Sign in to ${payload.name}`, `Войти в ${payload.name}`);
 
   return (
     <div className="space-y-3 text-sm">
@@ -161,13 +168,21 @@ export function SignInCard({
         <p className="font-medium text-foreground">{title}</p>
         <p className="text-muted-foreground">
           {payload.reason === null ? "" : `${payload.reason} `}
-          bb keeps the token; the agent never sees it.
+          {tr(
+            "bb keeps the token; the agent never sees it.",
+            "bb хранит токен у себя; агент его никогда не видит.",
+          )}
         </p>
       </div>
 
       {waiting ? (
         <div className="space-y-2 text-xs text-muted-foreground">
-          <p>Finish signing in in the tab that opened.</p>
+          <p>
+            {tr(
+              "Finish signing in in the tab that opened.",
+              "Завершите вход в открывшейся вкладке.",
+            )}
+          </p>
           <p>
             <a
               className="text-foreground underline underline-offset-2"
@@ -175,7 +190,7 @@ export function SignInCard({
               target="_blank"
               rel="noreferrer"
             >
-              Open the sign-in page again
+              {tr("Open the sign-in page again", "Открыть страницу входа снова")}
             </a>
             {" · "}
             <button
@@ -183,7 +198,7 @@ export function SignInCard({
               className="underline underline-offset-2"
               onClick={() => setPasting((value) => !value)}
             >
-              It did not come back to bb
+              {tr("It did not come back to bb", "Не вернулось в bb")}
             </button>
           </p>
           {pasting ? (
@@ -196,7 +211,10 @@ export function SignInCard({
             >
               <div className="min-w-0 flex-1 space-y-1.5">
                 <Label htmlFor={`mcp-sign-in-pasted-${interaction.id}`}>
-                  Paste the address the browser ended on
+                  {tr(
+                    "Paste the address the browser ended on",
+                    "Вставьте адрес, на котором остановился браузер",
+                  )}
                 </Label>
                 <Input
                   id={`mcp-sign-in-pasted-${interaction.id}`}
@@ -212,7 +230,9 @@ export function SignInCard({
                 size="sm"
                 disabled={phase === "finishing" || pasted.trim() === ""}
               >
-                {phase === "finishing" ? "Finishing…" : "Finish"}
+                {phase === "finishing"
+                  ? tr("Finishing…", "Завершение…")
+                  : tr("Finish", "Завершить")}
               </Button>
             </form>
           ) : null}
@@ -227,7 +247,10 @@ export function SignInCard({
             className="text-foreground underline underline-offset-2"
             onClick={() => navigate.experimental_toSettings()}
           >
-            Use your own OAuth app in Settings
+            {tr(
+              "Use your own OAuth app in Settings",
+              "Использовать своё OAuth-приложение в Настройках",
+            )}
           </button>
         </div>
       )}
@@ -246,7 +269,7 @@ export function SignInCard({
           disabled={phase === "done"}
           onClick={() => void cancel().catch(() => undefined)}
         >
-          Not now
+          {tr("Not now", "Не сейчас")}
         </Button>
         <Button
           type="button"
@@ -255,14 +278,14 @@ export function SignInCard({
           onClick={() => void start()}
         >
           {phase === "starting"
-            ? "Opening…"
+            ? tr("Opening…", "Открытие…")
             : phase === "done"
-              ? "Signed in"
+              ? tr("Signed in", "Вход выполнен")
               : waiting
-                ? "Start again"
+                ? tr("Start again", "Начать заново")
                 : payload.need === "more_access"
-                  ? "Sign in again"
-                  : `Sign in to ${payload.name}`}
+                  ? tr("Sign in again", "Войти снова")
+                  : tr(`Sign in to ${payload.name}`, `Войти в ${payload.name}`)}
           <Icon name="ExternalLink" className="size-3.5" />
         </Button>
       </div>

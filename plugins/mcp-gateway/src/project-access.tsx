@@ -20,6 +20,7 @@ import {
 import { overrideLabel } from "./access-text.js";
 import type { ProjectName } from "./access-text.js";
 import { Avatar } from "./avatar.js";
+import { tr } from "./i18n.js";
 import type { rpcContract } from "./server.js";
 
 type Contract = typeof rpcContract;
@@ -59,7 +60,10 @@ function ProjectSwitch({
       }}
     >
       <SelectTrigger
-        aria-label={`${entry.name} in ${projectName}`}
+        aria-label={tr(
+          `${entry.name} in ${projectName}`,
+          `${entry.name} в ${projectName}`,
+        )}
         className="h-8 w-36"
       >
         <SelectValue />
@@ -68,8 +72,8 @@ function ProjectSwitch({
         <SelectItem value="default">
           {overrideLabel(null, entry.enabled)}
         </SelectItem>
-        <SelectItem value="on">On</SelectItem>
-        <SelectItem value="off">Off</SelectItem>
+        <SelectItem value="on">{tr("On", "Вкл")}</SelectItem>
+        <SelectItem value="off">{tr("Off", "Выкл")}</SelectItem>
       </SelectContent>
     </Select>
   );
@@ -164,7 +168,9 @@ export function ProjectAccessView({
           {entry.name}
         </p>
         {entry.homeProjectId === null ? null : (
-          <p className="text-xs text-muted-foreground">This project only</p>
+          <p className="text-xs text-muted-foreground">
+            {tr("This project only", "Только этот проект")}
+          </p>
         )}
       </div>
       <ProjectSwitch
@@ -187,12 +193,14 @@ export function ProjectAccessView({
           onClick={onBack}
         >
           <Icon name="ArrowLeft" className="size-3.5" />
-          Connections
+          {tr("Connections", "Подключения")}
         </Button>
       </div>
       {projects.length === 0 || projectId === null ? (
-        <SettingsList label="Projects">
-          <SettingsListMessage>No projects yet.</SettingsListMessage>
+        <SettingsList label={tr("Projects", "Проекты")}>
+          <SettingsListMessage>
+            {tr("No projects yet.", "Проектов пока нет.")}
+          </SettingsListMessage>
         </SettingsList>
       ) : (
         <>
@@ -200,13 +208,16 @@ export function ProjectAccessView({
             <div className="flex items-center gap-1">
               <h3 className="text-base font-semibold text-foreground">
                 <span className="sr-only">
-                  MCP in {project?.name ?? "this project"}
+                  {tr(
+                    `MCP in ${project?.name ?? "this project"}`,
+                    `MCP в ${project?.name ?? "этом проекте"}`,
+                  )}
                 </span>
-                <span aria-hidden>MCP in</span>
+                <span aria-hidden>{tr("MCP in", "MCP в")}</span>
               </h3>
               <Select value={projectId} onValueChange={setProjectId}>
                 <SelectTrigger
-                  aria-label="Project"
+                  aria-label={tr("Project", "Проект")}
                   className="h-8 w-auto gap-1.5 border-transparent px-1.5 text-base font-semibold shadow-none hover:bg-state-hover data-[state=open]:bg-state-hover"
                 >
                   <SelectValue />
@@ -221,21 +232,31 @@ export function ProjectAccessView({
               </Select>
             </div>
             <p className="text-sm text-muted-foreground">
-              Which connections agents can use in this project. A thread can
-              still switch one off for itself.
+              {tr(
+                "Which connections agents can use in this project. A thread can still switch one off for itself.",
+                "Какие подключения агенты могут использовать в этом проекте. Тред всё равно может отключить любое из них для себя.",
+              )}
             </p>
           </div>
           {shown === null || shown.length === 0 ? (
-            <SettingsList label={`Connections in ${project?.name ?? ""}`}>
+            <SettingsList
+              label={tr(
+                `Connections in ${project?.name ?? ""}`,
+                `Подключения в ${project?.name ?? ""}`,
+              )}
+            >
               <SettingsListMessage>
                 {shown === null
-                  ? (error ?? "Loading the connections…")
-                  : "No connections yet."}
+                  ? (error ?? tr("Loading the connections…", "Загрузка подключений…"))
+                  : tr("No connections yet.", "Подключений пока нет.")}
               </SettingsListMessage>
             </SettingsList>
           ) : (
             <ul
-              aria-label={`Connections in ${project?.name ?? ""}`}
+              aria-label={tr(
+                `Connections in ${project?.name ?? ""}`,
+                `Подключения в ${project?.name ?? ""}`,
+              )}
               className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card"
             >
               {[...shared, ...own].map(row)}
@@ -252,7 +273,10 @@ export function ProjectAccessView({
               className="text-sm font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
               onClick={() => onAddForProject(projectId)}
             >
-              Add a connection for this project only
+              {tr(
+                "Add a connection for this project only",
+                "Добавить подключение только для этого проекта",
+              )}
             </button>
           </div>
         </>

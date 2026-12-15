@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { rpcContract } from "./server.js";
 import { signInEvent, signInLabel } from "./settings-text.js";
+import { tr } from "./i18n.js";
 
 type Contract = typeof rpcContract;
 type Connection = StandardSchemaV1InferOutput<
@@ -144,10 +145,13 @@ export function SignInRow({
   return (
     <div className="border-b border-border py-3 text-sm last:border-b-0">
       <div className="grid grid-cols-[9rem_minmax(0,1fr)_auto] items-center gap-3">
-        <span className="text-muted-foreground">Sign-in</span>
+        <span className="text-muted-foreground">{tr("Sign-in", "Вход")}</span>
         <span className="min-w-0 break-words text-foreground">
           {phase.kind === "waiting" || phase.kind === "finishing"
-            ? "Finish signing in in the tab that opened."
+            ? tr(
+                "Finish signing in in the tab that opened.",
+                "Завершите вход в открывшейся вкладке.",
+              )
             : signInLabel(signIn, needsSignIn)}
         </span>
         <div className="flex items-center gap-2">
@@ -162,7 +166,7 @@ export function SignInRow({
                 setPasting(false);
               }}
             >
-              Cancel
+              {tr("Cancel", "Отмена")}
             </Button>
           ) : (
             <>
@@ -174,10 +178,10 @@ export function SignInRow({
                   onClick={() => void start()}
                 >
                   {phase.kind === "starting"
-                    ? "Opening…"
+                    ? tr("Opening…", "Открытие…")
                     : signIn === null
-                      ? `Sign in to ${connection.name}`
-                      : "Sign in again"}
+                      ? tr(`Sign in to ${connection.name}`, `Войти в ${connection.name}`)
+                      : tr("Sign in again", "Войти снова")}
                   <Icon name="ExternalLink" className="size-3.5" />
                 </Button>
               ) : null}
@@ -189,7 +193,9 @@ export function SignInRow({
                   disabled={busy}
                   onClick={() => void signOut()}
                 >
-                  {phase.kind === "signing-out" ? "Signing out…" : "Sign out"}
+                  {phase.kind === "signing-out"
+                    ? tr("Signing out…", "Выход…")
+                    : tr("Sign out", "Выйти")}
                 </Button>
               )}
             </>
@@ -206,7 +212,7 @@ export function SignInRow({
               target="_blank"
               rel="noreferrer"
             >
-              Open the sign-in page again
+              {tr("Open the sign-in page again", "Открыть страницу входа снова")}
             </a>
             {" · "}
             <button
@@ -214,7 +220,7 @@ export function SignInRow({
               className="underline underline-offset-2"
               onClick={() => setPasting((current) => !current)}
             >
-              It did not come back to bb
+              {tr("It did not come back to bb", "Не вернулось в bb")}
             </button>
           </p>
           {pasting ? (
@@ -227,7 +233,10 @@ export function SignInRow({
             >
               <div className="min-w-0 flex-1 space-y-1.5">
                 <Label htmlFor="mcp-sign-in-pasted">
-                  Paste the address the browser ended on
+                  {tr(
+                    "Paste the address the browser ended on",
+                    "Вставьте адрес, на котором остановился браузер",
+                  )}
                 </Label>
                 <Input
                   id="mcp-sign-in-pasted"
@@ -243,7 +252,9 @@ export function SignInRow({
                 size="sm"
                 disabled={phase.kind === "finishing" || pasted.trim() === ""}
               >
-                {phase.kind === "finishing" ? "Finishing…" : "Finish"}
+                {phase.kind === "finishing"
+                  ? tr("Finishing…", "Завершение…")
+                  : tr("Finish", "Завершить")}
               </Button>
             </form>
           ) : null}
@@ -259,7 +270,7 @@ export function SignInRow({
               name={ownApp ? "ChevronDown" : "ChevronRight"}
               className="size-3.5"
             />
-            Use my own OAuth app
+            {tr("Use my own OAuth app", "Использовать своё OAuth-приложение")}
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-3 space-y-2">
             {asked === null ? null : (
@@ -282,7 +293,10 @@ export function SignInRow({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mcp-sign-in-client-secret">
-                  Client secret, if it has one
+                  {tr(
+                    "Client secret, if it has one",
+                    "Client secret, если требуется",
+                  )}
                 </Label>
                 <Input
                   id="mcp-sign-in-client-secret"
@@ -297,8 +311,10 @@ export function SignInRow({
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Sealed on this bb server. Never shown again and never sent to an
-              agent.
+              {tr(
+                "Sealed on this bb server. Never shown again and never sent to an agent.",
+                "Хранится на этом сервере bb в зашифрованном виде. Больше не отображается и не передаётся агенту.",
+              )}
             </p>
           </CollapsibleContent>
         </Collapsible>

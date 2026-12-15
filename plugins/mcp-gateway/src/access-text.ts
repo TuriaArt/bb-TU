@@ -1,3 +1,5 @@
+import { tr } from "./i18n.js";
+
 export interface ProjectName {
   id: string;
   name: string;
@@ -15,7 +17,7 @@ export type Audience =
   | { kind: "off" }
   | { kind: "project"; projectId: string };
 
-export const OFF_UNTIL_TURNED_ON = "Off until turned on";
+export const OFF_UNTIL_TURNED_ON = tr("Off until turned on", "Выключено");
 
 export function audienceOf(connection: Scoped): Audience {
   if (connection.homeProjectId !== null) {
@@ -30,7 +32,11 @@ export function audienceOf(connection: Scoped): Audience {
 
 export function listNames(names: readonly string[]): string {
   if (names.length <= 2) return names.join(", ");
-  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const extra = names.length - 2;
+  return tr(
+    `${names.slice(0, 2).join(", ")} and ${extra} more`,
+    `${names.slice(0, 2).join(", ")} и ещё ${extra}`,
+  );
 }
 
 function namesOf(
@@ -51,8 +57,11 @@ export function availableIn(
   switch (audience.kind) {
     case "project": {
       const name =
-        namesOf([audience.projectId], projects)[0] ?? "One project only";
-      return connection.enabled ? name : `${name} · off until turned on`;
+        namesOf([audience.projectId], projects)[0] ??
+        tr("One project only", "Только один проект");
+      return connection.enabled
+        ? name
+        : tr(`${name} · off until turned on`, `${name} · выключено`);
     }
     case "all": {
       const off = namesOf(
@@ -62,8 +71,11 @@ export function availableIn(
         projects,
       );
       return off.length === 0
-        ? "All projects"
-        : `All projects but ${listNames(off)}`;
+        ? tr("All projects", "Все проекты")
+        : tr(
+            `All projects but ${listNames(off)}`,
+            `Все проекты, кроме ${listNames(off)}`,
+          );
     }
     case "some": {
       const names = namesOf(audience.projectIds, projects);
@@ -127,7 +139,9 @@ export function overrideLabel(
   override: "on" | "off" | null,
   enabled: boolean,
 ): string {
-  if (override === "on") return "On";
-  if (override === "off") return "Off";
-  return enabled ? "Default · on" : "Default · off";
+  if (override === "on") return tr("On", "Вкл");
+  if (override === "off") return tr("Off", "Выкл");
+  return enabled
+    ? tr("Default · on", "По умолчанию · вкл")
+    : tr("Default · off", "По умолчанию · выкл");
 }

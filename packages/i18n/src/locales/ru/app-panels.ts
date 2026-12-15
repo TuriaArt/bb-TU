@@ -919,6 +919,19 @@ export const ruAppPanels = {
   "tools.skillsLibrary.checkingSource": "Проверка источника навыка",
   "tools.skillsLibrary.registryUnavailable":
     "Этот навык из реестра больше недоступен в источнике.",
+  "tools.skillsNav.title": "Навыки",
+  "tools.skillsNav.browse": "Обзор навыков",
+  "tools.skillsNav.mySkills": "Мои навыки",
+  "tools.skillsCreate.newSkill": "Новый навык bb",
+  "tools.skillsCreate.prReview.label": "Ревью PR",
+  "tools.skillsCreate.prReview.description":
+    "проверяет GitHub PR, изменённые файлы, запускает точечные тесты и сначала выводит блокирующие замечания",
+  "tools.skillsCreate.releaseNotes.label": "Заметки к релизу",
+  "tools.skillsCreate.releaseNotes.description":
+    "превращает влитые PR в лаконичные заметки к релизу со ссылками и описанием рисков",
+  "tools.skillsCreate.incidentDebug.label": "Разбор инцидента",
+  "tools.skillsCreate.incidentDebug.description":
+    "собирает логи, недавние деплои и упавшие проверки, прежде чем предложить минимальное исправление",
 
   "pickers.environment.needsPluginControl":
     "Требуется элемент управления плагина",

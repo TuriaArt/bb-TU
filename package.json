@@ -41,6 +41,7 @@
     "lint:type-aware": "oxlint -c .oxlintrc.type-aware.json scripts .github ./*.ts",
     "check:plugin-forks": "node scripts/check-plugin-forks.mjs",
     "typecheck": "turbo run typecheck",
+    "typecheck:tsc": "node scripts/typecheck-tsc.mjs",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "qa:standalone:start": "node tests/qa/scripts/run-root-command.mjs standalone:start",

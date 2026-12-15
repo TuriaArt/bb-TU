@@ -330,9 +330,14 @@ export const SETTINGS_SEARCH_INDEX: Record<
     settings: [
       {
         title: "Sign in another device",
+        titleKey: "settings.devices.signInAnother.label",
         keywords: ["pair", "qr code", "pairing code"],
       },
-      { title: "Signed-in devices", keywords: ["revoke", "sign out"] },
+      {
+        title: "Signed-in devices",
+        titleKey: "settings.devices.signedIn.title",
+        keywords: ["revoke", "sign out"],
+      },
     ],
   },
   "environment-variables": {
@@ -373,6 +378,7 @@ export const SETTINGS_SEARCH_INDEX: Record<
       },
       {
         title: "Sidebar pagination",
+        titleKey: "settings.experiments.sidebarPagination.label",
         keywords: ["custom", "thread list", "desktop", "mobile", "load more"],
       },
       {

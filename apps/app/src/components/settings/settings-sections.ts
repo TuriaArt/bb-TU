@@ -68,7 +68,7 @@ export const SETTINGS_NAV_SECTIONS = [
     icon: "SquareUnlock02",
     id: "devices",
     label: "Devices",
-    labelKey: "onboarding.step.devices",
+    labelKey: "settings.nav.devices",
   },
   {
     icon: "Lock",

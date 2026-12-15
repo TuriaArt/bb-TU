@@ -16,6 +16,7 @@ export const ruAppSettings = {
   "settings.nav.projects": "Проекты",
   "settings.nav.machines": "Машины",
   "settings.nav.mobile": "Мобильное приложение",
+  "settings.nav.devices": "Устройства",
   "settings.nav.environmentVariables": "Переменные окружения",
   "settings.nav.updates": "Обновления",
   "settings.nav.plugins": "Установленные плагины",
@@ -191,12 +192,75 @@ export const ruAppSettings = {
   "settings.experiments.pluginUpdates.description":
     "Показывать плагины с доступными обновлениями на странице «Обновления», обновлять их по одному или все сразу и учитывать в счётчике боковой панели.",
   "settings.experiments.serverRoutes.label":
-    "Подключение к машинам по нескольким маршрутам",
+    "Несколько маршрутов сервера и вход устройств",
   "settings.experiments.serverRoutes.description":
-    "Машины запоминают все маршруты из Настройки → Машины (например, bb connect, Tailscale, локальная сеть или ваш собственный адрес) и подключаются по первому доступному маршруту в вашем порядке, переключаясь на следующий при сбое. Позволяет добавить маршрут локальной сети. Применяется при следующем подключении каждой машины.",
+    "Машины запоминают все маршруты из Настройки → Машины (например, bb connect, Tailscale, локальную сеть или ваш собственный адрес) и подключаются по первому доступному в вашем порядке. Добавляет раздел Настройки → Устройства, где можно авторизовать другие браузеры, телефоны и компьютеры и включить требование входа, необходимое для маршрута локальной сети. Отключение также выключает требование входа.",
+  "settings.experiments.inlineVisEmbedAssets.label":
+    "Показывать изображения во встроенных визуализациях удалённо",
+  "settings.experiments.inlineVisEmbedAssets.description":
+    "Встроенные визуализации HTML-файлов включают в себя изображения, стили, скрипты и медиафайлы, на которые они ссылаются, чтобы они загружались при работе с bb через bb connect. Страница с большим количеством или размером файлов открывается дольше.",
+  "settings.experiments.replyToThreads.label":
+    "Ответ сразу в несколько тредов",
+  "settings.experiments.replyToThreads.description":
+    "Выделите треды в боковой панели и выберите «Ответить в N тредов», чтобы отправить одно сообщение сразу во все из одного поля ввода. Работающие треды поставят его в очередь или примут сразу согласно вашей настройке отправки.",
+  "settings.experiments.bbHarness.label": "bb harness",
+  "settings.experiments.bbHarness.description":
+    "Агент, который работает внутри сервера bb и обращается к вашим машинам через свои инструменты, поэтому треду не нужны ни проект, ни машина для запуска. Добавляет bb harness в выбор моделей; войдите в провайдер моделей в Настройки → Плагины → bb harness. Когда выключено, треды bb harness можно читать, но нельзя продолжать.",
+  "settings.experiments.mcpGateway.label": "Подключения MCP",
+  "settings.experiments.mcpGateway.description":
+    "Подключите MCP-сервер к bb один раз, и его инструменты станут доступны агентам. Управляйте подключениями через bb mcp-gateway; значения заголовков, например API-ключи, хранятся на этом сервере в зашифрованном виде и больше никогда не отображаются.",
+  "settings.experiments.sidebarPagination.label":
+    "Постраничная загрузка боковой панели",
+  "settings.experiments.sidebarPagination.description":
+    "Загружать список тредов «Вручную» страницами на компьютере и телефоне при сортировке и группировке по умолчанию. Закреплённые треды показываются всегда.",
   "settings.experiments.serverMove.label": "Перенос сервера",
   "settings.experiments.serverMove.description":
     "Перенос сервера bb на другую машину через Настройки → Машины, а также экспорт и импорт данных сервера с помощью bb server.",
+
+  "settings.devices.requestFailed": "Запрос не выполнен.",
+  "settings.devices.qrAlt": "QR-код для входа на другом устройстве",
+  "settings.devices.pairing.expiredPrompt":
+    "Получите новый код, затем отсканируйте его или введите на другом устройстве.",
+  "settings.devices.pairing.enterCodePrompt":
+    "Введите этот код на экране входа на другом устройстве.",
+  "settings.devices.pairing.scanOrEnterPrompt":
+    "Отсканируйте код на другом устройстве или введите его на экране входа.",
+  "settings.devices.pairing.codeAriaLabel": "Код сопряжения",
+  "settings.devices.pairing.copyCode": "Копировать код сопряжения",
+  "settings.devices.pairing.codeExpired": "Срок действия кода истёк",
+  "settings.devices.pairing.makingCode": "Создание кода…",
+  "settings.devices.pairing.getNewCode": "Получить новый код",
+  "settings.devices.pairing.expiresIn": "Код истекает через {remaining}",
+  "settings.devices.pairing.singleUseNote":
+    "Код одноразовый. Чтобы выйти на устройстве, отзовите его ниже.",
+  "settings.devices.credential.thisDevice": "Это устройство",
+  "settings.devices.credential.usedAt": "{origin} · активность: {time}",
+  "settings.devices.credential.signOut": "Выйти",
+  "settings.devices.credential.revoke": "Отозвать",
+  "settings.devices.note.requireSignIn":
+    "Включите «Требовать вход», прежде чем открывать доступ к bb другим устройствам через локальную сеть, Tailscale или прокси. Этому компьютеру вход не требуется.",
+  "settings.devices.note.compatibility":
+    "Пока опция включена, старые мобильные приложения подключаются только через bb connect, а плагины, обращающиеся к API bb напрямую, отклоняются до обновления.",
+  "settings.devices.error.changeRequireSignIn":
+    "Не удалось изменить требование входа в bb.",
+  "settings.devices.error.createPairing": "Не удалось создать код сопряжения.",
+  "settings.devices.error.revokeDevice": "Не удалось отозвать устройство.",
+  "settings.devices.signIn.title": "Вход",
+  "settings.devices.requireSignIn.label": "Требовать вход",
+  "settings.devices.requireSignIn.descriptionOn":
+    "Другие устройства входят один раз по коду сопряжения.",
+  "settings.devices.requireSignIn.descriptionOff":
+    "Выключено: любой, у кого есть доступ к bb, получает полные права.",
+  "settings.devices.signInAnother.label": "Войти на другом устройстве",
+  "settings.devices.signInAnother.description":
+    "Одноразовый код, действует 10 минут.",
+  "settings.devices.signInAnother.getCode": "Получить код",
+  "settings.devices.signInAnother.done": "Готово",
+  "settings.devices.signedIn.title": "Авторизованные устройства",
+  "settings.devices.signedIn.revokeNote":
+    "Отзыв доступа вступит в силу после включения требования входа.",
+  "settings.devices.signedIn.loading": "Загрузка…",
+  "settings.devices.signedIn.empty": "Нет других авторизованных устройств.",
 
   "settings.aiServices.title": "AI-сервисы",
   "settings.aiServices.description":

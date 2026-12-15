@@ -15,6 +15,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { Switch } from "@/components/ui/switch";
 import type { rpcContract } from "./server.js";
+import { tr } from "./i18n.js";
 
 type Contract = typeof rpcContract;
 type ThreadAccess = StandardSchemaV1InferOutput<
@@ -33,7 +34,9 @@ function errorMessage(error: unknown): string {
 
 function statusWord(probe: Probe | undefined): string | null {
   if (probe === undefined || probe.ok) return null;
-  return probe.reason === "needs_sign_in" ? "Needs sign-in" : "Can't reach";
+  return probe.reason === "needs_sign_in"
+    ? tr("Needs sign-in", "Нужен вход")
+    : tr("Can't reach", "Недоступен");
 }
 
 type Place = "card" | "info";
@@ -156,7 +159,10 @@ function ConnectionRow({
   const toggle = (
     <Switch
       size="sm"
-      aria-label={`${entry.name} in this thread`}
+      aria-label={tr(
+        `${entry.name} in this thread`,
+        `${entry.name} в этом треде`,
+      )}
       checked={entry.on}
       disabled={busy}
       onCheckedChange={onFlip}
@@ -212,7 +218,7 @@ function ThreadConnections({
 
   return (
     <InfoSection
-      label="MCP connections"
+      label={tr("MCP connections", "Подключения MCP")}
       count={count}
       trailing={
         <button
@@ -220,7 +226,7 @@ function ThreadConnections({
           className="rounded-sm px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => navigate.experimental_toSettings()}
         >
-          Manage
+          {tr("Manage", "Управление")}
         </button>
       }
     >

@@ -1,3 +1,5 @@
+import { tr } from "./i18n.js";
+
 function parse(address: string): URL | null {
   try {
     return new URL(address.trim());
@@ -48,19 +50,42 @@ export function signInLabel(
 ): string {
   if (signIn === null) {
     return needsSignIn
-      ? "bb signs in and keeps the token. Agents never see it."
-      : "Not signed in";
+      ? tr(
+          "bb signs in and keeps the token. Agents never see it.",
+          "bb выполнит вход и сохранит токен. Агенты его не видят.",
+        )
+      : tr("Not signed in", "Вход не выполнен");
   }
-  if (needsSignIn) return "The sign-in ended. Sign in again.";
-  if (signIn.needsMoreAccess) return "Signed in · a tool needs more access";
-  if (signIn.renews) return "Signed in · renews by itself";
-  if (signIn.expiresAt === null) return "Signed in";
-  if (signIn.expiresAt <= now) return "The sign-in ended. Sign in again.";
+  if (needsSignIn) {
+    return tr(
+      "The sign-in ended. Sign in again.",
+      "Сессия входа завершилась. Войдите снова.",
+    );
+  }
+  if (signIn.needsMoreAccess) {
+    return tr(
+      "Signed in · a tool needs more access",
+      "Вход выполнен · инструменту нужно больше прав",
+    );
+  }
+  if (signIn.renews) {
+    return tr(
+      "Signed in · renews by itself",
+      "Вход выполнен · обновляется автоматически",
+    );
+  }
+  if (signIn.expiresAt === null) return tr("Signed in", "Вход выполнен");
+  if (signIn.expiresAt <= now) {
+    return tr(
+      "The sign-in ended. Sign in again.",
+      "Сессия входа завершилась. Войдите снова.",
+    );
+  }
   const time = new Date(signIn.expiresAt).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  return `Signed in · until ${time}`;
+  return tr(`Signed in · until ${time}`, `Вход выполнен · до ${time}`);
 }
 
 export interface SignInEvent {

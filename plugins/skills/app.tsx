@@ -1,3 +1,5 @@
+import { t } from "@bb/i18n";
+import { useTranslation } from "@bb/i18n/react";
 import { Button } from "@bb/shared-ui/button";
 import { PROJECT_LIST_ACTION_BUTTON_CLASS } from "@bb/shared-ui/sidebar-row-classes";
 import { cn } from "@bb/shared-ui/lib/utils";
@@ -13,15 +15,16 @@ import { useSkillsPageTitle } from "./page-title";
 const SkillsPanel = experimental_lazy(() => import("./panel"));
 
 function SkillsSidebar({ subPath }: PluginNavPanelProps) {
+  const { t: translate } = useTranslation();
   const { kind } = parseSkillsPage(subPath);
   const pages = [
     {
-      label: "Browse skills",
+      label: translate("tools.skillsNav.browse", "Browse skills"),
       subPath: "",
       active: kind === "browse" || kind === "registry",
     },
     {
-      label: "My skills",
+      label: translate("tools.skillsNav.mySkills", "My skills"),
       subPath: "/" + MY_SKILLS,
       active: kind === "library" || kind === "skill",
     },
@@ -58,7 +61,7 @@ export default definePluginApp((app) => {
   app.slots.navPanel({
     id: "library",
     path: PANEL_PATH,
-    title: "Skills",
+    title: t("tools.skillsNav.title", "Skills"),
     icon: "Zap",
     component: SkillsPanel,
     experimental_usePageTitle: useSkillsPageTitle,

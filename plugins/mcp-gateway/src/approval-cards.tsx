@@ -14,6 +14,7 @@ import {
   type ThreadsChoice,
 } from "./cards.js";
 import { KeyField, keyProblem } from "./key-field.js";
+import { tr } from "./i18n.js";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -23,7 +24,10 @@ function Unreadable({ cancel }: { cancel(): Promise<void> }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground" role="alert">
-        This request could not be displayed.
+        {tr(
+          "This request could not be displayed.",
+          "Не удалось отобразить этот запрос.",
+        )}
       </p>
       <Button
         type="button"
@@ -31,7 +35,7 @@ function Unreadable({ cancel }: { cancel(): Promise<void> }) {
         variant="outline"
         onClick={() => void cancel().catch(() => undefined)}
       >
-        Close
+        {tr("Close", "Закрыть")}
       </Button>
     </div>
   );
@@ -138,7 +142,12 @@ export function ApprovalCard({
         )?.digest ?? null);
   const answer = async (decision: "approve" | "decline") => {
     if (decision === "approve" && approvedDigest === null) {
-      setError("That choice is not offered. Pick another one.");
+      setError(
+        tr(
+          "That choice is not offered. Pick another one.",
+          "Этот вариант недоступен. Выберите другой.",
+        ),
+      );
       return;
     }
     setBusy(decision);
@@ -190,7 +199,7 @@ export function ApprovalCard({
           <>
             <AudienceRow
               id={`mcp-approval-${interaction.id}-projects`}
-              label="Projects"
+              label={tr("Projects", "Проекты")}
               options={audience.projects}
               value={picked.projects}
               disabled={busy !== null}
@@ -200,7 +209,7 @@ export function ApprovalCard({
             />
             <AudienceRow
               id={`mcp-approval-${interaction.id}-threads`}
-              label="Threads"
+              label={tr("Threads", "Треды")}
               options={audience.threads}
               value={picked.threads}
               disabled={busy !== null}
@@ -212,7 +221,7 @@ export function ApprovalCard({
         )}
       </dl>
       {payload.warnings.length === 0 ? null : (
-        <ul className="space-y-1.5" aria-label="Warnings">
+        <ul className="space-y-1.5" aria-label={tr("Warnings", "Предупреждения")}>
           {payload.warnings.map((warning) => (
             <li
               key={warning}
@@ -233,7 +242,8 @@ export function ApprovalCard({
         {payload.reason === null ? null : (
           <>
             {" "}
-            It says: <q className="text-foreground">{payload.reason}</q>
+            {tr("It says:", "Причина:")}{" "}
+            <q className="text-foreground">{payload.reason}</q>
           </>
         )}
       </p>
@@ -250,7 +260,7 @@ export function ApprovalCard({
           disabled={busy !== null}
           onClick={() => void answer("decline")}
         >
-          Decline
+          {tr("Decline", "Отклонить")}
         </Button>
         <Button
           type="button"
@@ -349,7 +359,7 @@ export function SecretCard({
             void cancel().catch(() => setBusy(false));
           }}
         >
-          Cancel
+          {tr("Cancel", "Отмена")}
         </Button>
         <Button type="submit" size="sm" disabled={busy}>
           {payload.saveLabel}

@@ -1415,28 +1415,38 @@ const EXPERIMENT_DEFINITIONS: Record<
   },
   inlineVisEmbedAssets: {
     label: "Show images in remote inline visualizations",
+    labelKey: "settings.experiments.inlineVisEmbedAssets.label",
     description:
       "Inline visualizations of HTML files carry the images, stylesheets, scripts and media they reference, so those load when you use bb through bb connect. A page with many or large files takes longer to appear.",
+    descriptionKey: "settings.experiments.inlineVisEmbedAssets.description",
   },
   replyToThreads: {
     label: "Reply to several threads",
+    labelKey: "settings.experiments.replyToThreads.label",
     description:
       "Select threads in the sidebar and choose Reply to N threads to send one follow-up to all of them from a single composer. Threads that are working queue it or take it now, following your follow-up setting.",
+    descriptionKey: "settings.experiments.replyToThreads.description",
   },
   bbHarness: {
     label: "bb harness",
+    labelKey: "settings.experiments.bbHarness.label",
     description:
       "An agent that runs inside the bb server and reaches your machines through its tools, so a thread needs no project and no machine to start. Adds bb harness to the model picker; sign in to a model provider under Settings → Plugins → bb harness. While this is off, bb harness threads can be read but not continued.",
+    descriptionKey: "settings.experiments.bbHarness.description",
   },
   mcpGateway: {
     label: "MCP connections",
+    labelKey: "settings.experiments.mcpGateway.label",
     description:
       "Connect an MCP server to bb once and its tools are there for agents. Manage connections with bb mcp-gateway; header values such as API keys are stored encrypted on this server and are never shown again.",
+    descriptionKey: "settings.experiments.mcpGateway.description",
   },
   sidebarPagination: {
     label: "Sidebar pagination",
+    labelKey: "settings.experiments.sidebarPagination.label",
     description:
       "Load the Custom thread list in pages on desktop and mobile when using default sorting and grouping. Pinned threads are always shown.",
+    descriptionKey: "settings.experiments.sidebarPagination.description",
   },
   serverMove: {
     label: "Server move",

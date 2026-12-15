@@ -1,3 +1,5 @@
+import { t as translate } from "@bb/i18n";
+import { useTranslation } from "@bb/i18n/react";
 import type {
   AccessCredential,
   AccessPairing,
@@ -35,7 +37,7 @@ function errorText(error: unknown): string {
   const httpError = asHttpError(error);
   return (
     (httpError === null ? null : getHttpErrorMessage(httpError)) ??
-    "Request failed."
+    translate("settings.devices.requestFailed", "Request failed.")
   );
 }
 
@@ -128,6 +130,7 @@ function PairingPanel({
   minting: boolean;
   onRenew: () => void;
 }) {
+  const { t } = useTranslation();
   const now = useNow(1000);
   const remainingMs = pairing.expiresAt - now;
   const expired = remainingMs <= 0;
@@ -144,20 +147,38 @@ function PairingPanel({
               expired && "opacity-40 saturate-0",
             )}
           >
-            <QrCodeImage value={link} alt="QR code to sign another device in" />
+            <QrCodeImage
+              value={link}
+              alt={t(
+                "settings.devices.qrAlt",
+                "QR code to sign another device in",
+              )}
+            />
           </div>
         )}
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-sm">
             {expired
-              ? "Get a new code, then scan it or enter it on the other device."
+              ? t(
+                  "settings.devices.pairing.expiredPrompt",
+                  "Get a new code, then scan it or enter it on the other device.",
+                )
               : link === null
-                ? "Enter this code on the other device's sign-in screen."
-                : "Scan this on the other device, or enter the code on its sign-in screen."}
+                ? t(
+                    "settings.devices.pairing.enterCodePrompt",
+                    "Enter this code on the other device's sign-in screen.",
+                  )
+                : t(
+                    "settings.devices.pairing.scanOrEnterPrompt",
+                    "Scan this on the other device, or enter the code on its sign-in screen.",
+                  )}
           </p>
           <div className="flex w-full items-center gap-1 rounded-lg border border-border bg-surface-recessed py-1 pl-3.5 pr-1 @min-[32rem]/device-pairing:max-w-xs">
             <span
-              aria-label="Pairing code"
+              aria-label={t(
+                "settings.devices.pairing.codeAriaLabel",
+                "Pairing code",
+              )}
               className={cn(
                 "min-w-0 flex-1 truncate font-mono text-sm font-medium tracking-widest",
                 expired
@@ -168,13 +189,21 @@ function PairingPanel({
               {pairing.code}
             </span>
             {!expired && (
-              <CopyButton text={pairing.code} label="Copy pairing code" />
+              <CopyButton
+                text={pairing.code}
+                label={t(
+                  "settings.devices.pairing.copyCode",
+                  "Copy pairing code",
+                )}
+              />
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle-foreground">
             {expired ? (
               <>
-                <span>Code expired</span>
+                <span>
+                  {t("settings.devices.pairing.codeExpired", "Code expired")}
+                </span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -183,17 +212,26 @@ function PairingPanel({
                   disabled={minting}
                   onClick={onRenew}
                 >
-                  {minting ? "Making a code…" : "Get a new code"}
+                  {minting
+                    ? t("settings.devices.pairing.makingCode", "Making a code…")
+                    : t("settings.devices.pairing.getNewCode", "Get a new code")}
                 </Button>
               </>
             ) : (
               <span role="timer" className="tabular-nums">
-                Code expires in {formatRemaining(remainingMs)}
+                {t(
+                  "settings.devices.pairing.expiresIn",
+                  "Code expires in {remaining}",
+                  { remaining: formatRemaining(remainingMs) },
+                )}
               </span>
             )}
           </div>
           <p className="text-xs text-subtle-foreground/75">
-            This code works once. Revoke a device below to sign it out.
+            {t(
+              "settings.devices.pairing.singleUseNote",
+              "This code works once. Revoke a device below to sign it out.",
+            )}
           </p>
         </div>
       </div>
@@ -212,6 +250,7 @@ function CredentialRow({
   revoking: boolean;
   onRevoke: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <li className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
       <div className="min-w-0">
@@ -219,13 +258,19 @@ function CredentialRow({
           <span className="text-sm">{credential.label}</span>
           {credential.current && (
             <Pill variant="secondary" size="sm">
-              This device
+              {t("settings.devices.credential.thisDevice", "This device")}
             </Pill>
           )}
         </div>
         <p className="truncate text-xs text-subtle-foreground">
-          {credential.origin.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, "")} · used{" "}
-          {formatRelativeTime({ timestamp: credential.lastUsedAt, now })}
+          {t(
+            "settings.devices.credential.usedAt",
+            "{origin} · used {time}",
+            {
+              origin: credential.origin.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, ""),
+              time: formatRelativeTime({ timestamp: credential.lastUsedAt, now }),
+            },
+          )}
         </p>
       </div>
       <Button
@@ -235,13 +280,16 @@ function CredentialRow({
         disabled={revoking}
         onClick={onRevoke}
       >
-        {credential.current ? "Sign out" : "Revoke"}
+        {credential.current
+          ? t("settings.devices.credential.signOut", "Sign out")
+          : t("settings.devices.credential.revoke", "Revoke")}
       </Button>
     </li>
   );
 }
 
 function SignInNote() {
+  const { t } = useTranslation();
   return (
     <div className="flex items-start gap-2 rounded-md border border-border bg-surface-recessed/50 px-3 py-2.5">
       <Icon
@@ -250,14 +298,16 @@ function SignInNote() {
       />
       <div className="min-w-0 space-y-1.5 text-xs leading-snug text-subtle-foreground">
         <p>
-          Turn on Require sign-in before you open bb to other devices through
-          the Local network route, Tailscale or a proxy. This computer never has
-          to sign in.
+          {t(
+            "settings.devices.note.requireSignIn",
+            "Turn on Require sign-in before you open bb to other devices through the Local network route, Tailscale or a proxy. This computer never has to sign in.",
+          )}
         </p>
         <p>
-          While it&apos;s on, older mobile apps connect only through bb connect,
-          and plugins that call bb&apos;s API directly are refused until
-          they&apos;re updated.
+          {t(
+            "settings.devices.note.compatibility",
+            "While it's on, older mobile apps connect only through bb connect, and plugins that call bb's API directly are refused until they're updated.",
+          )}
         </p>
       </div>
     </div>
@@ -265,12 +315,18 @@ function SignInNote() {
 }
 
 export function DevicesSettingsSection() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const now = useNow(60_000);
   const requireSignIn = useSystemConfig().data?.requireSignIn ?? false;
   const change = useMutation({
     mutationFn: changeRequireSignIn,
-    meta: { errorMessage: "Could not change whether bb requires sign-in." },
+    meta: {
+      errorMessage: translate(
+        "settings.devices.error.changeRequireSignIn",
+        "Could not change whether bb requires sign-in.",
+      ),
+    },
     onSuccess: (result) => {
       writeCachedRequireSignIn(queryClient, result.requireSignIn);
       invalidateAccessCredentials(queryClient);
@@ -285,13 +341,23 @@ export function DevicesSettingsSection() {
   const [pairing, setPairing] = useState<AccessPairing | null>(null);
   const mint = useMutation({
     mutationFn: () => sdk.experimental_access.createPairing(),
-    meta: { errorMessage: "Could not make a pairing code." },
+    meta: {
+      errorMessage: translate(
+        "settings.devices.error.createPairing",
+        "Could not make a pairing code.",
+      ),
+    },
     onSuccess: setPairing,
   });
   const revoke = useMutation({
     mutationFn: (credential: AccessCredential) =>
       sdk.experimental_access.revokeCredential({ id: credential.id }),
-    meta: { errorMessage: "Could not revoke that device." },
+    meta: {
+      errorMessage: translate(
+        "settings.devices.error.revokeDevice",
+        "Could not revoke that device.",
+      ),
+    },
     onSuccess: (_result, credential) => {
       if (credential.current) {
         window.location.reload();
@@ -303,30 +369,50 @@ export function DevicesSettingsSection() {
 
   const list = credentials.data?.credentials ?? [];
 
+  const requireSignInLabel = t(
+    "settings.devices.requireSignIn.label",
+    "Require sign-in",
+  );
+
   return (
     <>
-      <SettingsSection title="Sign-in" banner={<SignInNote />}>
+      <SettingsSection
+        title={t("settings.devices.signIn.title", "Sign-in")}
+        banner={<SignInNote />}
+      >
         <SettingsRowList>
           <SettingsRow>
             <SettingsWithControl
-              label="Require sign-in"
+              label={requireSignInLabel}
               description={
                 checked
-                  ? "Other devices sign in once with a pairing code."
-                  : "Off: anyone who can reach bb gets full access."
+                  ? t(
+                      "settings.devices.requireSignIn.descriptionOn",
+                      "Other devices sign in once with a pairing code.",
+                    )
+                  : t(
+                      "settings.devices.requireSignIn.descriptionOff",
+                      "Off: anyone who can reach bb gets full access.",
+                    )
               }
             >
               <Switch
                 checked={checked}
-                aria-label="Require sign-in"
+                aria-label={requireSignInLabel}
                 onCheckedChange={(enabled) => change.mutate(enabled)}
               />
             </SettingsWithControl>
           </SettingsRow>
           <SettingsRow className="block">
             <SettingsWithControl
-              label="Sign in another device"
-              description="A one-time code, valid for 10 minutes."
+              label={t(
+                "settings.devices.signInAnother.label",
+                "Sign in another device",
+              )}
+              description={t(
+                "settings.devices.signInAnother.description",
+                "A one-time code, valid for 10 minutes.",
+              )}
               controlPlacement="trailing"
             >
               {pairing === null ? (
@@ -337,7 +423,9 @@ export function DevicesSettingsSection() {
                   disabled={mint.isPending}
                   onClick={() => mint.mutate()}
                 >
-                  {mint.isPending ? "Making a code…" : "Get a code"}
+                  {mint.isPending
+                    ? t("settings.devices.pairing.makingCode", "Making a code…")
+                    : t("settings.devices.signInAnother.getCode", "Get a code")}
                 </Button>
               ) : (
                 <Button
@@ -346,7 +434,7 @@ export function DevicesSettingsSection() {
                   size="sm"
                   onClick={() => setPairing(null)}
                 >
-                  Done
+                  {t("settings.devices.signInAnother.done", "Done")}
                 </Button>
               )}
             </SettingsWithControl>
@@ -364,16 +452,19 @@ export function DevicesSettingsSection() {
         </SettingsRowList>
       </SettingsSection>
       <SettingsSection
-        title="Signed-in devices"
+        title={t("settings.devices.signedIn.title", "Signed-in devices")}
         description={
           checked
             ? undefined
-            : "Revoking takes effect once sign-in is required."
+            : t(
+                "settings.devices.signedIn.revokeNote",
+                "Revoking takes effect once sign-in is required.",
+              )
         }
       >
         {credentials.isPending ? (
           <p className="text-sm text-subtle-foreground" role="status">
-            Loading…
+            {t("settings.devices.signedIn.loading", "Loading…")}
           </p>
         ) : credentials.isError ? (
           <p className="text-sm text-destructive" role="alert">
@@ -381,7 +472,10 @@ export function DevicesSettingsSection() {
           </p>
         ) : list.length === 0 ? (
           <p className="text-sm text-subtle-foreground">
-            No other devices are signed in.
+            {t(
+              "settings.devices.signedIn.empty",
+              "No other devices are signed in.",
+            )}
           </p>
         ) : (
           <ul className="divide-y divide-border">

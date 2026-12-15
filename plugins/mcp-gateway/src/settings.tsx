@@ -31,6 +31,7 @@ import {
 } from "./access-text.js";
 import type { Audience, AudiencePlan, ProjectName } from "./access-text.js";
 import { Avatar } from "./avatar.js";
+import { isRussianLocale, pluralRu, tr } from "./i18n.js";
 import { ImportHeaders } from "./import/headers.js";
 import { ImportTab } from "./import/tab.js";
 import { ProjectAccessView } from "./project-access.js";
@@ -92,13 +93,15 @@ function Status({
     probe === undefined
       ? ([
           "bg-muted-foreground/40",
-          imported ? "Not tested" : "Checking…",
+          imported
+            ? tr("Not tested", "Не проверено")
+            : tr("Checking…", "Проверка…"),
         ] as const)
       : probe.ok
-        ? (["bg-success", "Connected"] as const)
+        ? (["bg-success", tr("Connected", "Подключено")] as const)
         : probe.reason === "needs_sign_in"
-          ? (["bg-warning", "Needs sign-in"] as const)
-          : (["bg-warning", "Can't reach"] as const);
+          ? (["bg-warning", tr("Needs sign-in", "Нужен вход")] as const)
+          : (["bg-warning", tr("Can't reach", "Недоступен")] as const);
   return (
     <span
       id={id}
@@ -111,14 +114,19 @@ function Status({
 }
 
 function probeDetail(probe: Probe | undefined): string {
-  if (probe === undefined) return "Checking the server…";
+  if (probe === undefined) return tr("Checking the server…", "Проверка сервера…");
   if (!probe.ok) {
     return probe.reason === "needs_sign_in"
-      ? "The server asks you to sign in."
+      ? tr("The server asks you to sign in.", "Сервер запрашивает вход.")
       : probe.error;
   }
-  const tools = probe.toolCount === 1 ? "1 tool" : `${probe.toolCount} tools`;
-  return `${probe.serverName} ${probe.serverVersion} · protocol ${probe.protocolVersion} · ${tools}`;
+  const tools = isRussianLocale()
+    ? `${probe.toolCount} ${pluralRu(probe.toolCount, "инструмент", "инструмента", "инструментов")}`
+    : probe.toolCount === 1
+      ? "1 tool"
+      : `${probe.toolCount} tools`;
+  const protocol = tr("protocol", "протокол");
+  return `${probe.serverName} ${probe.serverVersion} · ${protocol} ${probe.protocolVersion} · ${tools}`;
 }
 
 function AddConnection({
@@ -138,7 +146,7 @@ function AddConnection({
       ? null
       : (projects.find((project) => project.id === homeProjectId) ?? {
           id: homeProjectId,
-          name: "this project",
+          name: tr("this project", "этом проекте"),
         });
   const [audience, setAudience] = useState<Audience>(
     homeProject === null
@@ -195,7 +203,9 @@ function AddConnection({
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="mcp-connection-url">Server address</Label>
+        <Label htmlFor="mcp-connection-url">
+          {tr("Server address", "Адрес сервера")}
+        </Label>
         <Input
           id="mcp-connection-url"
           type="url"
@@ -210,15 +220,18 @@ function AddConnection({
           onChange={(event) => setUrl(event.target.value)}
         />
         <p className="text-xs text-muted-foreground">
-          bb checks the address when you add it.
+          {tr(
+            "bb checks the address when you add it.",
+            "bb проверит адрес при добавлении.",
+          )}
         </p>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="mcp-connection-name">Name</Label>
+        <Label htmlFor="mcp-connection-name">{tr("Name", "Название")}</Label>
         <Input
           id="mcp-connection-name"
           maxLength={80}
-          placeholder={nameFromAddress(url) || "Name"}
+          placeholder={nameFromAddress(url) || tr("Name", "Название")}
           value={name}
           disabled={busy}
           onChange={(event) => setName(event.target.value)}
@@ -230,12 +243,14 @@ function AddConnection({
             name={withHeader ? "ChevronDown" : "ChevronRight"}
             className="size-3.5 text-muted-foreground"
           />
-          Use an API key or header
+          {tr("Use an API key or header", "Использовать API-ключ или заголовок")}
         </CollapsibleTrigger>
         <CollapsibleContent className="mt-3 space-y-2">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="mcp-connection-header">Header</Label>
+              <Label htmlFor="mcp-connection-header">
+                {tr("Header", "Заголовок")}
+              </Label>
               <Input
                 id="mcp-connection-header"
                 spellCheck={false}
@@ -246,7 +261,9 @@ function AddConnection({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="mcp-connection-header-value">Value</Label>
+              <Label htmlFor="mcp-connection-header-value">
+                {tr("Value", "Значение")}
+              </Label>
               <div className="relative">
                 <Input
                   id="mcp-connection-header-value"
@@ -264,7 +281,11 @@ function AddConnection({
                   size="icon"
                   variant="ghost"
                   className="absolute right-1 top-1/2 size-7 -translate-y-1/2 text-muted-foreground"
-                  aria-label={revealed ? "Hide value" : "Show value"}
+                  aria-label={
+                    revealed
+                      ? tr("Hide value", "Скрыть значение")
+                      : tr("Show value", "Показать значение")
+                  }
                   aria-pressed={revealed}
                   onClick={() => setRevealed((current) => !current)}
                 >
@@ -274,14 +295,16 @@ function AddConnection({
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Sealed on this bb server. Never shown again and never sent to an
-            agent.
+            {tr(
+              "Sealed on this bb server. Never shown again and never sent to an agent.",
+              "Хранится на этом сервере bb в зашифрованном виде. Больше не отображается и не передаётся агенту.",
+            )}
           </p>
         </CollapsibleContent>
       </Collapsible>
       <fieldset className="space-y-2.5">
         <legend className="mb-2.5 text-sm font-medium text-foreground">
-          Who can use it
+          {tr("Who can use it", "Кому доступно")}
         </legend>
         <WhoCanUse
           id="mcp-add-audience"
@@ -304,7 +327,7 @@ function AddConnection({
           disabled={busy}
           onClick={onCancel}
         >
-          Cancel
+          {tr("Cancel", "Отмена")}
         </Button>
         <Button
           type="submit"
@@ -314,7 +337,9 @@ function AddConnection({
             (audience.kind === "some" && audience.projectIds.length === 0)
           }
         >
-          {busy ? "Adding…" : "Add connection"}
+          {busy
+            ? tr("Adding…", "Добавление…")
+            : tr("Add connection", "Добавить подключение")}
         </Button>
       </div>
     </form>
@@ -352,7 +377,7 @@ function WhoCanUseRow({
           (project) => project.id === connection.homeProjectId,
         ) ?? {
           id: connection.homeProjectId,
-          name: "its project",
+          name: tr("its project", "его проекте"),
         });
 
   const save = async (): Promise<void> => {
@@ -379,7 +404,7 @@ function WhoCanUseRow({
 
   return (
     <>
-      <Detail label="Who can use it">
+      <Detail label={tr("Who can use it", "Кому доступно")}>
         <span className="min-w-0 break-words text-foreground">
           {availableIn(connection, projects)}
         </span>
@@ -395,12 +420,15 @@ function WhoCanUseRow({
             setChanging((open) => !open);
           }}
         >
-          {changing ? "Cancel" : "Change"}
+          {changing ? tr("Cancel", "Отмена") : tr("Change", "Изменить")}
         </Button>
       </Detail>
       {changing ? (
         <form
-          aria-label={`Who can use ${connection.name}`}
+          aria-label={tr(
+            `Who can use ${connection.name}`,
+            `Кому доступно ${connection.name}`,
+          )}
           className="flex flex-col gap-3 border-b border-border py-3 pl-[9.75rem]"
           onSubmit={(event) => {
             event.preventDefault();
@@ -430,7 +458,7 @@ function WhoCanUseRow({
                 (audience.kind === "some" && audience.projectIds.length === 0)
               }
             >
-              {busy ? "Saving…" : "Save"}
+              {busy ? tr("Saving…", "Сохранение…") : tr("Save", "Сохранить")}
             </Button>
           </div>
         </form>
@@ -537,7 +565,7 @@ function ConnectionPage({
           onClick={onBack}
         >
           <Icon name="ArrowLeft" className="size-3.5" />
-          Connections
+          {tr("Connections", "Подключения")}
         </Button>
       </div>
       <div className="flex items-center gap-3">
@@ -557,7 +585,9 @@ function ConnectionPage({
           disabled={busy !== null}
           onClick={() => void run("test", onTest)}
         >
-          {busy === "test" ? "Testing…" : "Test"}
+          {busy === "test"
+            ? tr("Testing…", "Проверка…")
+            : tr("Test", "Проверить")}
         </Button>
         <Button
           type="button"
@@ -566,18 +596,20 @@ function ConnectionPage({
           disabled={busy !== null}
           onClick={() => setConfirming(true)}
         >
-          Remove
+          {tr("Remove", "Удалить")}
         </Button>
       </div>
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="tools">Tools</TabsTrigger>
+          <TabsTrigger value="overview">{tr("Overview", "Обзор")}</TabsTrigger>
+          <TabsTrigger value="tools">
+            {tr("Tools", "Инструменты")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
           <div>
-            <Detail label="Status">
+            <Detail label={tr("Status", "Статус")}>
               <div className="min-w-0">
                 <Status
                   probe={probe}
@@ -585,7 +617,10 @@ function ConnectionPage({
                 />
                 <p className="mt-0.5 break-words text-xs text-muted-foreground">
                   {connection.importedFrom !== null && probe === undefined
-                    ? "Use Test to check this server."
+                    ? tr(
+                        "Use Test to check this server.",
+                        "Нажмите «Проверить», чтобы проверить этот сервер.",
+                      )
                     : probeDetail(probe)}
                 </p>
               </div>
@@ -618,13 +653,13 @@ function ConnectionPage({
                 name={advanced ? "ChevronDown" : "ChevronRight"}
                 className="size-3.5"
               />
-              Advanced
+              {tr("Advanced", "Дополнительно")}
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-1">
-              <Detail label="Request headers">
+              <Detail label={tr("Request headers", "Заголовки запроса")}>
                 <span className="min-w-0 break-words font-mono text-xs text-foreground">
                   {connection.headerNames.length === 0
-                    ? "None"
+                    ? tr("None", "Нет")
                     : connection.headerNames.join(", ")}
                 </span>
                 <Button
@@ -634,7 +669,9 @@ function ConnectionPage({
                   disabled={busy !== null}
                   onClick={() => setReplacing((current) => !current)}
                 >
-                  {replacing ? "Cancel" : "Replace"}
+                  {replacing
+                    ? tr("Cancel", "Отмена")
+                    : tr("Replace", "Заменить")}
                 </Button>
               </Detail>
               {replacing ? (
@@ -655,7 +692,9 @@ function ConnectionPage({
                 >
                   <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-end gap-3">
                     <div className="space-y-1.5">
-                      <Label htmlFor="mcp-replace-header">Header</Label>
+                      <Label htmlFor="mcp-replace-header">
+                        {tr("Header", "Заголовок")}
+                      </Label>
                       <Input
                         id="mcp-replace-header"
                         spellCheck={false}
@@ -665,7 +704,9 @@ function ConnectionPage({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="mcp-replace-header-value">Value</Label>
+                      <Label htmlFor="mcp-replace-header-value">
+                        {tr("Value", "Значение")}
+                      </Label>
                       <Input
                         id="mcp-replace-header-value"
                         type="password"
@@ -677,21 +718,23 @@ function ConnectionPage({
                       />
                     </div>
                     <Button type="submit" size="sm" disabled={busy !== null}>
-                      Save
+                      {tr("Save", "Сохранить")}
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    This replaces every stored header. Leave the value empty to
-                    send none.
+                    {tr(
+                      "This replaces every stored header. Leave the value empty to send none.",
+                      "Это заменит все сохранённые заголовки. Оставьте значение пустым, чтобы не отправлять заголовки.",
+                    )}
                   </p>
                 </form>
               ) : null}
-              <Detail label="Short name">
+              <Detail label={tr("Short name", "Короткое имя")}>
                 <span className="min-w-0 text-xs text-muted-foreground">
                   <span className="font-mono text-foreground">
                     {connection.slug}
                   </span>{" "}
-                  · the start of every tool name, as in{" "}
+                  · {tr("the start of every tool name, as in", "префикс каждого инструмента, например")}{" "}
                   <span className="font-mono">{connection.slug}__tool</span>
                 </span>
                 <span />
@@ -732,9 +775,15 @@ function ConnectionPage({
 
       <ConfirmDeleteDialog open={confirming} onOpenChange={setConfirming}>
         <ConfirmDeleteDialogContent
-          title={`Remove ${connection.name}?`}
-          description="Agents lose its tools at once. Its stored headers are deleted."
-          confirmLabel="Remove"
+          title={tr(
+            `Remove ${connection.name}?`,
+            `Удалить ${connection.name}?`,
+          )}
+          description={tr(
+            "Agents lose its tools at once. Its stored headers are deleted.",
+            "Агенты сразу потеряют доступ к его инструментам. Сохранённые заголовки будут удалены.",
+          )}
+          confirmLabel={tr("Remove", "Удалить")}
           pending={busy === "remove"}
           onCancel={() => setConfirming(false)}
           onConfirm={() =>
@@ -772,7 +821,7 @@ function ConnectionRow({
     <li>
       <button
         type="button"
-        aria-label={`Open ${connection.name}`}
+        aria-label={tr(`Open ${connection.name}`, `Открыть ${connection.name}`)}
         aria-describedby={`${statusId} ${whereId}`}
         className={`grid ${ROW_COLUMNS} w-full px-4 py-3 text-left outline-none hover:bg-state-hover focus-visible:bg-state-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
         onClick={onOpen}
@@ -900,14 +949,14 @@ export function ConnectionsSettings() {
     return (
       <div className="flex max-w-xl flex-col gap-3">
         <h3 className="text-base font-semibold text-foreground">
-          Add connection
+          {tr("Add connection", "Добавить подключение")}
         </h3>
         <Tabs defaultValue={view.tab}>
           <TabsList>
             <TabsTrigger disabled={importBusy} value="remote">
-              Remote server
+              {tr("Remote server", "Удалённый сервер")}
             </TabsTrigger>
-            <TabsTrigger value="import">Import</TabsTrigger>
+            <TabsTrigger value="import">{tr("Import", "Импорт")}</TabsTrigger>
           </TabsList>
           <TabsContent value="remote">
             <AddConnection
@@ -937,14 +986,21 @@ export function ConnectionsSettings() {
                 ]);
                 setNotice(
                   [
-                    `Imported ${result.added.length}.`,
+                    tr(
+                      `Imported ${result.added.length}.`,
+                      `Импортировано: ${result.added.length}.`,
+                    ),
                     ...result.added
                       .filter((e) => e.needsValues.length)
-                      .map(
-                        (e) =>
+                      .map((e) =>
+                        tr(
                           `${e.connection.name}: re-enter ${e.needsValues.join(", ")}.`,
+                          `${e.connection.name}: введите заново ${e.needsValues.join(", ")}.`,
+                        ),
                       ),
-                    ...result.skipped.map((e) => `Skipped: ${e.reason}`),
+                    ...result.skipped.map((e) =>
+                      tr(`Skipped: ${e.reason}`, `Пропущено: ${e.reason}`),
+                    ),
                   ].join(" "),
                 );
                 setView({ kind: "list" });
@@ -1023,7 +1079,7 @@ export function ConnectionsSettings() {
             setView({ kind: "projects", projectId: null });
           }}
         >
-          By project
+          {tr("By project", "По проектам")}
         </Button>
         <Button
           type="button"
@@ -1033,7 +1089,7 @@ export function ConnectionsSettings() {
             setView({ kind: "add", tab: "import", homeProjectId: null });
           }}
         >
-          Import
+          {tr("Import", "Импорт")}
         </Button>
         <Button
           type="button"
@@ -1043,15 +1099,18 @@ export function ConnectionsSettings() {
           }}
         >
           <Icon name="Plus" className="size-4" />
-          Add connection
+          {tr("Add connection", "Добавить подключение")}
         </Button>
       </div>
       {connections === null || connections.length === 0 ? (
-        <SettingsList label="Connections">
+        <SettingsList label={tr("Connections", "Подключения")}>
           <SettingsListMessage>
             {connections === null
-              ? (error ?? "Loading the connections…")
-              : "No connections yet. Add an MCP server and every agent in bb can use its tools."}
+              ? (error ?? tr("Loading the connections…", "Загрузка подключений…"))
+              : tr(
+                  "No connections yet. Add an MCP server and every agent in bb can use its tools.",
+                  "Подключений пока нет. Добавьте MCP-сервер, чтобы все агенты в bb могли пользоваться его инструментами.",
+                )}
           </SettingsListMessage>
         </SettingsList>
       ) : (
@@ -1060,12 +1119,15 @@ export function ConnectionsSettings() {
             aria-hidden
             className={`hidden ${ROW_COLUMNS} border-b border-border px-4 py-2 text-xs text-muted-foreground @min-[34rem]/connections:grid`}
           >
-            <span className="col-span-2">Connection</span>
-            <span>Status</span>
-            <span>Available in</span>
+            <span className="col-span-2">{tr("Connection", "Подключение")}</span>
+            <span>{tr("Status", "Статус")}</span>
+            <span>{tr("Available in", "Доступно в")}</span>
             <span />
           </div>
-          <ul aria-label="Connections" className="divide-y divide-border">
+          <ul
+            aria-label={tr("Connections", "Подключения")}
+            className="divide-y divide-border"
+          >
             {connections.map((connection) => (
               <ConnectionRow
                 key={connection.id}

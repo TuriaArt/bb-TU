@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "@bb/i18n/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import { useSdk, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
@@ -63,6 +64,7 @@ function ResourceScrollPage({
 }
 
 export default function SkillsPanel({ subPath }: PluginNavPanelProps) {
+  const { t } = useTranslation();
   const sdk = useSdk();
   const page = parseSkillsPage(subPath);
   return (
@@ -74,7 +76,7 @@ export default function SkillsPanel({ subPath }: PluginNavPanelProps) {
           {page.kind === "not-found" ? (
             <ResourceListState
               state="empty"
-              message="Skill not found."
+              message={t("tools.skillsLibrary.skillNotFound", "Skill not found.")}
               layout="detail"
             />
           ) : (
