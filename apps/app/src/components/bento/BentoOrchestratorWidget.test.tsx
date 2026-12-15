@@ -26,6 +26,11 @@ const useThreadMock = vi.hoisted(() => vi.fn());
 const useThreadDefaultExecutionOptionsMock = vi.hoisted(() => vi.fn());
 const useThreadTimelineMock = vi.hoisted(() => vi.fn());
 const useThreadCreationOptionsSpy = vi.hoisted(() => vi.fn());
+const useThreadCreationOptionsReturnMock = vi.hoisted(() => vi.fn());
+const useHostsMock = vi.hoisted(() => vi.fn());
+const useSystemConfigMock = vi.hoisted(() => vi.fn());
+const setSelectedProviderIdMock = vi.hoisted(() => vi.fn());
+const setSelectedModelMock = vi.hoisted(() => vi.fn());
 
 vi.mock("react-router-dom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router-dom")>();
@@ -62,7 +67,7 @@ vi.mock("@/hooks/queries/thread-default-execution-options-query", () => ({
     useThreadDefaultExecutionOptionsMock(...args),
 }));
 
-vi.mock("@/hooks/queries/thread-panel-queries", () => ({
+vi.mock("@/hooks/queries/thread-detail-queries", () => ({
   useThreadTimeline: (...args: unknown[]) => useThreadTimelineMock(...args),
 }));
 
@@ -111,22 +116,13 @@ vi.mock("@/hooks/queries/sidebar-navigation-query", () => ({
 }));
 
 vi.mock("@/hooks/queries/host-queries", () => ({
-  useHosts: () => ({
-    data: [
-      {
-        id: "host_1",
-        name: "Local Mac",
-        status: "connected",
-        kind: "persistent",
-      },
-    ],
-  }),
+  useHosts: () => useHostsMock(),
   selectHosts: (hosts: unknown[] | undefined) => hosts ?? [],
   selectPrimaryHost: (hosts: Array<{ id: string }>) => hosts[0] ?? null,
 }));
 
 vi.mock("@/hooks/queries/system-queries", () => ({
-  useSystemConfig: () => ({ data: { primaryHostId: "host_1" } }),
+  useSystemConfig: () => useSystemConfigMock(),
 }));
 
 vi.mock("@/hooks/queries/environment-provider-queries", () => ({
@@ -169,17 +165,7 @@ vi.mock("@/hooks/queries/project-default-execution-options-query", () => ({
 vi.mock("@/hooks/useThreadCreationOptions", () => ({
   useThreadCreationOptions: (options: unknown) => {
     useThreadCreationOptionsSpy(options);
-    return {
-      selectedProviderId: "codex",
-      selectedModel: "gpt-5.4",
-      activeModel: { model: "gpt-5.4" },
-      reasoningLevel: "medium",
-      permissionMode: "full",
-      serviceTier: undefined,
-      supportsServiceTier: false,
-      executionInputSources: {},
-      environmentSelectionValue: "provider:project-checkout",
-    };
+    return useThreadCreationOptionsReturnMock();
   },
 }));
 
@@ -187,6 +173,38 @@ beforeEach(() => {
   useThreadMock.mockReturnValue({ data: undefined, isError: false });
   useThreadDefaultExecutionOptionsMock.mockReturnValue({ data: undefined });
   useThreadTimelineMock.mockReturnValue({ data: undefined, isLoading: false });
+  useHostsMock.mockReturnValue({
+    data: [
+      {
+        id: "host_1",
+        name: "Local Mac",
+        status: "connected",
+        kind: "persistent",
+      },
+    ],
+  });
+  useSystemConfigMock.mockReturnValue({ data: { primaryHostId: "host_1" } });
+  setSelectedProviderIdMock.mockReset();
+  setSelectedModelMock.mockReset();
+  useThreadCreationOptionsReturnMock.mockReturnValue({
+    selectedProviderId: "codex",
+    selectedModel: "gpt-5.4",
+    activeModel: { model: "gpt-5.4" },
+    reasoningLevel: "medium",
+    permissionMode: "full",
+    serviceTier: undefined,
+    supportsServiceTier: false,
+    executionInputSources: {},
+    environmentSelectionValue: "provider:project-checkout",
+    providers: [],
+    providerOptions: [],
+    modelOptions: [{ value: "gpt-5.4", label: "GPT-5.4" }],
+    moreModelOptions: [],
+    isLoadingModels: false,
+    modelLoadFailed: false,
+    setSelectedProviderId: setSelectedProviderIdMock,
+    setSelectedModel: setSelectedModelMock,
+  });
   useThreadCreationOptionsSpy.mockClear();
 });
 
@@ -577,5 +595,195 @@ describe("BentoOrchestratorWidget", () => {
       initialModel: "gemini-4-neon",
       preferReadyProviderWhenUnset: false,
     });
+  });
+
+  it("creates a bb-harness thread with project-default environment even when no host/environment is ready", async () => {
+    const store = createStore();
+    useHostsMock.mockReturnValue({ data: [] });
+    useSystemConfigMock.mockReturnValue({ data: { primaryHostId: null } });
+    useThreadCreationOptionsReturnMock.mockReturnValue({
+      selectedProviderId: "bb-harness",
+      selectedModel: "claude-sonnet-4-6",
+      activeModel: { model: "claude-sonnet-4-6", displayName: "Claude Sonnet 4.6" },
+      reasoningLevel: "medium",
+      permissionMode: "full",
+      serviceTier: "fast",
+      supportsServiceTier: false,
+      executionInputSources: {},
+      environmentSelectionValue: "",
+      providers: [
+        {
+          id: "bb-harness",
+          displayName: "bb harness",
+          placement: "server",
+          pluginId: "bb-harness",
+          strings: {
+            signInHint: "Sign in to a provider in Settings -> Plugins -> bb harness",
+          },
+        },
+      ],
+      providerOptions: [{ value: "bb-harness", label: "bb harness" }],
+      modelOptions: [{ value: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" }],
+      moreModelOptions: [],
+      isLoadingModels: false,
+      modelLoadFailed: false,
+      setSelectedProviderId: setSelectedProviderIdMock,
+      setSelectedModel: setSelectedModelMock,
+    });
+    createThreadMutateAsyncMock.mockResolvedValue({
+      id: "thr_bb_harness_office",
+      projectId: "proj_personal",
+    });
+
+    const { wrapper: QueryWrapper } = createQueryClientTestHarness();
+
+    render(
+      <QueryWrapper>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoOrchestratorWidget scope="office" />
+          </MemoryRouter>
+        </Provider>
+      </QueryWrapper>,
+    );
+
+    expect(
+      screen.getByTestId("bento-orchestrator-server-badge"),
+    ).toBeDefined();
+
+    fireEvent.change(screen.getByTestId("bento-orchestrator-input"), {
+      target: { value: "Собери статус по всем тредам" },
+    });
+    fireEvent.click(screen.getByTestId("bento-orchestrator-send"));
+
+    await waitFor(() => {
+      expect(createThreadMutateAsyncMock).toHaveBeenCalledTimes(1);
+    });
+
+    const request = createThreadMutateAsyncMock.mock.calls[0]?.[0];
+    expect(request.providerId).toBe("bb-harness");
+    expect(request.model).toBe("claude-sonnet-4-6");
+    expect(request.environment).toEqual({ type: "project-default" });
+    expect(request.serviceTier).toBeUndefined();
+    expect(request.input[0].text).toContain("bb-harness");
+  });
+
+  it("switches provider to bb-harness and role to office-dispatcher when clicking the dispatcher preset", () => {
+    const store = createStore();
+    useThreadCreationOptionsReturnMock.mockReturnValue({
+      selectedProviderId: "codex",
+      selectedModel: "gpt-5.4",
+      activeModel: { model: "gpt-5.4", displayName: "GPT-5.4" },
+      reasoningLevel: "medium",
+      permissionMode: "full",
+      serviceTier: undefined,
+      supportsServiceTier: false,
+      executionInputSources: {},
+      environmentSelectionValue: "provider:project-checkout",
+      providers: [
+        { id: "codex", displayName: "Codex", placement: "local", pluginId: "codex" },
+        {
+          id: "bb-harness",
+          displayName: "bb harness",
+          placement: "server",
+          pluginId: "bb-harness",
+        },
+      ],
+      providerOptions: [
+        { value: "codex", label: "Codex" },
+        { value: "bb-harness", label: "bb harness" },
+      ],
+      modelOptions: [{ value: "gpt-5.4", label: "GPT-5.4" }],
+      moreModelOptions: [],
+      isLoadingModels: false,
+      modelLoadFailed: false,
+      setSelectedProviderId: setSelectedProviderIdMock,
+      setSelectedModel: setSelectedModelMock,
+    });
+
+    const { wrapper: QueryWrapper } = createQueryClientTestHarness();
+
+    render(
+      <QueryWrapper>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoOrchestratorWidget scope="office" />
+          </MemoryRouter>
+        </Provider>
+      </QueryWrapper>,
+    );
+
+    fireEvent.click(screen.getByTestId("bento-orchestrator-model-trigger"));
+    const presetButton = screen.getByTestId(
+      "bento-orchestrator-dispatcher-preset",
+    );
+    fireEvent.click(presetButton);
+
+    expect(setSelectedProviderIdMock).toHaveBeenCalledWith("bb-harness");
+    expect(
+      screen.getByTestId("bento-orchestrator-role-trigger").getAttribute("title"),
+    ).toContain("Офисный диспетчер");
+  });
+
+  it("shows Russian sign-in hint and blocks submit when bb-harness has 0 models", () => {
+    const store = createStore();
+    useThreadCreationOptionsReturnMock.mockReturnValue({
+      selectedProviderId: "bb-harness",
+      selectedModel: "",
+      activeModel: null,
+      reasoningLevel: "medium",
+      permissionMode: "full",
+      serviceTier: undefined,
+      supportsServiceTier: false,
+      executionInputSources: {},
+      environmentSelectionValue: "",
+      providers: [
+        {
+          id: "bb-harness",
+          displayName: "bb harness",
+          placement: "server",
+          pluginId: "bb-harness",
+          strings: {
+            signInHint: "Sign in to a provider in Settings -> Plugins -> bb harness",
+          },
+        },
+      ],
+      providerOptions: [{ value: "bb-harness", label: "bb harness" }],
+      modelOptions: [],
+      moreModelOptions: [],
+      isLoadingModels: false,
+      modelLoadFailed: false,
+      setSelectedProviderId: setSelectedProviderIdMock,
+      setSelectedModel: setSelectedModelMock,
+    });
+
+    const { wrapper: QueryWrapper } = createQueryClientTestHarness();
+
+    render(
+      <QueryWrapper>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoOrchestratorWidget scope="office" />
+          </MemoryRouter>
+        </Provider>
+      </QueryWrapper>,
+    );
+
+    fireEvent.click(screen.getByTestId("bento-orchestrator-model-trigger"));
+    expect(
+      screen.getByTestId("bento-orchestrator-server-signin-hint").textContent,
+    ).toContain("Настройки → Плагины → bb harness");
+
+    fireEvent.change(screen.getByTestId("bento-orchestrator-input"), {
+      target: { value: "Запусти задачу" },
+    });
+    fireEvent.click(screen.getByTestId("bento-orchestrator-send"));
+
+    expect(createThreadMutateAsyncMock).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        "В bb harness ещё не подключена модель — откройте Настройки → Плагины → bb harness",
+      ),
+    ).toBeDefined();
   });
 });

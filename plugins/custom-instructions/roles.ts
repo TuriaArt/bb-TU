@@ -84,6 +84,18 @@ export const BUILTIN_ROLES: readonly ProjectRole[] = [
     modelId: null,
     builtin: true,
   },
+  {
+    id: "office-dispatcher",
+    name: "Офисный диспетчер",
+    tagline: "Быстрый серверный роутер на bb harness без ворктри и машины",
+    icon: "Zap",
+    instructions:
+      "Действуй как быстрый диспетчер Офиса и проектов. Мгновенно собирай статус (bb thread list, bb tasks list), маршрутизируй файловые и длительные задачи в дочерние сессии (bb thread spawn --parent-self), координируй воркеров через bb thread tell и отвечай коротко со ссылками @thread:<id>.",
+    skills: ["bb-cli", "tasks", "workflows"],
+    providerId: "bb-harness",
+    modelId: null,
+    builtin: true,
+  },
 ];
 
 export function isBuiltinRoleId(roleId: string): boolean {

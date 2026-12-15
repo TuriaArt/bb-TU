@@ -57,6 +57,11 @@ import {
 } from "@/lib/bento/stage-atoms";
 import { createSyncedPreferenceAtom } from "@/lib/ui-preferences/synced-preference-atom";
 import {
+  findServerPlacedProvider,
+  resolveServerPlacedSignInPrompt,
+  SERVER_PLACED_THREAD_ENVIRONMENT,
+} from "@/components/promptbox/server-placed-provider";
+import {
   BentoRolePicker,
   DEFAULT_PROJECT_ROLES,
   formatRoleAgentPrefix,
@@ -206,10 +211,16 @@ function buildOrchestratorContextPrefix(args: {
   projectName?: string;
   projectCount: number;
   sessionCount: number;
+  isServerPlaced?: boolean;
 }): string {
   const targetProjectId = args.projectId ?? PERSONAL_PROJECT_ID;
   const cliCheatSheet = [
     "Быстрая шпаргалка CLI (действуй сразу, не читай длинные SKILL.md и справки без необходимости):",
+    ...(args.isServerPlaced
+      ? [
+          "- Режим движка: быстрый серверный bb-harness без локальной среды и ворктри; файловые и кодовые задачи делегируй в дочерние сессии через bb thread spawn.",
+        ]
+      : []),
     `- Создать дочернюю сессию: bb thread spawn --parent-self --project ${targetProjectId} [--provider <id>] [--model <id>] --prompt "..."`,
     "- Список провайдеров/моделей (только если пользователь назвал конкретную модель): bb provider models",
     "- Список тредов / написать в тред: bb thread list | bb thread tell <id> \"...\"",
@@ -574,6 +585,41 @@ export function BentoOrchestratorWidget({
     ],
     [creationOptions.modelOptions, creationOptions.moreModelOptions],
   );
+  const providersList = creationOptions.providers ?? [];
+  const serverPlacedProvider = useMemo(
+    () =>
+      findServerPlacedProvider(
+        providersList,
+        creationOptions.selectedProviderId,
+      ),
+    [providersList, creationOptions.selectedProviderId],
+  );
+  const isServerPlaced = serverPlacedProvider !== null;
+  const serverPlacedSignInPrompt = useMemo(
+    () =>
+      resolveServerPlacedSignInPrompt({
+        provider: serverPlacedProvider,
+        isLoadingModels: creationOptions.isLoadingModels ?? false,
+        modelLoadFailed: creationOptions.modelLoadFailed ?? false,
+        modelCount: allModelOptions.length,
+      }),
+    [
+      allModelOptions.length,
+      creationOptions.isLoadingModels,
+      creationOptions.modelLoadFailed,
+      serverPlacedProvider,
+    ],
+  );
+  const hasBbHarnessProvider = useMemo(
+    () => providersList.some((provider) => provider.id === "bb-harness"),
+    [providersList],
+  );
+  const officeDispatcherRole = useMemo(
+    () =>
+      DEFAULT_PROJECT_ROLES.find((role) => role.id === "office-dispatcher") ??
+      null,
+    [],
+  );
   const activeModelDisplayLabel =
     creationOptions.activeModel?.displayName ||
     allModelOptions.find((option) => option.value === creationOptions.selectedModel)
@@ -838,6 +884,15 @@ export function BentoOrchestratorWidget({
     reuseThreadOptions,
   ]);
 
+  const effectiveSubmissionEnvironment = useMemo(() => {
+    if (isServerPlaced) {
+      return scope === "office" || isProjectless
+        ? SERVER_PLACED_THREAD_ENVIRONMENT
+        : (resolvedEnvironment ?? SERVER_PLACED_THREAD_ENVIRONMENT);
+    }
+    return resolvedEnvironment;
+  }, [isProjectless, isServerPlaced, resolvedEnvironment, scope]);
+
   const createThread = useCreateThread();
   const sendMessage = useSendThreadMessage();
   const isSending = createThread.isPending || sendMessage.isPending;
@@ -905,7 +960,14 @@ export function BentoOrchestratorWidget({
       return;
     }
 
-    if (resolvedEnvironment === null) {
+    if (serverPlacedSignInPrompt !== null) {
+      setSubmitError(
+        "В bb harness ещё не подключена модель — откройте Настройки → Плагины → bb harness",
+      );
+      return;
+    }
+
+    if (effectiveSubmissionEnvironment === null) {
       setSubmitError(
         "Нет готовой среды запуска — откройте полный экран ↗ для выбора хоста",
       );
@@ -919,6 +981,7 @@ export function BentoOrchestratorWidget({
       projectName,
       projectCount,
       sessionCount: scopeThreads.length,
+      isServerPlaced,
     });
     const rolePrefix = formatRoleAgentPrefix(selectedRole);
     const contextPrefix = rolePrefix
@@ -939,11 +1002,13 @@ export function BentoOrchestratorWidget({
       ...(resolvedModel ? { model: resolvedModel } : {}),
       reasoningLevel: creationOptions.reasoningLevel,
       permissionMode: creationOptions.permissionMode,
-      ...(creationOptions.supportsServiceTier && creationOptions.serviceTier
+      ...(!isServerPlaced &&
+      creationOptions.supportsServiceTier &&
+      creationOptions.serviceTier
         ? { serviceTier: creationOptions.serviceTier }
         : {}),
       executionInputSources: explicitExecutionInputSources,
-      environment: resolvedEnvironment,
+      environment: effectiveSubmissionEnvironment,
       input: [
         {
           type: "text" as const,
@@ -998,16 +1063,18 @@ export function BentoOrchestratorWidget({
     creationOptions.supportsServiceTier,
     currentProject,
     effectiveProjectId,
+    effectiveSubmissionEnvironment,
     isSending,
+    isServerPlaced,
     isUploadingAttachments,
     projectCount,
     projectId,
     prompt,
-    resolvedEnvironment,
     scope,
     scopeThreads.length,
     selectedRole,
     sendMessage,
+    serverPlacedSignInPrompt,
     setOrchestratorThreads,
   ]);
 
@@ -1336,10 +1403,32 @@ export function BentoOrchestratorWidget({
             selectedRoleId={selectedRole.id}
             onSelectRole={(role) => {
               setSelectedRole(role);
-              if (role.modelId) {
+              const canApplyRoleProvider =
+                Boolean(role.providerId) &&
+                providersList.some((p) => p.id === role.providerId);
+              const willDetachBoundThread =
+                canApplyRoleProvider &&
+                Boolean(activeThreadId) &&
+                Boolean(boundThreadProviderId) &&
+                role.providerId !== boundThreadProviderId;
+              if (canApplyRoleProvider && role.providerId) {
+                if (role.providerId !== creationOptions.selectedProviderId) {
+                  handleSelectProvider(role.providerId);
+                }
+                if (role.modelId) {
+                  creationOptions.setSelectedModel(role.modelId);
+                  setOrchestratorModels((current) => ({
+                    ...current,
+                    [modelScopeKey]: {
+                      providerId: role.providerId ?? undefined,
+                      model: role.modelId ?? undefined,
+                    },
+                  }));
+                }
+              } else if (role.modelId) {
                 handleSelectModel(role.modelId);
               }
-              if (activeThreadId) {
+              if (activeThreadId && !willDetachBoundThread) {
                 void callPluginRpc(
                   fetch,
                   "custom-instructions",
@@ -1355,9 +1444,18 @@ export function BentoOrchestratorWidget({
               <button
                 type="button"
                 data-testid="bento-orchestrator-model-trigger"
-                title={`Модель оркестратора: ${activeModelDisplayLabel}`}
+                title={`Модель оркестратора: ${activeModelDisplayLabel}${isServerPlaced ? " (быстрый серверный движок)" : ""}`}
                 className="bb-bento-pressable inline-flex h-7 max-w-[140px] shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-surface-raised/80 px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
               >
+                {isServerPlaced ? (
+                  <span
+                    data-testid="bento-orchestrator-server-badge"
+                    className="inline-flex shrink-0 items-center text-primary"
+                    aria-hidden="true"
+                  >
+                    <Icon name="Zap" className="size-3" />
+                  </span>
+                ) : null}
                 <span className="truncate">{activeModelDisplayLabel}</span>
                 <Icon
                   name="ChevronDown"
@@ -1387,6 +1485,61 @@ export function BentoOrchestratorWidget({
                     </button>
                   ) : null}
                 </div>
+
+                {hasBbHarnessProvider && officeDispatcherRole ? (
+                  <button
+                    type="button"
+                    data-testid="bento-orchestrator-dispatcher-preset"
+                    onClick={() => {
+                      if (creationOptions.selectedProviderId !== "bb-harness") {
+                        handleSelectProvider("bb-harness");
+                      }
+                      setSelectedRole(officeDispatcherRole);
+                      setSubmitError(null);
+                      if (
+                        activeThreadId &&
+                        (!boundThreadProviderId ||
+                          boundThreadProviderId === "bb-harness")
+                      ) {
+                        void callPluginRpc(
+                          fetch,
+                          "custom-instructions",
+                          "setThreadRole",
+                          {
+                            threadId: activeThreadId,
+                            roleId: officeDispatcherRole.id,
+                          },
+                        ).catch(() => {});
+                      }
+                    }}
+                    className={cn(
+                      "bb-bento-pressable flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 text-[11px] font-medium transition-colors",
+                      creationOptions.selectedProviderId === "bb-harness" &&
+                        selectedRole.id === "office-dispatcher"
+                        ? "border-primary/45 bg-primary/15 text-primary"
+                        : "border-border/70 bg-background/50 text-muted-foreground hover:bg-state-hover hover:text-foreground",
+                    )}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Icon
+                        name="Zap"
+                        className="size-3 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        Офисный диспетчер · bb harness
+                      </span>
+                    </span>
+                    {creationOptions.selectedProviderId === "bb-harness" &&
+                    selectedRole.id === "office-dispatcher" ? (
+                      <Icon
+                        name="Check"
+                        className="size-3 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                ) : null}
 
                 {(creationOptions.providerOptions?.length ?? 0) > 1 ? (
                   <div className="flex flex-wrap gap-1">
@@ -1423,6 +1576,15 @@ export function BentoOrchestratorWidget({
                       aria-hidden="true"
                     />
                     <span>Загрузка моделей...</span>
+                  </div>
+                ) : serverPlacedSignInPrompt !== null ? (
+                  <div
+                    data-testid="bento-orchestrator-server-signin-hint"
+                    className="rounded-md border border-border/70 bg-background/50 px-2.5 py-2 text-xs text-muted-foreground"
+                  >
+                    <p className="font-medium text-foreground">
+                      Подключите аккаунт/модель в Настройки → Плагины → bb harness
+                    </p>
                   </div>
                 ) : allModelOptions.length === 0 ? (
                   <p className="px-2 py-3 text-xs text-muted-foreground">
