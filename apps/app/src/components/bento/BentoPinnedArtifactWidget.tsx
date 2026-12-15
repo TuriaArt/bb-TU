@@ -45,6 +45,59 @@ function isHtmlFilePath(filePath: string | undefined): boolean {
   return Boolean(filePath && /\.html?$/i.test(filePath));
 }
 
+type PreviewLoadOutcome =
+  | { kind: "loaded"; content: LoadedArtifactContent }
+  | { kind: "error"; message: string }
+  | { kind: "noop" };
+
+async function loadPinnedArtifactPreview(
+  artifact: BentoPinnedArtifact,
+): Promise<PreviewLoadOutcome> {
+  if (!artifact.filePath || !artifact.sourceThreadId) {
+    return {
+      kind: "error",
+      message: "Недостаточно данных для загрузки файла",
+    };
+  }
+  const source =
+    artifact.kind === "thread-storage-file" ? "thread-storage" : "workspace";
+  try {
+    const result = (await callPluginRpc(
+      fetch,
+      "inline-vis",
+      "preparePreview",
+      {
+        threadId: artifact.sourceThreadId,
+        file: artifact.filePath,
+        source,
+        embedAssets: false,
+      },
+    )) as PreparePreviewResult;
+
+    if (result.kind === "not-found") {
+      return { kind: "error", message: `Файл не найден: ${result.file}` };
+    }
+    if (result.kind === "html") {
+      return {
+        kind: "loaded",
+        content: { kind: "html", content: result.content },
+      };
+    }
+    if (result.kind === "markdown") {
+      return {
+        kind: "loaded",
+        content: { kind: "markdown", content: result.content },
+      };
+    }
+    return { kind: "noop" };
+  } catch (err) {
+    return {
+      kind: "error",
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
 export function BentoPinnedArtifactWidget({
   artifactId,
 }: BentoPinnedArtifactWidgetProps) {
@@ -95,38 +148,13 @@ export function BentoPinnedArtifactWidget({
 
     setLoading(true);
     setError(null);
-    try {
-      const source =
-        artifact.kind === "thread-storage-file"
-          ? "thread-storage"
-          : "workspace";
-      const result = (await callPluginRpc(
-        fetch,
-        "inline-vis",
-        "preparePreview",
-        {
-          threadId: artifact.sourceThreadId,
-          file: artifact.filePath,
-          source,
-          embedAssets: false,
-        },
-      )) as PreparePreviewResult;
-
-      if (result.kind === "not-found") {
-        setError(`Файл не найден: ${result.file}`);
-        return;
-      }
-
-      if (result.kind === "html") {
-        setLoaded({ kind: "html", content: result.content });
-      } else if (result.kind === "markdown") {
-        setLoaded({ kind: "markdown", content: result.content });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
+    const outcome = await loadPinnedArtifactPreview(artifact);
+    if (outcome.kind === "error") {
+      setError(outcome.message);
+    } else if (outcome.kind === "loaded") {
+      setLoaded(outcome.content);
     }
+    setLoading(false);
   }, [artifact]);
 
   useEffect(() => {

@@ -157,9 +157,8 @@ export function BentoThreadHandoffButton({
       setCompactSuccess(true);
     } catch (error) {
       setCompactError(getCompactErrorMessage(error));
-    } finally {
-      setIsCompacting(false);
     }
+    setIsCompacting(false);
   };
 
   const tooltipText = useMemo(() => {
