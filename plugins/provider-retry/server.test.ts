@@ -12,6 +12,8 @@ import {
 import type { PluginTurnFailedEvent } from "@get-bb/plugin-sdk";
 import plugin from "./server.js";
 import {
+  ACCOUNT_SWITCH_BUFFER_MS,
+  ACCOUNT_SWITCH_JITTER_MS,
   MAX_RETRY_ATTEMPTS,
   OVERLOAD_RETRY_BASE_MS,
   RESET_BUFFER_MS,
@@ -445,6 +447,20 @@ describe("provider retry plugin", () => {
         options: ["6 hours", "24 hours", "No limit"],
         default: "6 hours",
       },
+      fastAccountSwitch: {
+        type: "boolean",
+        label: "Fast account switch",
+        description:
+          "Retry within 1-3 seconds when the Account Pooler reports another account is immediately ready.",
+        default: true,
+      },
+      fallbackModels: {
+        type: "string",
+        label: "Fallback models",
+        description:
+          "Comma-separated fallback models in priority order (supports model-id or providerId:model-id).",
+        default: "",
+      },
     });
     expect(host.harness.registrations.threadEventHandlers["turn.failed"]).toBe(
       1,
@@ -785,6 +801,118 @@ describe("provider retry plugin", () => {
       },
     });
     expect(host.deleted).toEqual([]);
+    await host.harness.dispose();
+  });
+
+  it("uses fast account switch delay when pool availability is ready", () => {
+    const fast = decideRetry({
+      availability: { kind: "ready" },
+      failure: failure(),
+      maximumWaitMs: null,
+      fastAccountSwitch: true,
+      now: NOW_MS,
+      random: 0.5,
+    });
+    expect(fast).toEqual({
+      kind: "retry",
+      sendAt:
+        NOW_MS +
+        ACCOUNT_SWITCH_BUFFER_MS +
+        Math.floor(0.5 * ACCOUNT_SWITCH_JITTER_MS),
+      reason: "Rate limited",
+    });
+
+    const slow = decideRetry({
+      availability: { kind: "ready" },
+      failure: failure(),
+      maximumWaitMs: null,
+      fastAccountSwitch: false,
+      now: NOW_MS,
+      random: 0,
+    });
+    expect(slow).toEqual({
+      kind: "retry",
+      sendAt: NOW_MS + RESET_BUFFER_MS,
+      reason: "Rate limited",
+    });
+  });
+
+  it("switches to a fallback model on rate limit when configured, tracks tried models, and resets on thread.idle", async () => {
+    const updatedModels: Array<{ threadId: string; model?: string | null }> =
+      [];
+    let currentModel = "gpt-5";
+    const host = createHost([], {
+      experimental_discoverRpc: async () => [],
+    });
+    host.harness.sdk.stub("threads.get", async () => ({
+      id: THREAD_ID,
+      providerId: "codex",
+    }));
+    host.harness.sdk.stub("threads.defaultExecutionOptions", async () => ({
+      model: currentModel,
+    }));
+    host.harness.sdk.stub(
+      "threads.update",
+      async (args: { threadId: string; model?: string | null }) => {
+        updatedModels.push(args);
+        if (typeof args.model === "string") {
+          currentModel = args.model;
+        }
+        return { id: args.threadId };
+      },
+    );
+
+    await plugin(host.bb);
+    await host.harness.setSettings({
+      fallbackModels: "claude:claude-3-5-haiku, codex:gpt-5-mini, gpt-4.1",
+    });
+
+    await host.harness.behavior.emitThreadEvent("turn.failed", failure());
+    expect(updatedModels).toEqual([{ threadId: THREAD_ID, model: "gpt-5-mini" }]);
+    expect(host.retries).toHaveLength(1);
+    expect(host.retries[0]?.reason).toBe("Model failover to gpt-5-mini");
+
+    const explained = await host.harness.runCli(["explain", THREAD_ID]);
+    expect(explained.exitCode).toBe(0);
+    expect(explained.stdout).toContain("[failover: gpt-5 -> gpt-5-mini]");
+
+    // Second failure on the same requestId picks the next fallback model
+    await host.harness.behavior.emitThreadEvent("turn.failed", failure());
+    expect(updatedModels).toEqual([
+      { threadId: THREAD_ID, model: "gpt-5-mini" },
+      { threadId: THREAD_ID, model: "gpt-4.1" },
+    ]);
+
+    // thread.idle resets triedModels
+    await host.harness.behavior.emitThreadEvent("thread.idle", {
+      thread: { id: THREAD_ID } as never,
+      lastAssistantText: null,
+    });
+    currentModel = "gpt-5";
+    await host.harness.behavior.emitThreadEvent("turn.failed", failure());
+    expect(updatedModels).toHaveLength(3);
+    expect(updatedModels[2]).toEqual({
+      threadId: THREAD_ID,
+      model: "gpt-5-mini",
+    });
+
+    await host.harness.dispose();
+  });
+
+  it("falls back to normal retry decision if threads.get fails during model failover", async () => {
+    const host = createHost();
+    host.harness.sdk.stub("threads.get", async () => {
+      throw new Error("thread lookup failed");
+    });
+    await plugin(host.bb);
+    await host.harness.setSettings({
+      fallbackModels: "gpt-5-mini",
+    });
+
+    await host.harness.behavior.emitThreadEvent("turn.failed", failure());
+    expect(host.retries).toHaveLength(1);
+    expect(host.retries[0]?.reason).toBe("Rate limited");
+
     await host.harness.dispose();
   });
 });

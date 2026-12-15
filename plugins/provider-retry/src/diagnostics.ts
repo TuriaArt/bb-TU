@@ -14,6 +14,12 @@ export const retryDiagnosticSchema = z.object({
       sendAt: z.number(),
     }),
   ]),
+  failover: z
+    .object({
+      fromModel: z.string().nullable(),
+      toModel: z.string(),
+    })
+    .optional(),
 });
 export type RetryDiagnostic = z.infer<typeof retryDiagnosticSchema>;
 export const retryDiagnosticContract = defineRpcContract({

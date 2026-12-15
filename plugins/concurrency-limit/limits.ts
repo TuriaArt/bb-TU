@@ -1,3 +1,5 @@
+import { applyPowerAwareLimit, type HostPowerState } from "./power.js";
+
 export const MAX_LIMIT_VALUE = 10_000;
 
 export interface HostLimitOverride {
@@ -8,11 +10,13 @@ export interface HostLimitOverride {
 export interface LimitConfiguration {
   readonly globalLimit: number | null;
   readonly hostOverrides: readonly HostLimitOverride[];
+  readonly powerAware?: boolean;
 }
 
 export interface ResolvedHostLimit {
   readonly limit: number;
   readonly mode: "automatic" | "override";
+  readonly powerReason: string | null;
 }
 
 export function parseLimitValue(raw: string): number | null {
@@ -32,21 +36,31 @@ export function resolveHostLimit(
   configuration: LimitConfiguration,
   hostId: string,
   availableParallelism: number | null,
+  powerState: HostPowerState | null = null,
 ): ResolvedHostLimit {
   const override = configuration.hostOverrides.find(
     (candidate) => candidate.hostId === hostId,
   );
-  return override === undefined
-    ? {
-        limit: automaticHostLimit(availableParallelism),
-        mode: "automatic",
-      }
-    : { limit: override.limit, mode: "override" };
+  if (override !== undefined) {
+    return { limit: override.limit, mode: "override", powerReason: null };
+  }
+  const auto = automaticHostLimit(availableParallelism);
+  const scaled = applyPowerAwareLimit(
+    auto,
+    powerState,
+    configuration.powerAware ?? true,
+  );
+  return {
+    limit: scaled.limit,
+    mode: "automatic",
+    powerReason: scaled.reason,
+  };
 }
 
 interface LimitConfigurationInput {
   globalLimit: number | null;
   hostOverrides: HostLimitOverride[];
+  powerAware?: boolean;
 }
 
 export type LimitDraftCommit =
@@ -78,6 +92,9 @@ export function commitGlobalLimitDraft(
     configuration: {
       globalLimit: parsed.value,
       hostOverrides: [...configuration.hostOverrides],
+      ...(configuration.powerAware !== undefined
+        ? { powerAware: configuration.powerAware }
+        : {}),
     },
   };
 }
@@ -100,6 +117,12 @@ export function commitHostLimitDraft(
     hostOverrides.push({ hostId, limit: parsed.value });
   return {
     kind: "changed",
-    configuration: { globalLimit: configuration.globalLimit, hostOverrides },
+    configuration: {
+      globalLimit: configuration.globalLimit,
+      hostOverrides,
+      ...(configuration.powerAware !== undefined
+        ? { powerAware: configuration.powerAware }
+        : {}),
+    },
   };
 }

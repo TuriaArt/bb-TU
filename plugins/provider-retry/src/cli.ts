@@ -151,10 +151,14 @@ export function registerProviderRetryCli(bb: BbPluginApi): void {
                 exitCode: 0,
                 stdout: `No automatic retry decision recorded for ${threadId}.\n`,
               };
-            const { decision, availability } = diagnostic;
+            const { decision, availability, failover } = diagnostic;
+            const failoverSuffix =
+              failover === undefined
+                ? ""
+                : ` [failover: ${failover.fromModel ?? "default"} -> ${failover.toModel}]`;
             return {
               exitCode: 0,
-              stdout: `${threadId}: ${decision.kind === "retry" ? `Scheduled for ${new Date(decision.sendAt).toISOString()}` : "Skipped"}: ${decision.reason}${availability.kind === "unavailable" ? ` (${availability.reason})` : ""}.\n`,
+              stdout: `${threadId}: ${decision.kind === "retry" ? `Scheduled for ${new Date(decision.sendAt).toISOString()}` : "Skipped"}: ${decision.reason}${availability.kind === "unavailable" ? ` (${availability.reason})` : ""}.${failoverSuffix}\n`,
             };
           },
         }),

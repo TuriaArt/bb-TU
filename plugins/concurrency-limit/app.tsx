@@ -6,6 +6,7 @@ import {
   type StandardSchemaV1InferOutput,
 } from "@get-bb/plugin-sdk/app";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   SettingsList,
   SettingsListItem,
@@ -25,7 +26,7 @@ type ConfigurationView = StandardSchemaV1InferOutput<
 >;
 type ConfigurationInput = Pick<
   ConfigurationView,
-  "globalLimit" | "hostOverrides"
+  "globalLimit" | "hostOverrides" | "powerAware"
 >;
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -115,7 +116,12 @@ function ConcurrencyLimitSettings() {
       setInvalidField(field);
       return;
     }
-    if (commit.kind === "changed") void save(commit.configuration);
+    if (commit.kind === "changed" && view !== null) {
+      void save({
+        ...commit.configuration,
+        powerAware: view.powerAware,
+      });
+    }
   }
 
   function commitGlobal(): void {
@@ -176,6 +182,24 @@ function ConcurrencyLimitSettings() {
             />
           }
         />
+        <SettingsListItem
+          title="Power-aware scaling"
+          description="Scale down automatic host limits on battery, low power mode, or thermal throttling."
+          control={
+            <Switch
+              aria-label="Power-aware scaling"
+              checked={view.powerAware}
+              disabled={disabled}
+              onCheckedChange={(checked) => {
+                void save({
+                  globalLimit: view.globalLimit,
+                  hostOverrides: view.hostOverrides,
+                  powerAware: checked,
+                });
+              }}
+            />
+          }
+        />
       </SettingsList>
 
       <SettingsList
@@ -193,6 +217,8 @@ function ConcurrencyLimitSettings() {
                 host.availableParallelism === null
                   ? host.status !== "disconnected" && "Detecting processors…"
                   : `${host.availableParallelism} processors`,
+                host.powerReason !== null &&
+                  `${host.powerReason} (${host.effectiveLimit})`,
                 host.status === "disconnected" && "Offline",
               ]}
               control={

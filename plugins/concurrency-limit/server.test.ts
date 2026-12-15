@@ -11,6 +11,7 @@ import {
 } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
 import plugin from "./server.js";
+import type { HostPowerState } from "./power.js";
 
 type RunningThread = Awaited<
   ReturnType<BbPluginApi["sdk"]["threads"]["listRunning"]>
@@ -73,6 +74,7 @@ interface SetupOptions {
   hosts?: HostResponse[] | (() => HostResponse[]);
   running?: RunningThread[];
   detectedParallelism?: number;
+  powerState?: HostPowerState;
   subscribe?: BbPluginApi["sdk"]["subscribe"];
 }
 
@@ -92,6 +94,9 @@ async function setup(options: SetupOptions = {}) {
     },
     experimental_callHostRpc: () => ({
       availableParallelism: options.detectedParallelism ?? 8,
+      ...(options.powerState !== undefined
+        ? { powerState: options.powerState }
+        : {}),
     }),
   });
   if (options.configuration !== undefined) {
@@ -151,6 +156,7 @@ describe("configuration", () => {
       {
         globalLimit: null,
         hostOverrides: [],
+        powerAware: true,
         hosts: [
           {
             id: "host-a",
@@ -160,6 +166,8 @@ describe("configuration", () => {
             automaticLimit: 8,
             effectiveLimit: 8,
             override: null,
+            powerState: null,
+            powerReason: null,
           },
           {
             id: "host-b",
@@ -169,6 +177,8 @@ describe("configuration", () => {
             automaticLimit: 16,
             effectiveLimit: 16,
             override: null,
+            powerState: null,
+            powerReason: null,
           },
         ],
       },
@@ -206,6 +216,7 @@ describe("configuration", () => {
     await expect(bb.storage.kv.get("configuration")).resolves.toEqual({
       globalLimit: 3,
       hostOverrides: [{ hostId: "host-a", limit: 0 }],
+      powerAware: true,
     });
     expect(harness.recheckCount).toBe(1);
   });
@@ -542,5 +553,64 @@ describe("capacity wake events", () => {
     await harness.behavior.emitThreadEvent("thread.deleted", { thread });
 
     expect(harness.recheckCount).toBe(4);
+  });
+});
+
+describe("power-aware orchestration", () => {
+  it("toggles powerAware via CLI and includes power status in status output", async () => {
+    const { harness } = await setup({
+      hosts: [hostRecord("host-a")],
+      capacities: [{ hostId: "host-a", availableParallelism: 8 }],
+    });
+
+    const initialStatus = await harness.behavior.runCli(["status"]);
+    expect(initialStatus.exitCode).toBe(0);
+    expect(initialStatus.stdout).toContain("Power-aware: on");
+
+    const off = await harness.behavior.runCli(["power", "off", "--json"]);
+    expect(off.exitCode).toBe(0);
+    expect(JSON.parse(off.stdout)).toEqual({ powerAware: false });
+
+    const invalid = await harness.behavior.runCli(["power", "maybe"]);
+    expect(invalid.exitCode).toBe(1);
+
+    const on = await harness.behavior.runCli(["power", "on"]);
+    expect(on.exitCode).toBe(0);
+    expect(on.stdout).toBe("Power-aware: on");
+  });
+
+  it("scales automatic host limit on battery in message.dispatch while respecting explicit overrides", async () => {
+    const { hook, harness } = await setup({
+      hosts: [hostRecord("host-a")],
+      capacities: [{ hostId: "host-a", availableParallelism: 8 }],
+      running: [
+        running({ id: "t1" }),
+        running({ id: "t2" }),
+        running({ id: "t3" }),
+        running({ id: "t4" }),
+      ],
+      powerState: {
+        onBattery: true,
+        batteryPercent: 50,
+        lowPowerMode: false,
+        thermalState: "nominal",
+        cpuSpeedLimit: 100,
+      },
+    });
+
+    await expect(hook(dispatchContext())).resolves.toEqual({
+      action: "wait",
+      reason: "4 of 4 running on host host-a",
+    });
+
+    // Explicit override always takes precedence over power-aware scaling
+    await harness.behavior.callRpc("setConfiguration", {
+      globalLimit: null,
+      hostOverrides: [{ hostId: "host-a", limit: 6 }],
+      powerAware: true,
+    });
+    await expect(hook(dispatchContext())).resolves.toEqual({
+      action: "proceed",
+    });
   });
 });

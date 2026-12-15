@@ -16,6 +16,8 @@ const hosts = [
     automaticLimit: 8,
     effectiveLimit: 8,
     override: null,
+    powerState: null,
+    powerReason: null,
   },
   {
     id: "host-b",
@@ -25,12 +27,15 @@ const hosts = [
     automaticLimit: 1,
     effectiveLimit: 1,
     override: null,
+    powerState: null,
+    powerReason: null,
   },
 ];
 
 interface ConfigurationInput {
   globalLimit: number | null;
   hostOverrides: Array<{ hostId: string; limit: number }>;
+  powerAware: boolean;
 }
 
 function configurationInput(input: unknown): ConfigurationInput {
@@ -39,9 +44,11 @@ function configurationInput(input: unknown): ConfigurationInput {
   }
   const globalLimit = Reflect.get(input, "globalLimit");
   const rawOverrides = Reflect.get(input, "hostOverrides");
+  const powerAware = Reflect.get(input, "powerAware");
   if (
     (globalLimit !== null && typeof globalLimit !== "number") ||
-    !Array.isArray(rawOverrides)
+    !Array.isArray(rawOverrides) ||
+    typeof powerAware !== "boolean"
   ) {
     throw new Error("Expected configuration input");
   }
@@ -56,7 +63,7 @@ function configurationInput(input: unknown): ConfigurationInput {
     }
     return { hostId, limit };
   });
-  return { globalLimit, hostOverrides };
+  return { globalLimit, hostOverrides, powerAware };
 }
 
 describe("Concurrency limit settings", () => {
@@ -69,6 +76,7 @@ describe("Concurrency limit settings", () => {
           getConfiguration: () => ({
             globalLimit: null,
             hostOverrides: [],
+            powerAware: true,
             hosts,
           }),
           setConfiguration: (input) => {
@@ -110,7 +118,7 @@ describe("Concurrency limit settings", () => {
     await waitFor(() =>
       expect(slot.rpcCalls).toContainEqual({
         method: "setConfiguration",
-        input: { globalLimit: 3, hostOverrides: [] },
+        input: { globalLimit: 3, hostOverrides: [], powerAware: true },
       }),
     );
 
@@ -125,6 +133,7 @@ describe("Concurrency limit settings", () => {
         input: {
           globalLimit: 3,
           hostOverrides: [{ hostId: "host-a", limit: 2 }],
+          powerAware: true,
         },
       }),
     );

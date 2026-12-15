@@ -17,12 +17,15 @@ import {
   resolveHostLimit,
   type LimitConfiguration,
 } from "./limits.js";
+import { hostPowerStateSchema, type HostPowerState } from "./power.js";
 
 const CONFIGURATION_KEY = "configuration";
 const CAPACITIES_KEY = "host-capacities";
 const CONFIGURATION_CHANGED_CHANNEL = "configuration-changed";
 const RETRY_MIN_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
+const POWER_REFRESH_TTL_MS = 30_000;
+const POWER_REFRESH_TIMEOUT_MS = 1_500;
 export const MAX_REASON_LENGTH = 200;
 
 const JSON_OPTION = {
@@ -40,6 +43,7 @@ const hostOverrideSchema = z
 const configurationShape = {
   globalLimit: limitSchema.nullable(),
   hostOverrides: z.array(hostOverrideSchema).max(256),
+  powerAware: z.boolean().default(true),
 };
 const configurationSchema = z
   .object(configurationShape)
@@ -77,6 +81,8 @@ const hostConfigurationSchema = z
           automaticLimit: limitSchema,
           effectiveLimit: limitSchema,
           override: limitSchema.nullable(),
+          powerState: hostPowerStateSchema.nullable(),
+          powerReason: z.string().nullable(),
         })
         .strict(),
     ),
@@ -101,6 +107,7 @@ type RefreshOutcome = "settled" | "retry";
 const DEFAULT_CONFIGURATION: Configuration = {
   globalLimit: null,
   hostOverrides: [],
+  powerAware: true,
 };
 
 const CAPACITY_FREED_EVENTS = [
@@ -118,6 +125,7 @@ function normalizeConfiguration(
     hostOverrides: [...configuration.hostOverrides].sort((left, right) =>
       left.hostId.localeCompare(right.hostId),
     ),
+    powerAware: configuration.powerAware ?? true,
   };
 }
 
@@ -166,6 +174,7 @@ function setHostOverride(
   return normalizeConfiguration({
     globalLimit: configuration.globalLimit,
     hostOverrides,
+    powerAware: configuration.powerAware,
   });
 }
 
@@ -175,6 +184,7 @@ function formatHostLine(host: {
   availableParallelism: number | null;
   effectiveLimit: number;
   override: number | null;
+  powerReason: string | null;
 }): string {
   const source =
     host.override === null
@@ -184,7 +194,9 @@ function formatHostLine(host: {
     host.availableParallelism === null
       ? "processors unknown"
       : `${host.availableParallelism} processors`;
-  return `${host.name}: ${source} (${processors}, ${host.status})`;
+  const powerSuffix =
+    host.powerReason === null ? "" : `, ${host.powerReason}`;
+  return `${host.name}: ${source} (${processors}, ${host.status}${powerSuffix})`;
 }
 
 export default async function concurrencyLimitPlugin(
@@ -208,6 +220,10 @@ export default async function concurrencyLimitPlugin(
       record.availableParallelism,
     ]),
   );
+  const powerStates = new Map<
+    string,
+    { state: HostPowerState; updatedAt: number }
+  >();
 
   async function readConfiguration() {
     const availableHosts = await bb.sdk.hosts.list();
@@ -215,10 +231,12 @@ export default async function concurrencyLimitPlugin(
       ...configuration,
       hosts: availableHosts.map(({ id, name, status }) => {
         const availableParallelism = capacities.get(id) ?? null;
+        const powerState = powerStates.get(id)?.state ?? null;
         const resolved = resolveHostLimit(
           configuration,
           id,
           availableParallelism,
+          powerState,
         );
         return {
           id,
@@ -228,6 +246,8 @@ export default async function concurrencyLimitPlugin(
           automaticLimit: automaticHostLimit(availableParallelism),
           effectiveLimit: resolved.limit,
           override: resolved.mode === "override" ? resolved.limit : null,
+          powerState,
+          powerReason: resolved.powerReason,
         };
       }),
     };
@@ -284,6 +304,7 @@ export default async function concurrencyLimitPlugin(
                 ? JSON.stringify(view)
                 : [
                     `Overall: ${view.globalLimit === null ? "unlimited" : view.globalLimit}`,
+                    `Power-aware: ${view.powerAware ? "on" : "off"}`,
                     "Automatic host limit: one thread per available processor",
                     ...view.hosts.map(formatHostLine),
                   ].join("\n"),
@@ -359,6 +380,36 @@ export default async function concurrencyLimitPlugin(
             };
           },
         }),
+        power: cliCommand({
+          summary: "Show or toggle power-aware concurrency scaling",
+          positionals: [
+            {
+              name: "state",
+              description: "on or off; omit to print the current setting",
+            },
+          ],
+          options: { json: JSON_OPTION },
+          async run(input) {
+            const requested = input.positionals.state;
+            if (requested !== undefined) {
+              if (requested !== "on" && requested !== "off") {
+                throw new PluginCliError("Power state must be 'on' or 'off'", {
+                  code: "invalid_power_state",
+                });
+              }
+              await saveConfiguration({
+                ...configuration,
+                powerAware: requested === "on",
+              });
+            }
+            return {
+              exitCode: 0,
+              stdout: input.options.json
+                ? JSON.stringify({ powerAware: configuration.powerAware })
+                : `Power-aware: ${configuration.powerAware ? "on" : "off"}`,
+            };
+          },
+        }),
       },
     }),
   );
@@ -409,6 +460,12 @@ export default async function concurrencyLimitPlugin(
             ) {
               capacities.set(availableHost.id, result.availableParallelism);
               changed = true;
+            }
+            if (result.powerState !== undefined) {
+              powerStates.set(availableHost.id, {
+                state: result.powerState,
+                updatedAt: Date.now(),
+              });
             }
           } catch (error) {
             if (signal.aborted) return;
@@ -546,10 +603,35 @@ export default async function concurrencyLimitPlugin(
     }
 
     if (host !== null) {
+      if (configuration.powerAware && capacities.has(host.id)) {
+        const lastPowerUpdate = powerStates.get(host.id)?.updatedAt ?? 0;
+        if (Date.now() - lastPowerUpdate > POWER_REFRESH_TTL_MS) {
+          try {
+            const result = await hostClient.call("getCapacity", null, {
+              hostId: host.id,
+              signal: AbortSignal.timeout(POWER_REFRESH_TIMEOUT_MS),
+            });
+            if (capacities.get(host.id) !== result.availableParallelism) {
+              capacities.set(host.id, result.availableParallelism);
+              await persistCapacities();
+            }
+            if (result.powerState !== undefined) {
+              powerStates.set(host.id, {
+                state: result.powerState,
+                updatedAt: Date.now(),
+              });
+            }
+          } catch {
+            // Do not block dispatch if power refresh fails or times out.
+          }
+        }
+      }
+
       const resolved = resolveHostLimit(
         configuration,
         host.id,
         capacities.get(host.id) ?? null,
+        powerStates.get(host.id)?.state ?? null,
       );
       const onHost = running.filter((thread) => thread.hostId === host.id);
       if (onHost.length >= resolved.limit) {

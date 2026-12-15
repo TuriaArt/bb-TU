@@ -5,6 +5,10 @@ export const RESET_BUFFER_MS = 15_000;
 
 export const RESET_JITTER_MS = 30_000;
 
+export const ACCOUNT_SWITCH_BUFFER_MS = 1_000;
+
+export const ACCOUNT_SWITCH_JITTER_MS = 2_000;
+
 export const DEFAULT_MAXIMUM_WAIT_MS = 6 * 60 * 60 * 1_000;
 
 export const OVERLOAD_RETRY_BASE_MS = 5_000;
@@ -33,6 +37,7 @@ export interface RetryPolicyInput {
   failure: PluginTurnFailedEvent;
   availability: RetryAvailability;
   maximumWaitMs: number | null;
+  fastAccountSwitch?: boolean;
   now: number;
   random: number;
 }
@@ -54,9 +59,13 @@ export function sendAtMs(args: {
   resetsAtMs: number;
   now: number;
   random: number;
+  bufferMs?: number;
+  jitterMs?: number;
 }): number {
+  const bufferMs = args.bufferMs ?? RESET_BUFFER_MS;
+  const jitterMs = args.jitterMs ?? RESET_JITTER_MS;
   const base = Math.max(args.resetsAtMs, args.now);
-  return base + RESET_BUFFER_MS + Math.floor(args.random * RESET_JITTER_MS);
+  return base + bufferMs + Math.floor(args.random * jitterMs);
 }
 
 export function backoffSendAtMs(args: {
@@ -135,9 +144,17 @@ export function decideRetry(input: RetryPolicyInput): RetryDecision {
       resetsAtMs - input.now > input.maximumWaitMs
     )
       return { kind: "decline", reason: "beyond-maximum-wait" };
+    const fastSwitch =
+      input.availability.kind === "ready" && (input.fastAccountSwitch ?? true);
     return {
       kind: "retry",
-      sendAt: sendAtMs({ resetsAtMs, now: input.now, random: input.random }),
+      sendAt: sendAtMs({
+        resetsAtMs,
+        now: input.now,
+        random: input.random,
+        bufferMs: fastSwitch ? ACCOUNT_SWITCH_BUFFER_MS : RESET_BUFFER_MS,
+        jitterMs: fastSwitch ? ACCOUNT_SWITCH_JITTER_MS : RESET_JITTER_MS,
+      }),
       reason: "Rate limited",
     };
   }
