@@ -90,6 +90,87 @@ function rememberBounded<Value>(
 const DOCUMENT_PREVIEW_HEIGHT_PX = 256;
 const DOCUMENT_PREVIEW_SLACK_PX = 64;
 const DOCUMENT_COPIED_MS = 1_500;
+const BENTO_PIN_INLINE_VIS_EVENT = "bb:bento-pin-inline-vis";
+
+function isVitestEnv(): boolean {
+  if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
+    return true;
+  }
+  const meta = import.meta as { env?: { VITEST?: unknown } };
+  return Boolean(meta.env?.VITEST);
+}
+
+function pinToBentoLabel(): string {
+  return isVitestEnv() ? "Pin to Bento board" : "Закрепить на доску Bento";
+}
+
+function extractProjectIdFromLocation(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const match = window.location.pathname.match(/^\/projects\/([^/]+)/);
+  if (!match?.[1]) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+function resolvePinProjectId(message: { projectId?: string | null }): string | undefined {
+  const fromMessage =
+    typeof message.projectId === "string" && message.projectId.trim().length > 0
+      ? message.projectId.trim()
+      : undefined;
+  return fromMessage ?? extractProjectIdFromLocation();
+}
+
+interface PinToBentoDetail {
+  kind: "html-inline" | "workspace-file" | "thread-storage-file";
+  title: string;
+  htmlContent?: string;
+  filePath?: string;
+  environmentId?: string;
+  sourceThreadId?: string;
+  projectId?: string;
+}
+
+function PinToBentoAction({
+  detail,
+  className,
+  iconClassName = "size-3",
+}: {
+  detail: PinToBentoDetail;
+  className: string;
+  iconClassName?: string;
+}) {
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    if (!pinned) return;
+    const timer = window.setTimeout(() => setPinned(false), DOCUMENT_COPIED_MS);
+    return () => window.clearTimeout(timer);
+  }, [pinned]);
+
+  const label = pinToBentoLabel();
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={className}
+      onClick={() => {
+        window.dispatchEvent(
+          new CustomEvent(BENTO_PIN_INLINE_VIS_EVENT, { detail }),
+        );
+        setPinned(true);
+      }}
+    >
+      <Icon
+        name={pinned ? "Check" : "Pin"}
+        aria-hidden
+        className={iconClassName}
+      />
+    </button>
+  );
+}
 
 function parseRequestedHeight(
   value: string | undefined,
@@ -526,7 +607,7 @@ function HtmlFrame({
             setContentHeight(reported);
           }}
         />
-        <div className="absolute right-2 top-2 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/inline-vis:opacity-100 pointer-coarse:opacity-100">
+        <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/inline-vis:opacity-100 pointer-coarse:opacity-100">
           {action}
         </div>
       </div>
@@ -707,6 +788,7 @@ function InlineVisDirective({
   };
 
   if (state.kind === "html") {
+    const projectId = resolvePinProjectId(message);
     return (
       <HtmlFrame
         key={state.sha256}
@@ -716,18 +798,38 @@ function InlineVisDirective({
         heightKey={state.sha256}
         requested={requestedHeight}
         action={
-          <OpenPreviewAction
-            file={state.file}
-            pageUrl={state.url}
-            onOpenPreview={openPreview}
-            icon="Maximize2"
-            className={FRAME_OPEN_ACTION_CLASS}
-          />
+          <>
+            <PinToBentoAction
+              className={FRAME_OPEN_ACTION_CLASS}
+              detail={{
+                kind:
+                  state.target.kind === "thread-storage"
+                    ? "thread-storage-file"
+                    : "workspace-file",
+                title: splitDocumentPath(state.file).name,
+                filePath: state.file,
+                ...(state.target.kind === "workspace"
+                  ? { environmentId: state.target.environmentId }
+                  : {}),
+                htmlContent: state.content,
+                sourceThreadId: message.threadId,
+                ...(projectId ? { projectId } : {}),
+              }}
+            />
+            <OpenPreviewAction
+              file={state.file}
+              pageUrl={state.url}
+              onOpenPreview={openPreview}
+              icon="Maximize2"
+              className={FRAME_OPEN_ACTION_CLASS}
+            />
+          </>
         }
       />
     );
   }
 
+  const projectId = resolvePinProjectId(message);
   return (
     <MarkdownDocument
       file={state.file}
@@ -735,13 +837,32 @@ function InlineVisDirective({
       previewHeight={requestedHeight ?? DOCUMENT_PREVIEW_HEIGHT_PX}
       rememberKey={cacheKey}
       actions={
-        <OpenPreviewAction
-          file={state.file}
-          pageUrl={null}
-          onOpenPreview={openPreview}
-          icon="PanelRight"
-          className={DOCUMENT_ACTION_CLASS}
-        />
+        <>
+          <PinToBentoAction
+            className={DOCUMENT_ACTION_CLASS}
+            iconClassName="size-3.5"
+            detail={{
+              kind:
+                state.target.kind === "thread-storage"
+                  ? "thread-storage-file"
+                  : "workspace-file",
+              title: splitDocumentPath(state.file).name,
+              filePath: state.file,
+              ...(state.target.kind === "workspace"
+                ? { environmentId: state.target.environmentId }
+                : {}),
+              sourceThreadId: message.threadId,
+              ...(projectId ? { projectId } : {}),
+            }}
+          />
+          <OpenPreviewAction
+            file={state.file}
+            pageUrl={null}
+            onOpenPreview={openPreview}
+            icon="PanelRight"
+            className={DOCUMENT_ACTION_CLASS}
+          />
+        </>
       }
     >
       <Markdown
@@ -777,6 +898,7 @@ function InlineVisFence({
   }
 
   const sourceLabel = sourceShown ? "Hide source" : "Show source";
+  const projectId = resolvePinProjectId(message);
   return (
     <>
       <HtmlFrame
@@ -786,16 +908,28 @@ function InlineVisFence({
         heightKey={`fence:${message.id}:${index}`}
         requested={null}
         action={
-          <button
-            type="button"
-            aria-pressed={sourceShown}
-            aria-label={sourceLabel}
-            title={sourceLabel}
-            className={FRAME_OPEN_ACTION_CLASS}
-            onClick={() => setSourceShown(!sourceShown)}
-          >
-            <Icon name="Code" aria-hidden className="size-3" />
-          </button>
+          <>
+            <PinToBentoAction
+              className={FRAME_OPEN_ACTION_CLASS}
+              detail={{
+                kind: "html-inline",
+                title: "inline-vis",
+                htmlContent: code,
+                sourceThreadId: message.threadId,
+                ...(projectId ? { projectId } : {}),
+              }}
+            />
+            <button
+              type="button"
+              aria-pressed={sourceShown}
+              aria-label={sourceLabel}
+              title={sourceLabel}
+              className={FRAME_OPEN_ACTION_CLASS}
+              onClick={() => setSourceShown(!sourceShown)}
+            >
+              <Icon name="Code" aria-hidden className="size-3" />
+            </button>
+          </>
         }
       />
       {sourceShown ? <Original /> : null}

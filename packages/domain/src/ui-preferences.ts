@@ -187,6 +187,34 @@ const bentoSessionStageSchema = z.object({
   threadOverrides: bentoSessionModeRecordSchema,
 });
 
+export const BENTO_PINNED_ARTIFACTS_MAX_ENTRIES = 24;
+
+export const bentoPinnedArtifactSchema = z.object({
+  id: z.string().min(1).max(120),
+  scopeKey: z.string().min(1).max(160),
+  title: z.string().min(1).max(160),
+  kind: z.enum(["html-inline", "workspace-file", "thread-storage-file"]),
+  htmlContent: z.string().max(150_000).optional(),
+  filePath: z.string().max(500).optional(),
+  environmentId: z.string().max(160).optional(),
+  sourceThreadId: z.string().max(160).optional(),
+  autoRefreshSeconds: z.number().int().min(0).max(3600).default(0),
+  pinnedAt: z.number().int().nonnegative(),
+});
+
+export type BentoPinnedArtifact = z.infer<typeof bentoPinnedArtifactSchema>;
+
+export const bentoPinnedArtifactsMapSchema = z
+  .record(uiPreferenceStringSchema, bentoPinnedArtifactSchema)
+  .refine(
+    (value) => Object.keys(value).length <= BENTO_PINNED_ARTIFACTS_MAX_ENTRIES,
+    `At most ${BENTO_PINNED_ARTIFACTS_MAX_ENTRIES} entries`,
+  );
+
+export type BentoPinnedArtifactsMap = z.infer<
+  typeof bentoPinnedArtifactsMapSchema
+>;
+
 export const UI_PREFERENCE_KEYS = [
   "sidebar.organizationMode",
   "sidebar.threadGrouping.environment",
@@ -225,6 +253,7 @@ export const UI_PREFERENCE_KEYS = [
   "bento.projectFolderSkins",
   "bento.orchestratorModels",
   "bento.sessionStage",
+  "bento.pinnedArtifacts",
 ] as const;
 export type UiPreferenceKey = (typeof UI_PREFERENCE_KEYS)[number];
 const uiPreferenceKeySchema = z.enum(UI_PREFERENCE_KEYS);
@@ -440,6 +469,11 @@ export const uiPreferenceDefinitions = {
     bentoSessionStageSchema,
     { projectDefaults: {}, threadOverrides: {} },
     "Bento Level 3 session stage modes (chat, split, artifact) per project default and thread override.",
+  ),
+  "bento.pinnedArtifacts": defineUiPreference(
+    bentoPinnedArtifactsMapSchema,
+    {},
+    "Pinned inline-vis HTML and file artifacts rendered as persistent Bento tiles per scope (office or project:<id>).",
   ),
 } as const satisfies Record<UiPreferenceKey, UiPreferenceDefinition>;
 

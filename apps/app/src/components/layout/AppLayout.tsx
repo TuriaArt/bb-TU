@@ -151,6 +151,7 @@ import { BentoCompassActiveContext } from "@/lib/bento/compass-context";
 import { bentoWorkspaceEnabledAtom } from "@/lib/bento/enabled-atom";
 import { lastBentoRouteAtom } from "@/lib/bento/stage-atoms";
 import { isBentoComposeLocation } from "@/lib/bento/compose-route";
+import { useBentoPinInlineVisBridge } from "@/lib/bento/pinned-artifacts";
 
 const LazyBentoTopCompass = lazy(() =>
   import("@/components/bento/BentoTopCompass").then((module) => ({
@@ -584,6 +585,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
   );
   const location = useLocation();
   useRedirectRetiredPluginPaths();
+  useBentoPinInlineVisBridge();
   const [bentoEnabled, setBentoEnabled] = useAtom(bentoWorkspaceEnabledAtom);
   const setLastBentoRoute = useSetAtom(lastBentoRouteAtom);
   const { projectId, threadId, isThreadView, isArchivedView, isRootView } =

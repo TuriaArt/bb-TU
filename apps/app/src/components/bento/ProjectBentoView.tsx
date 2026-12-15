@@ -25,6 +25,10 @@ import {
 } from "@/lib/bento/atoms";
 import { usePluginBentoWidgets } from "@/lib/bento/plugin-widgets";
 import {
+  bentoPinnedArtifactsAtom,
+  createPinnedArtifactWidgetMeta,
+} from "@/lib/bento/pinned-artifacts";
+import {
   DEFAULT_PROJECT_DEVICE_LAYOUTS,
   getProjectScopeKey,
   PROJECT_WIDGET_META_BY_ID,
@@ -50,6 +54,7 @@ import { BentoGrid } from "./BentoGrid";
 import { BentoMediaCoverWidget } from "./BentoMediaCoverWidget";
 import { BentoNotesWidget } from "./BentoNotesWidget";
 import { BentoOrchestratorWidget } from "./BentoOrchestratorWidget";
+import { BentoPinnedArtifactWidget } from "./BentoPinnedArtifactWidget";
 import { BentoProjectAnchorWidget } from "./BentoProjectAnchorWidget";
 
 function useProjectEntry(projectId: string) {
@@ -515,14 +520,23 @@ export function ProjectBentoView({ projectId }: { projectId: string }) {
   const orchestratorThreads = useAtomValue(bentoOrchestratorThreadsAtom);
   const scopeKey = getProjectScopeKey(projectId);
   const pluginWidgets = usePluginBentoWidgets("project", { projectId });
+  const pinnedArtifacts = useAtomValue(bentoPinnedArtifactsAtom);
 
   const widgetsById = useMemo<ReadonlyMap<string, BentoWidgetDefinition>>(() => {
     const map = buildBuiltinProjectWidgetRegistry(projectId);
     for (const widget of pluginWidgets) {
       map.set(widget.id, widget);
     }
+    for (const artifact of Object.values(pinnedArtifacts)) {
+      if (artifact.scopeKey !== scopeKey) continue;
+      const meta = createPinnedArtifactWidgetMeta(artifact);
+      map.set(meta.id, {
+        ...meta,
+        render: () => <BentoPinnedArtifactWidget artifactId={artifact.id} />,
+      });
+    }
     return map;
-  }, [pluginWidgets, projectId]);
+  }, [pinnedArtifacts, pluginWidgets, projectId, scopeKey]);
 
   const handleUpdateDevicePlacements = useCallback(
     (device: BentoDeviceProfile, nextPlacements: BentoTilePlacement[]) => {
