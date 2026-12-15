@@ -36,6 +36,7 @@ import {
 import type { UiPreferenceKey, UiPreferenceValue } from "@bb/domain";
 import { BbHttpError, type BbSdk } from "@bb/sdk";
 import { z } from "zod";
+import { registerBentoBlueprintCommands } from "./bento-blueprints.js";
 import { action } from "../action.js";
 import { createCliBbSdk } from "../client.js";
 import { outputJson, type JsonOutputOptions } from "../command-result.js";
@@ -159,7 +160,7 @@ function resolveScope(
   );
 }
 
-function resolvePresetProjectId(
+export function resolvePresetProjectId(
   opts: { project?: string },
   getContext: () => ContextSnapshot,
 ): string {
@@ -179,7 +180,7 @@ function isUiPreferenceConflict(error: unknown): boolean {
   return error instanceof BbHttpError && error.status === 409;
 }
 
-async function updateUiPreference<Key extends UiPreferenceKey>(
+export async function updateUiPreference<Key extends UiPreferenceKey>(
   sdk: BbSdk,
   key: Key,
   updater: (current: UiPreferenceValue<Key>) => UiPreferenceValue<Key>,
@@ -204,7 +205,7 @@ async function updateUiPreference<Key extends UiPreferenceKey>(
   }
 }
 
-async function loadScopeCatalog(
+export async function loadScopeCatalog(
   sdk: BbSdk,
   resolved: { scope: "office" | "project"; projectId?: string },
 ): Promise<{
@@ -945,4 +946,6 @@ export function registerBentoCommands(
         }
       }),
     );
+
+  registerBentoBlueprintCommands(bento, getUrl, getContext);
 }

@@ -116,6 +116,19 @@ bb bento notes add "Проверить релиз" --project <id> --json
 bb bento notes toggle 1 --project <id> --json
 ```
 
+### Workspace Blueprints (`bb bento blueprint`)
+
+Единый декларативный пресет проекта (3-device Bento + роли + память + scoped MCP + кастомный виджет):
+
+```sh
+bb bento blueprint list --json
+bb bento blueprint show fullstack-engineering --json
+bb bento blueprint apply fullstack-engineering --project <id> --with-widget --dry-run --json
+bb bento blueprint apply fullstack-engineering --project <id> --with-widget --json
+bb bento blueprint scaffold-widget sprint-pulse --title "Пульс" --template kpi-pulse --project <id> --build --json
+bb bento blueprint export --project <id> --out .bb/blueprint.json --json
+```
+
 ---
 
 ## 5. Другие каналы саморасширения (Zero-Rebuild)
