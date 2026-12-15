@@ -362,6 +362,24 @@ export const BUILTIN_PROJECT_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] =
     mobilePriority: 3,
     mobileSize: [2, 2],
   },
+  {
+    id: "project-conflict-radar",
+    title: "Радар конфликтов",
+    description:
+      "Пересечения изменённых файлов между параллельными сессиями проекта до мержа",
+    icon: "AlertTriangle",
+    scopes: ["project"],
+    sizes: [
+      [4, 2],
+      [3, 2],
+      [2, 2],
+      [4, 3],
+    ],
+    minCols: 2,
+    minRows: 2,
+    mobilePriority: 2,
+    mobileSize: [2, 2],
+  },
 ];
 
 export const OFFICE_WIDGET_META_BY_ID: ReadonlyMap<

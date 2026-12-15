@@ -23,6 +23,7 @@ import {
   bentoOrchestratorThreadsAtom,
   updateScopeDevicePlacements,
 } from "@/lib/bento/atoms";
+import { useProjectConflictRadar } from "@/lib/bento/conflict-radar";
 import { usePluginBentoWidgets } from "@/lib/bento/plugin-widgets";
 import {
   bentoPinnedArtifactsAtom,
@@ -51,6 +52,7 @@ import {
 } from "@/lib/route-paths";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
 import { BentoGrid } from "./BentoGrid";
+import { BentoConflictRadarWidget } from "./BentoConflictRadarWidget";
 import { BentoMediaCoverWidget } from "./BentoMediaCoverWidget";
 import { BentoNotesWidget } from "./BentoNotesWidget";
 import { BentoOrchestratorWidget } from "./BentoOrchestratorWidget";
@@ -130,6 +132,31 @@ function ProjectSessionsWidget({ projectId }: { projectId: string }) {
   const openNewThread = useOpenNewThread();
   const { project, threads, isLoading } = useProjectEntry(projectId);
   const now = useRelativeTimeNow();
+  const conflictRadar = useProjectConflictRadar(projectId, threads);
+
+  const conflictTooltip = useMemo(() => {
+    const parts: string[] = [];
+    if (conflictRadar.sharedEnvironmentRisks.length > 0) {
+      parts.push(
+        `Общая директория: ${conflictRadar.sharedEnvironmentRisks.length}`,
+      );
+    }
+    if (conflictRadar.fileConflicts.length > 0) {
+      const preview = conflictRadar.fileConflicts
+        .slice(0, 3)
+        .map((c) => c.path)
+        .join(", ");
+      const extra =
+        conflictRadar.fileConflicts.length > 3
+          ? ` (+${conflictRadar.fileConflicts.length - 3})`
+          : "";
+      parts.push(`Файлы: ${preview}${extra}`);
+    }
+    return parts.join(" • ");
+  }, [
+    conflictRadar.fileConflicts,
+    conflictRadar.sharedEnvironmentRisks.length,
+  ]);
 
   const handleOpenThread = useCallback(
     (thread: ThreadListEntry) => {
@@ -204,9 +231,30 @@ function ProjectSessionsWidget({ projectId }: { projectId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <span className="bb-bento-kpi">{threads.length}</span>
-          <span className="text-xs text-muted-foreground">сессий</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex items-baseline gap-2">
+            <span className="bb-bento-kpi">{threads.length}</span>
+            <span className="text-xs text-muted-foreground">сессий</span>
+          </div>
+          {conflictRadar.totalRiskCount > 0 ? (
+            <span
+              data-testid="bento-project-conflict-badge"
+              title={conflictTooltip}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums",
+                conflictRadar.highRiskCount > 0
+                  ? "border-destructive/40 bg-destructive/15 text-destructive"
+                  : "border-primary/40 bg-primary/15 text-primary",
+              )}
+            >
+              <Icon
+                name="AlertTriangle"
+                className="size-3 shrink-0"
+                aria-hidden="true"
+              />
+              <span>Конфликты: {conflictRadar.totalRiskCount}</span>
+            </span>
+          ) : null}
         </div>
         <button
           type="button"
@@ -494,6 +542,9 @@ function buildBuiltinProjectWidgetRegistry(
   ));
   register("project-sessions", () => (
     <ProjectSessionsWidget projectId={projectId} />
+  ));
+  register("project-conflict-radar", () => (
+    <BentoConflictRadarWidget projectId={projectId} />
   ));
   register("project-pulse", () => <ProjectPulseWidget projectId={projectId} />);
   register("project-plugins", () => <ProjectPluginsWidget />);
