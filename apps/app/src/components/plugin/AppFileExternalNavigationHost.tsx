@@ -19,6 +19,7 @@ function SettleOnLoadFailure({ onSettled }: { onSettled: () => void }) {
 
 const LazyAppFileExternalNavigationDispatcher = defineSplit<{
   intent: ExperimentalFileOpenOptions;
+  mode: "open" | "reveal";
   onSettled: () => void;
 }>({
   id: "app-file-external-navigation-dispatcher",
@@ -34,6 +35,7 @@ const LazyAppFileExternalNavigationDispatcher = defineSplit<{
 interface ExternalFileIntentRequest {
   id: number;
   intent: ExperimentalFileOpenOptions;
+  mode: "open" | "reveal";
 }
 
 export function AppFileExternalNavigationHost({
@@ -48,17 +50,30 @@ export function AppFileExternalNavigationHost({
     queueRef.current = next;
     setQueue(next);
   }, []);
-  const openFileExternally = useCallback(
-    (intent: ExperimentalFileOpenOptions): boolean => {
+  const enqueueIntent = useCallback(
+    (
+      intent: ExperimentalFileOpenOptions,
+      mode: "open" | "reveal",
+    ): boolean => {
       if (queueRef.current.length >= MAX_PENDING_EXTERNAL_FILE_INTENTS) {
         return false;
       }
-      const request = { id: nextRequestIdRef.current, intent };
+      const request = { id: nextRequestIdRef.current, intent, mode };
       nextRequestIdRef.current += 1;
       replaceQueue([...queueRef.current, request]);
       return true;
     },
     [replaceQueue],
+  );
+  const openFileExternally = useCallback(
+    (intent: ExperimentalFileOpenOptions): boolean =>
+      enqueueIntent(intent, "open"),
+    [enqueueIntent],
+  );
+  const revealFileInFileManager = useCallback(
+    (intent: ExperimentalFileOpenOptions): boolean =>
+      enqueueIntent(intent, "reveal"),
+    [enqueueIntent],
   );
   const current = queue[0] ?? null;
   const settleCurrent = useCallback(() => {
@@ -66,8 +81,8 @@ export function AppFileExternalNavigationHost({
   }, [replaceQueue]);
 
   const capabilities = useMemo(
-    () => ({ openFileExternally }),
-    [openFileExternally],
+    () => ({ openFileExternally, revealFileInFileManager }),
+    [openFileExternally, revealFileInFileManager],
   );
   return (
     <AppNavigationHostProvider capabilities={capabilities}>
@@ -76,6 +91,7 @@ export function AppFileExternalNavigationHost({
         <LazyAppFileExternalNavigationDispatcher
           key={current.id}
           intent={current.intent}
+          mode={current.mode}
           onSettled={settleCurrent}
         />
       )}

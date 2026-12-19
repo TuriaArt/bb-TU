@@ -856,11 +856,16 @@ function ThreadScreenPanelShell({
   const footer = (
     <div
       data-thread-composer-footer=""
-      className={cn("relative", surfaceClassName)}
+      className={cn(
+        "relative",
+        layout === "document" ? surfaceClassName : "bg-transparent",
+      )}
     >
-      <div data-thread-composer-fade="">
-        <OverflowFade placement="above" tone={tone} />
-      </div>
+      {layout === "document" ? (
+        <div data-thread-composer-fade="">
+          <OverflowFade placement="above" tone={tone} />
+        </div>
+      ) : null}
       <div
         className={cn(
           "px-4 pb-4 pt-2",
@@ -901,7 +906,7 @@ function ThreadScreenPanelShell({
       <BottomAnchoredScrollBody
         key={threadId}
         scrollAreaClassName={cn(surfaceClassName, "scroll-pt-4")}
-        contentClassName="!pb-3 !pt-4"
+        contentClassName="!pb-6 !pt-4"
         maxWidthClassName={pageWidthClassName}
         footer={footer}
         scrollAnchorThreadId={threadId}

@@ -229,6 +229,11 @@ export const bentoOfficeBriefingSchema = z.object({
   sourceThreadId: z.string().min(1).max(160).optional(),
   automationId: z.string().min(1).max(160).optional(),
   scheduleLabel: z.string().min(1).max(120).optional(),
+  providerId: z.string().min(1).max(128).optional(),
+  providerDisplayName: z.string().min(1).max(160).optional(),
+  model: z.string().min(1).max(256).optional(),
+  fallbackFromProviderId: z.string().min(1).max(128).optional(),
+  fallbackReason: z.string().min(1).max(500).optional(),
 });
 
 export type BentoOfficeBriefing = z.infer<typeof bentoOfficeBriefingSchema>;

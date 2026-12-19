@@ -230,6 +230,10 @@ export const ruAppPluginsUi = {
     "Целевой файл недоступен на указанном хосте.",
   "pluginsUi.fileExternalNav.openErrorTitle":
     "Не удалось открыть файл во внешнем приложении",
+  "pluginsUi.fileExternalNav.revealErrorDescription":
+    "Локальный файловый менеджер недоступен для этого хоста.",
+  "pluginsUi.fileExternalNav.revealErrorTitle":
+    "Не удалось показать файл в файловом менеджере",
 
   "pluginsUi.fileLink.loading": "Загрузка…",
 
@@ -245,6 +249,9 @@ export const ruAppPluginsUi = {
   "pluginsUi.fileLinkMenu.openIn": "Открыть в",
   "pluginsUi.fileLinkMenu.openPreview": "Открыть предпросмотр",
   "pluginsUi.fileLinkMenu.openWith": "Открыть с помощью",
+  "pluginsUi.fileLinkMenu.revealInExplorer": "Показать в Проводнике",
+  "pluginsUi.fileLinkMenu.revealInFileManager": "Показать в {name}",
+  "pluginsUi.fileLinkMenu.revealInFolder": "Показать в папке",
 
   "pluginsUi.guideButton.label": "Руководство по плагинам",
   "pluginsUi.guideButton.openError":

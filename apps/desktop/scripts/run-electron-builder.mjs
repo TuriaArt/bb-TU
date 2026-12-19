@@ -186,7 +186,7 @@ function resolveElectronBuilderConfig(baseConfig, env, electronBuilderArgs) {
   };
   config.win = {
     ...config.win,
-    icon: "assets/" + releaseConfig.iconFileName,
+    icon: releaseConfig.windowsIconPath,
   };
   if (electronBuilderArgs.includes("--win")) {
     config.extraMetadata = {

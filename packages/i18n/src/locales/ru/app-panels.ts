@@ -344,6 +344,8 @@ export const ruAppPanels = {
   "panels.filePreview.revealInFileManager": "Показать в {name}",
   "panels.filePreview.revealInExplorer": "Показать в Проводнике",
   "panels.filePreview.revealInFolder": "Показать в папке",
+  "panels.filePreview.revealShortExplorer": "Проводник",
+  "panels.filePreview.revealShortFolder": "Папка",
   "panels.filePreview.previewTab": "Просмотр",
   "panels.filePreview.rawTab": "Исходный код",
   "panels.filePreview.fileActions": "Действия с файлом",

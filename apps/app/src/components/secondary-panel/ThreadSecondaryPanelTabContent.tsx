@@ -13,6 +13,7 @@ import {
 } from "@/hooks/queries/file-preview-queries";
 import { useHostFilePreview } from "@/hooks/queries/host-file-preview-query";
 import { selectHosts, useHosts } from "@/hooks/queries/host-queries";
+import { useSystemConfig } from "@/hooks/queries/system-queries";
 import { TerminalHostSelector } from "./TerminalHostSelector";
 import {
   buildEnvironmentFileContentUrl,
@@ -26,9 +27,15 @@ import {
   type FilePreview,
   type FilePreviewLineRange,
 } from "@bb/client-core";
+import {
+  canonicalProjectAttachmentPath,
+  joinHostPath,
+} from "@bb/domain";
 import { SecondaryPanelFilePreview } from "./ThreadStorageFilePreview";
 import { buildMarkdownFileRouting } from "@/components/ui/markdown-file-routing";
 import { useAppNavigationHost } from "@/lib/app-navigation-host";
+import { useLiveFileOpenTargets } from "@/hooks/useLiveFileOpenTargets";
+import type { LiveFileRoot } from "@/hooks/useResolvedLiveFileTarget";
 import {
   useLocalFileLinkOpener,
   useThreadFileLinkOpener,
@@ -36,6 +43,7 @@ import {
 import {
   getAbsoluteDirname,
   isAbsoluteFilePathWithinRoot,
+  resolveAbsoluteFilePath,
 } from "@bb/shared-ui/lib/absolute-file-path";
 import { buildHostFileContentUrl } from "@/lib/file-content-urls";
 
@@ -113,6 +121,52 @@ interface ThreadStorageFilePreviewTabContentProps {
   threadId: string;
 }
 
+function resolveAttachmentAbsolutePath(
+  dataDir: string | undefined,
+  projectId: string,
+  path: string,
+): string | null {
+  if (!dataDir) return null;
+  let canonical: string;
+  try {
+    canonical = canonicalProjectAttachmentPath(path);
+  } catch {
+    return null;
+  }
+  return joinHostPath({
+    rootPath: dataDir,
+    relativePath: `attachments/${projectId}/${canonical}`,
+  });
+}
+
+function useRevealFallback(
+  isPanelOpen: boolean,
+  fallbackRoot: LiveFileRoot | null,
+  onRevealInFileManager?: (path: string) => void,
+  fileManagerLabel?: string | null,
+  revealPathOverride?: string | null,
+): {
+  onRevealInFileManager: ((path: string) => void) | undefined;
+  fileManagerLabel: string | null;
+} {
+  const fallbackTargets = useLiveFileOpenTargets(
+    isPanelOpen && onRevealInFileManager === undefined ? fallbackRoot : null,
+  );
+  if (onRevealInFileManager !== undefined) {
+    return {
+      onRevealInFileManager,
+      fileManagerLabel: fileManagerLabel ?? null,
+    };
+  }
+  return {
+    onRevealInFileManager: fallbackTargets.canRevealInFileManager
+      ? (path: string) =>
+          fallbackTargets.revealFileInFileManager(revealPathOverride ?? path)
+      : undefined,
+    fileManagerLabel: fallbackTargets.fileManagerTarget?.label ?? null,
+  };
+}
+
 function filePreviewQueryProps(query: UseQueryResult<FilePreview>) {
   return {
     contentUpdatedAt: query.dataUpdatedAt,
@@ -149,6 +203,12 @@ export function WorkspaceFilePreviewTabContent({
   );
   const environmentHostId = environmentQuery.data?.hostId ?? null;
   const environmentRootPath = environmentQuery.data?.path ?? null;
+  const revealFallback = useRevealFallback(
+    isPanelOpen,
+    environmentId ? { kind: "workspace", environmentId } : null,
+    onRevealInFileManager,
+    fileManagerLabel,
+  );
   const { openLink } = useThreadFileLinkOpener({
     environment: environmentQuery.data,
     openFilePreview: navigation.openFilePreview,
@@ -189,8 +249,8 @@ export function WorkspaceFilePreviewTabContent({
       markdownLinkRouting={markdownLinkRouting}
       onSelectionAddToChat={onSelectionAddToChat}
       onOpenInEditor={onOpenInEditor}
-      onRevealInFileManager={onRevealInFileManager}
-      fileManagerLabel={fileManagerLabel}
+      onRevealInFileManager={revealFallback.onRevealInFileManager}
+      fileManagerLabel={revealFallback.fileManagerLabel}
       statusLabel={
         source === null ? null : getEnvironmentFilePreviewSourceRef(source)
       }
@@ -218,6 +278,20 @@ export function ProjectFilePreviewTabContent({
     activePath,
     { environmentId, hostId },
     { enabled: isPanelOpen },
+  );
+  const resolvedProjectAbsolutePath =
+    copyPath ?? resolveAbsoluteFilePath({ path: activePath, rootPath });
+  const projectRevealFallbackRoot: LiveFileRoot | null = environmentId
+    ? { kind: "workspace", environmentId }
+    : hostId && resolvedProjectAbsolutePath !== null
+      ? { kind: "host", hostId }
+      : null;
+  const revealFallback = useRevealFallback(
+    isPanelOpen,
+    projectRevealFallbackRoot,
+    onRevealInFileManager,
+    fileManagerLabel,
+    environmentId ? null : resolvedProjectAbsolutePath,
   );
   const markdownLinkRouting = useMemo(
     () =>
@@ -248,8 +322,8 @@ export function ProjectFilePreviewTabContent({
       markdownLinkRouting={markdownLinkRouting}
       onSelectionAddToChat={onSelectionAddToChat}
       onOpenInEditor={onOpenInEditor}
-      onRevealInFileManager={onRevealInFileManager}
-      fileManagerLabel={fileManagerLabel}
+      onRevealInFileManager={revealFallback.onRevealInFileManager}
+      fileManagerLabel={revealFallback.fileManagerLabel}
       statusLabel={null}
     />
   );
@@ -284,6 +358,12 @@ export function HostFilePreviewTabContent({
   );
   const environmentHostId = environment?.hostId ?? null;
   const workspaceRootPath = environment?.path ?? null;
+  const revealFallback = useRevealFallback(
+    isPanelOpen,
+    environmentHostId ? { kind: "host", hostId: environmentHostId } : null,
+    onRevealInFileManager,
+    fileManagerLabel,
+  );
   const markdownLinkRouting = useMemo(() => {
     return buildMarkdownFileRouting({
       hostId: environmentHostId,
@@ -313,8 +393,8 @@ export function HostFilePreviewTabContent({
       markdownLinkRouting={markdownLinkRouting}
       onSelectionAddToChat={onSelectionAddToChat}
       onOpenInEditor={onOpenInEditor}
-      onRevealInFileManager={onRevealInFileManager}
-      fileManagerLabel={fileManagerLabel}
+      onRevealInFileManager={revealFallback.onRevealInFileManager}
+      fileManagerLabel={revealFallback.fileManagerLabel}
       statusLabel={null}
     />
   );
@@ -377,6 +457,31 @@ function HostScopedFilePreview({
     enabled: isPanelOpen,
   });
   const navigation = useAppNavigationHost();
+  const fallbackTargets = useLiveFileOpenTargets(
+    isPanelOpen &&
+      (onRevealInFileManager === undefined || onOpenInEditor === undefined)
+      ? { kind: "host", hostId }
+      : null,
+  );
+  const effectiveOnRevealInFileManager =
+    onRevealInFileManager ??
+    (fallbackTargets.canRevealInFileManager
+      ? fallbackTargets.revealFileInFileManager
+      : undefined);
+  const effectiveFileManagerLabel =
+    onRevealInFileManager !== undefined
+      ? (fileManagerLabel ?? null)
+      : (fallbackTargets.fileManagerTarget?.label ?? null);
+  const effectiveOnOpenInEditor =
+    onOpenInEditor ??
+    (fallbackTargets.canOpenExternally
+      ? (path: string) => {
+          navigation.openFileExternally({
+            target: { kind: "host", hostId, path },
+            location: null,
+          });
+        }
+      : undefined);
   const { openLink } = useLocalFileLinkOpener({
     canOpenInEditor: true,
     hostId,
@@ -407,9 +512,9 @@ function HostScopedFilePreview({
       lineRange={lineRange}
       markdownLinkRouting={markdownLinkRouting}
       {...(notFoundMessage === undefined ? {} : { notFoundMessage })}
-      onOpenInEditor={onOpenInEditor}
-      onRevealInFileManager={onRevealInFileManager}
-      fileManagerLabel={fileManagerLabel}
+      onOpenInEditor={effectiveOnOpenInEditor}
+      onRevealInFileManager={effectiveOnRevealInFileManager}
+      fileManagerLabel={effectiveFileManagerLabel}
       statusLabel={null}
     />
   );
@@ -430,6 +535,12 @@ export function ThreadStorageFilePreviewTabContent({
   const storageLocation = useThreadStorageLocation(threadId).data;
   const storageHostId = storageLocation?.hostId ?? null;
   const storageRootPath = storageLocation?.storageRootPath ?? null;
+  const revealFallback = useRevealFallback(
+    isPanelOpen,
+    { kind: "thread-storage", threadId },
+    onRevealInFileManager,
+    fileManagerLabel,
+  );
   const { openLink } = useLocalFileLinkOpener({
     canOpenInEditor: true,
     hostId: storageHostId,
@@ -467,8 +578,8 @@ export function ThreadStorageFilePreviewTabContent({
       markdownLinkRouting={markdownLinkRouting}
       onSelectionAddToChat={onSelectionAddToChat}
       onOpenInEditor={onOpenInEditor}
-      onRevealInFileManager={onRevealInFileManager}
-      fileManagerLabel={fileManagerLabel}
+      onRevealInFileManager={revealFallback.onRevealInFileManager}
+      fileManagerLabel={revealFallback.fileManagerLabel}
       statusLabel={null}
     />
   );
@@ -487,13 +598,31 @@ export function AttachmentFilePreviewTabContent({
     name,
     { enabled: isPanelOpen },
   );
+  const systemConfig = useSystemConfig({ enabled: isPanelOpen }).data;
+  const primaryHostId = systemConfig?.primaryHostId ?? null;
+  const attachmentAbsolutePath = resolveAttachmentAbsolutePath(
+    systemConfig?.dataDir,
+    projectId,
+    path,
+  );
+  const attachmentTargets = useLiveFileOpenTargets(
+    primaryHostId !== null && attachmentAbsolutePath !== null
+      ? { kind: "host", hostId: primaryHostId }
+      : null,
+  );
+  const onRevealInFileManager =
+    attachmentAbsolutePath !== null && attachmentTargets.canRevealInFileManager
+      ? () => attachmentTargets.revealFileInFileManager(attachmentAbsolutePath)
+      : undefined;
 
   return (
     <SecondaryPanelFilePreview
       {...filePreviewQueryProps(attachmentPreviewQuery)}
       activePath={name}
-      copyPath={null}
+      copyPath={attachmentAbsolutePath}
       lineRange={null}
+      onRevealInFileManager={onRevealInFileManager}
+      fileManagerLabel={attachmentTargets.fileManagerTarget?.label ?? null}
       onSelectionAddToChat={onSelectionAddToChat}
       statusLabel={null}
     />

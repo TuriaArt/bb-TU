@@ -1316,4 +1316,29 @@ describe("FilePreview", () => {
     expect(onReveal).toHaveBeenCalledTimes(2);
     expect(onReveal).toHaveBeenCalledWith("/Users/test/GG-0.50.1-x64.dmg");
   });
+
+  it("keeps the Reveal in Finder button visible in narrow / compact headers", () => {
+    const onReveal = vi.fn();
+    render(
+      <CompactViewportOverrideProvider isCompactViewport>
+        <FilePreview
+          path="notes/call.txt"
+          onRevealInFileManager={onReveal}
+          fileManagerLabel="Finder"
+          state={{
+            kind: "ready",
+            lineRange: null,
+            textPreviewKind: null,
+            file: { name: "call.txt", contents: "hello world" },
+          }}
+        />
+      </CompactViewportOverrideProvider>,
+    );
+
+    const revealButton = screen.getByRole("button", {
+      name: "Reveal in Finder",
+    });
+    fireEvent.click(revealButton);
+    expect(onReveal).toHaveBeenCalledExactlyOnceWith("notes/call.txt");
+  });
 });

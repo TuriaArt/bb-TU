@@ -70,6 +70,7 @@ import { useCreateThreadInEnvironment } from "@/hooks/useCreateThreadInEnvironme
 import { useHostDaemon } from "@/hooks/useHostDaemon";
 import { useLiveFileOpenTargets } from "@/hooks/useLiveFileOpenTargets";
 import type { LiveFileRoot } from "@/hooks/useResolvedLiveFileTarget";
+import { getRevealInFileManagerLabels } from "@/lib/reveal-file-manager-label";
 import { selectHosts, useHosts } from "@/hooks/queries/host-queries";
 import { useConnectionAwareQueryState } from "@/hooks/queries/connection-aware-query-state";
 import { useThreadTerminals } from "@/hooks/queries/thread-terminal-queries";
@@ -1351,7 +1352,24 @@ function ThreadDetailViewInternal(
           });
         },
       }));
+      const fileManagerTarget = fileOpenTargets.find(
+        (target) => target.kind === "file-manager",
+      );
       const items: MarkdownLocalFileContextMenuItem[] = [];
+      if (fileManagerTarget !== undefined) {
+        items.push({
+          id: "reveal-in-file-manager",
+          label: getRevealInFileManagerLabels(t, fileManagerTarget.label).label,
+          onSelect: () => {
+            void openPathInFileTarget({
+              lineNumber: null,
+              path: link.path,
+              rememberTarget: false,
+              targetId: fileManagerTarget.id,
+            });
+          },
+        });
+      }
       if (openTargetItems.length > 0) {
         items.push({
           id: "open-in",
@@ -1764,8 +1782,16 @@ function ThreadDetailViewInternal(
             isPanelOpen={isSecondaryPanelOpen}
             lineRange={tab.lineRange}
             onOpenInEditor={handleOpenFileInEditor}
-            onRevealInFileManager={handleRevealWorkspaceFile}
-            fileManagerLabel={workspaceFileOpenTargets.fileManagerTarget?.label ?? null}
+            onRevealInFileManager={
+              tab.environmentId === thread.environmentId
+                ? handleRevealWorkspaceFile
+                : undefined
+            }
+            fileManagerLabel={
+              tab.environmentId === thread.environmentId
+                ? (workspaceFileOpenTargets.fileManagerTarget?.label ?? null)
+                : null
+            }
             onSelectionAddToChat={handleSelectionAddToChat}
             source={tab.source}
             threadId={thread.id}

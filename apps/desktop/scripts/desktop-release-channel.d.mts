@@ -16,6 +16,7 @@ export interface DesktopReleaseConfig {
   macIconPath: "assets/icon.icns" | "assets/icon-nightly.icns";
   releaseTag: "desktop-latest" | "desktop-nightly";
   updateMetadataFileNames: DesktopUpdateMetadataFileNames;
+  windowsIconPath: "assets/icon-prism.ico" | "assets/icon-nightly.png";
   windowsInstallName: "bb" | "bb-nightly";
 }
 

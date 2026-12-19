@@ -39,7 +39,7 @@ describe("electron-builder Windows config", () => {
     const config = await printConfig(["--win", "--x64"], "latest");
 
     expect(config.win.target).toEqual([{ arch: ["x64"], target: "nsis" }]);
-    expect(config.win.icon).toBe("assets/icon.png");
+    expect(config.win.icon).toBe("assets/icon-prism.ico");
     expect(config.nsis).toEqual({ oneClick: true, perMachine: false });
     expect(config.extraMetadata).toEqual({ name: "bb" });
   });

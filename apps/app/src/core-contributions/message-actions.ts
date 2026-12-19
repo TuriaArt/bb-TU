@@ -154,30 +154,58 @@ export default definePluginApp((app) => {
         icon: data === key ? "StopSpeech" : "VolumeHigh",
         run: () => {
           let prepared = false;
-          void toggleReading(key, message.text, async (text, signal) => {
-            if (!prepared) {
-              let state = await sdk.system.speechSetup(true, signal);
-              const id = "speech:" + key;
-              const dismiss = () => {
-                toast.dismiss(id);
-              };
-              signal.addEventListener("abort", dismiss, { once: true });
-              try {
-                while (state.busy) {
-                  toast.loading(state.stage, { id });
-                  await new Promise((resolve) => setTimeout(resolve, 1000));
-                  signal.throwIfAborted();
-                  state = await sdk.system.speechSetup(false, signal);
+          void toggleReading(
+            key,
+            message.text,
+            async (text, signal) => {
+              if (!prepared) {
+                let state = await sdk.system.speechSetup(true, signal, true);
+                const owner = state.owner;
+                if (owner && !signal.aborted) {
+                  let checking = false;
+                  const timer = setInterval(async () => {
+                    if (checking) return;
+                    checking = true;
+                    try {
+                      const status = await sdk.system.speechSetup(
+                        false,
+                        signal,
+                      );
+                      if (!signal.aborted && status.owner !== owner)
+                        reading.stop();
+                    } catch {
+                      if (!signal.aborted) reading.stop();
+                    } finally {
+                      checking = false;
+                    }
+                  }, 750);
+                  signal.addEventListener("abort", () => clearInterval(timer), {
+                    once: true,
+                  });
                 }
-                if (!state.ready) throw new Error(state.stage);
-                prepared = true;
-              } finally {
-                signal.removeEventListener("abort", dismiss);
-                if (!signal.aborted) dismiss();
+                const id = "speech:" + key;
+                const dismiss = () => {
+                  toast.dismiss(id);
+                };
+                signal.addEventListener("abort", dismiss, { once: true });
+                try {
+                  while (state.busy) {
+                    toast.loading(state.stage, { id });
+                    await new Promise((resolve) => setTimeout(resolve, 1000));
+                    signal.throwIfAborted();
+                    state = await sdk.system.speechSetup(false, signal);
+                  }
+                  if (!state.ready) throw new Error(state.stage);
+                  prepared = true;
+                } finally {
+                  signal.removeEventListener("abort", dismiss);
+                  if (!signal.aborted) dismiss();
+                }
               }
-            }
-            return sdk.system.synthesizeSpeech({ text, signal });
-          });
+              return sdk.system.synthesizeSpeech({ text, signal });
+            },
+            message.id,
+          );
         },
       };
     },

@@ -300,6 +300,10 @@ export type NavigateCall =
       options: ExperimentalFileOpenOptions;
     }
   | {
+      method: "experimental_revealFileInFileManager";
+      options: ExperimentalFileOpenOptions;
+    }
+  | {
       method: "experimental_openTerminal";
       options: Parameters<BbNavigate["experimental_openTerminal"]>[0];
     }
@@ -2953,6 +2957,8 @@ export interface RenderSlotOptions<
   openFilePreview?: (options: ExperimentalFilePreviewOptions) => boolean;
   /** Host acceptance for preferred-external file intents. */
   openFileExternally?: (options: ExperimentalFileOpenOptions) => boolean;
+  /** Host acceptance for file-manager reveal intents. */
+  revealFileInFileManager?: (options: ExperimentalFileOpenOptions) => boolean;
   /**
    * Answer for `experimental_useCanOpenFileExternally(target)`. Omitted →
    * false for every target.
@@ -3611,6 +3617,13 @@ export function renderSlot<
         options: fileOptions,
       });
       return options.openFileExternally?.(fileOptions) ?? false;
+    },
+    experimental_revealFileInFileManager(fileOptions) {
+      navigateCalls.push({
+        method: "experimental_revealFileInFileManager",
+        options: fileOptions,
+      });
+      return options.revealFileInFileManager?.(fileOptions) ?? false;
     },
     async experimental_openTerminal(terminalOptions) {
       navigateCalls.push({

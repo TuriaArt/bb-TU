@@ -57,6 +57,7 @@ interface DiffFilesPanelProps {
   scrollToPath?: string | null;
   onScrolledToPath?: () => void;
   onOpenFileInEditor?: (path: string) => void;
+  onRevealFileInFileManager?: (path: string) => void;
   onOpenFilePreview?: (path: string) => void;
   onRequestFileContents?: RequestDiffFileContents;
 }
@@ -79,6 +80,7 @@ export function DiffFilesPanel({
   scrollToPath,
   onScrolledToPath,
   onOpenFileInEditor,
+  onRevealFileInFileManager,
   onOpenFilePreview,
   onRequestFileContents,
 }: DiffFilesPanelProps) {
@@ -264,6 +266,7 @@ export function DiffFilesPanel({
                 loadPath={loadPath}
                 retry={retry}
                 onOpenFileInEditor={onOpenFileInEditor}
+                onRevealFileInFileManager={onRevealFileInFileManager}
                 onOpenFilePreview={onOpenFilePreview}
                 onRequestFileContents={onRequestFileContents}
               />
@@ -345,6 +348,7 @@ interface DiffFileRowProps {
   loadPath: (path: string) => void;
   retry: (path: string) => void;
   onOpenFileInEditor?: (path: string) => void;
+  onRevealFileInFileManager?: (path: string) => void;
   onOpenFilePreview?: (path: string) => void;
   onRequestFileContents?: RequestDiffFileContents;
 }
@@ -367,6 +371,7 @@ function DiffFileRow({
   loadPath,
   retry,
   onOpenFileInEditor,
+  onRevealFileInFileManager,
   onOpenFilePreview,
   onRequestFileContents,
 }: DiffFileRowProps) {
@@ -416,6 +421,9 @@ function DiffFileRow({
       onRetry={handleRetry}
       onOpenFileInEditor={
         canOpenFileExternally ? onOpenFileInEditor : undefined
+      }
+      onRevealFileInFileManager={
+        canOpenFileExternally ? onRevealFileInFileManager : undefined
       }
       onOpenFilePreview={onOpenFilePreview}
       onRequestFileContents={onRequestFileContents}

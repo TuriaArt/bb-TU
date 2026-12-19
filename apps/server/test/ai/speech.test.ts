@@ -23,7 +23,21 @@ it.runIf(process.env.BB_TEST_SILERO === "1")(
   "serves real Russian WAV audio twice",
   async () => {
     await withTestHarness({}, async ({ app }) => {
-      for (const text of ["Привет! Проверяем звук.", "Вторая фраза."]) {
+      const unsupported = await app.request(
+        "/api/v1/system/speech",
+        request("🔊"),
+      );
+      expect(unsupported.status).toBe(422);
+      for (const text of [
+        "Привет! Проверяем звук.",
+        "GG Desktop",
+        "0.52.1",
+        "Привет, Windows!",
+        "Как установить GG на Mac?",
+        "1.",
+        "209 МБ",
+        "Вторая фраза.",
+      ]) {
         const response = await app.request(
           "/api/v1/system/speech",
           request(text),
@@ -36,5 +50,28 @@ it.runIf(process.env.BB_TEST_SILERO === "1")(
       }
     });
   },
-  60000,
+  120000,
 );
+
+it.runIf(
+  process.env.BB_TEST_SILERO === "1" &&
+    process.env.BB_TTS_PYTHON?.endsWith("/gg-python"),
+)("coordinates two playback owners without sending text", async () => {
+  await withTestHarness({}, async ({ app }) => {
+    async function owner(claim: boolean) {
+      const response = await app.request("/api/v1/system/speech-setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ start: false, claim }),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()).owner;
+    }
+    const a = await owner(true);
+    expect(a).toMatch(/^[a-f0-9-]{36}$/);
+    expect(await owner(false)).toBe(a);
+    const b = await owner(true);
+    expect(b).not.toBe(a);
+    expect(await owner(false)).toBe(b);
+  });
+});

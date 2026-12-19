@@ -132,6 +132,7 @@ export interface DiffFileCardProps {
   onLoadPatch: () => void;
   onRetry: () => void;
   onOpenFileInEditor?: (path: string) => void;
+  onRevealFileInFileManager?: (path: string) => void;
   onOpenFilePreview?: (path: string) => void;
   onRequestFileContents?: RequestDiffFileContents;
 }
@@ -162,6 +163,7 @@ function areDiffFileCardPropsEqual(
     previous.onLoadPatch === next.onLoadPatch &&
     previous.onRetry === next.onRetry &&
     previous.onOpenFileInEditor === next.onOpenFileInEditor &&
+    previous.onRevealFileInFileManager === next.onRevealFileInFileManager &&
     previous.onOpenFilePreview === next.onOpenFilePreview &&
     previous.onRequestFileContents === next.onRequestFileContents &&
     arePatchStatesEqual(previous.patchState, next.patchState)
@@ -267,6 +269,7 @@ export const DiffFileCard = memo(function DiffFileCard({
   onLoadPatch,
   onRetry,
   onOpenFileInEditor,
+  onRevealFileInFileManager,
   onOpenFilePreview,
   onRequestFileContents: requestContentsByPath,
 }: DiffFileCardProps) {
@@ -357,6 +360,7 @@ export const DiffFileCard = memo(function DiffFileCard({
             previousPath={entry.previousPath}
             filePathRoot={filePathRoot}
             onOpenFileInEditor={onOpenFileInEditor}
+            onRevealFileInFileManager={onRevealFileInFileManager}
             onOpenFilePreview={onOpenFilePreview}
             isCollapsed={isCollapsed}
             onToggleCollapsed={onToggleCollapsed}

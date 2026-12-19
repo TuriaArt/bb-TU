@@ -1,12 +1,21 @@
 import { ensureSpeech, speechSetup } from "../src/speech-setup.ts";
 import { synthesizeSpeech } from "../src/silero.ts";
 
-const progress = setInterval(() => console.log(speechSetup(false).stage), 10000);
+const progress = setInterval(
+  () => console.log(speechSetup(false).stage),
+  10000,
+);
 try {
   const installation = ensureSpeech();
-  if (installation !== ensureSpeech()) throw new Error("Duplicate installation");
+  if (installation !== ensureSpeech())
+    throw new Error("Duplicate installation");
   await installation;
-  for (const text of ["Проверяем русский голос.", "Вторая фраза."]) {
+  for (const text of [
+    "Проверяем русский голос.",
+    "GG Desktop 0.52.1 для Windows и macOS.",
+    "1.",
+    "Вторая фраза.",
+  ]) {
     const wav = Buffer.from(
       await synthesizeSpeech(text, new AbortController().signal),
       "base64",

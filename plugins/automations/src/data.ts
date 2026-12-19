@@ -32,6 +32,7 @@ const AUTOMATION_COLUMNS = `id, project_id AS projectId, target_thread_id AS tar
 const AUTOMATION_RUN_COLUMNS = `id, automation_id AS automationId, run_mode AS runMode,
   thread_id AS threadId, status, trigger, skip_reason AS skipReason,
   error, output, exit_code AS exitCode,
+  provider_id AS providerId, model, fallback_reason AS fallbackReason,
   idempotency_key AS idempotencyKey, scheduled_for AS scheduledFor,
   started_at AS startedAt, finished_at AS finishedAt`;
 
@@ -90,6 +91,9 @@ export interface AutomationRunRow {
   error: string | null;
   output: string | null;
   exitCode: number | null;
+  providerId: string | null;
+  model: string | null;
+  fallbackReason: string | null;
   idempotencyKey: string | null;
   scheduledFor: number;
   startedAt: number;
@@ -234,6 +238,9 @@ export const migrations = [
      ON automation_runs(automation_id)
      WHERE status = 'running';`,
   `DROP TABLE IF EXISTS automation_thread_marks;`,
+  `ALTER TABLE automation_runs ADD COLUMN provider_id TEXT;
+   ALTER TABLE automation_runs ADD COLUMN model TEXT;
+   ALTER TABLE automation_runs ADD COLUMN fallback_reason TEXT;`,
 ];
 
 function automationRetryDelayMs(consecutiveFailures: number): number {
@@ -420,6 +427,9 @@ export function toAutomationRunResponse(
     error: row.error,
     output: row.output,
     exitCode: row.exitCode,
+    ...(row.providerId ? { providerId: row.providerId } : {}),
+    ...(row.model ? { model: row.model } : {}),
+    ...(row.fallbackReason ? { fallbackReason: row.fallbackReason } : {}),
     scheduledFor: row.scheduledFor,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
@@ -952,12 +962,29 @@ function getAutomationRun(db: Db, id: string): AutomationRunRow | null {
 
 export function setAutomationRunThread(
   db: Db,
-  args: { runId: string; threadId: string },
+  args: {
+    runId: string;
+    threadId: string;
+    providerId?: string | null;
+    model?: string | null;
+    fallbackReason?: string | null;
+  },
 ): AutomationRunRow | null {
-  statement(db, `UPDATE automation_runs SET thread_id = ? WHERE id = ?`).run(
-    args.threadId,
-    args.runId,
-  );
+  statement(
+    db,
+    `UPDATE automation_runs
+       SET thread_id = @threadId,
+           provider_id = COALESCE(@providerId, provider_id),
+           model = COALESCE(@model, model),
+           fallback_reason = COALESCE(@fallbackReason, fallback_reason)
+     WHERE id = @runId`,
+  ).run({
+    runId: args.runId,
+    threadId: args.threadId,
+    providerId: args.providerId ?? null,
+    model: args.model ?? null,
+    fallbackReason: args.fallbackReason ?? null,
+  });
   return getAutomationRun(db, args.runId);
 }
 

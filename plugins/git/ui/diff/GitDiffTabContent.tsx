@@ -94,6 +94,7 @@ interface GitDiffTabContentProps {
   filters: DiffFileFilters;
   onClearPendingGitDiffIntent?: () => void;
   onOpenFileInEditor?: (path: string) => void;
+  onRevealFileInFileManager?: (path: string) => void;
   onOpenFilePreview?: (path: string) => void;
   pendingGitDiffScrollPath?: string | null;
   workspaceRootPath?: string | null;
@@ -112,6 +113,7 @@ export function GitDiffTabContent({
   filters,
   onClearPendingGitDiffIntent,
   onOpenFileInEditor,
+  onRevealFileInFileManager,
   onOpenFilePreview,
   pendingGitDiffScrollPath,
   workspaceRootPath,
@@ -204,6 +206,7 @@ export function GitDiffTabContent({
         scrollToPath={pendingGitDiffScrollPath}
         onScrolledToPath={onClearPendingGitDiffIntent}
         onOpenFileInEditor={onOpenFileInEditor}
+        onRevealFileInFileManager={onRevealFileInFileManager}
         onOpenFilePreview={onOpenFilePreview}
         onRequestFileContents={onRequestFileContents}
       />

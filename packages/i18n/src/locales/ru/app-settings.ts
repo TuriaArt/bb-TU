@@ -61,6 +61,14 @@ export const ruAppSettings = {
   "settings.appearance.favicon.blue": "Синий",
   "settings.appearance.favicon.purple": "Фиолетовый",
   "settings.appearance.favicon.pink": "Розовый",
+  "settings.appearance.appIcon.label": "Иконка приложения",
+  "settings.appearance.appIcon.descriptionWindows":
+    "Меняет иконку в панели задач, ярлык на рабочем столе и в меню «Пуск».",
+  "settings.appearance.appIcon.descriptionMac":
+    "Мгновенно меняет иконку GG в Dock.",
+  "settings.appearance.appIcon.classic": "Классика",
+  "settings.appearance.appIcon.prism": "Призма",
+  "settings.appearance.appIcon.diamond": "Хрусталь",
   "settings.appearance.interface.title": "Интерфейс",
   "settings.appearance.splitDimming.label": "Затемнять неактивные панели",
   "settings.appearance.splitDimming.description":

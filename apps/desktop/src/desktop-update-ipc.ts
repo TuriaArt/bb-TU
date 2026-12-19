@@ -7,6 +7,8 @@ export const BB_DESKTOP_ZOOM_COMMAND_CHANNEL = "bb-desktop:zoom-command";
 export const BB_DESKTOP_ZOOM_CHANGED_CHANNEL = "bb-desktop:zoom-changed";
 export const BB_DESKTOP_SET_THEME_CHANNEL = "bb-desktop:set-theme";
 export const BB_DESKTOP_SET_LOCALE_CHANNEL = "bb-desktop:set-locale";
+export const BB_DESKTOP_GET_APP_ICON_CHANNEL = "bb-desktop:get-app-icon";
+export const BB_DESKTOP_SET_APP_ICON_CHANNEL = "bb-desktop:set-app-icon";
 export const BB_DESKTOP_OPEN_EXTERNAL_URL_CHANNEL =
   "bb-desktop:open-external-url";
 

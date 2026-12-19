@@ -64,9 +64,6 @@ const BOTTOM_ANCHOR_THRESHOLD_PX = 4;
 const SCROLLBAR_IDLE_DELAY_MS = 600;
 const SCROLL_ANCHOR_CAPTURE_THROTTLE_MS = 100;
 const COARSE_SCROLL_ANCHOR_CAPTURE_THROTTLE_MS = 250;
-const NATIVE_PAGE_SCROLL_KEYS = new Set(["PageDown", "PageUp", " "]);
-const EDITABLE_KEY_TARGET_SELECTOR =
-  "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 const TOP_LEVEL_TIMELINE_ROW_LIST_SELECTOR =
   '[data-timeline-row-list="top-level"]';
 const TIMELINE_ROW_ID_SELECTOR = "[data-timeline-row-id]";
@@ -110,7 +107,9 @@ function createBottomAnchoredScrollElements(): {
     deferWritesWhileScrolling: isIOSWebKit(navigator),
     getContentElement: () => pageContentRef.current,
     getFloorElement: () => scrollFloorRef.current,
-    getFooterElement: () => scrollFooterRef.current,
+    // Footer lives in a sibling grid row outside scrollArea, so scrollArea.clientHeight
+    // already excludes it and must not be clipped by footerTop.
+    getFooterElement: () => null,
     getScrollElement: () => scrollAreaRef.current,
     getTopLevelRows,
     initiallyAttached: true,
@@ -266,46 +265,6 @@ export function BottomAnchoredScrollBody({
     };
   }, [positionKeeper, scrollAreaRef]);
 
-  useLayoutEffect(() => {
-    const scrollArea = scrollAreaRef.current;
-    const scrollFooter = scrollFooterRef.current;
-    if (!scrollArea || !scrollFooter) return;
-
-    const scheduled: { clearScrollPaddingFrame: number | null } = {
-      clearScrollPaddingFrame: null,
-    };
-    const clearScrollPadding = () => {
-      scheduled.clearScrollPaddingFrame = null;
-      scrollArea.style.removeProperty("scroll-padding-bottom");
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!NATIVE_PAGE_SCROLL_KEYS.has(event.key)) return;
-      const target = event.target;
-      if (!(target instanceof Node) || scrollFooter.contains(target)) return;
-      if (target !== document.body && !scrollArea.contains(target)) return;
-      if (
-        target instanceof Element &&
-        target.closest(EDITABLE_KEY_TARGET_SELECTOR)
-      ) {
-        return;
-      }
-      scrollArea.style.scrollPaddingBottom = `${scrollFooter.getBoundingClientRect().height}px`;
-      if (scheduled.clearScrollPaddingFrame === null) {
-        scheduled.clearScrollPaddingFrame =
-          requestAnimationFrame(clearScrollPadding);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown, true);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown, true);
-      if (scheduled.clearScrollPaddingFrame !== null) {
-        cancelAnimationFrame(scheduled.clearScrollPaddingFrame);
-      }
-      scrollArea.style.removeProperty("scroll-padding-bottom");
-    };
-  }, [hasFooter, scrollAreaRef, scrollFooterRef]);
-
   useEffect(() => {
     const scrollArea = scrollAreaRef.current;
     if (!scrollArea) return;
@@ -360,11 +319,20 @@ export function BottomAnchoredScrollBody({
   return (
     <BottomAnchorContext.Provider value={bottomAnchorContextValue}>
       <TimelineScrollRestoreContext.Provider value={initialRestore}>
-        <div className="relative grid min-h-0 flex-1 grid-rows-[minmax(auto,1fr)] overflow-hidden">
+        <div
+          data-bottom-anchored-scroll-shell=""
+          className={cn(
+            "relative grid min-h-0 flex-1 overflow-hidden",
+            hasFooter
+              ? "grid-rows-[minmax(0,1fr)_auto]"
+              : "grid-rows-[minmax(auto,1fr)]",
+          )}
+        >
           <TitleBarScrollFade tone="background" />
           <div
             ref={scrollAreaRef}
             data-page-scroll-viewport=""
+            data-bottom-fade={hasFooter ? "" : undefined}
             className={cn(
               "thread-scrollbar col-start-1 row-start-1 min-h-0 overflow-x-hidden overflow-y-auto",
               scrollAreaClassName,
@@ -390,7 +358,8 @@ export function BottomAnchoredScrollBody({
                 ref={pageContentRef}
                 data-scroll-attached={isAtBottom ? "" : undefined}
                 className={cn(
-                  "mx-auto flex w-full min-w-0 flex-1 flex-col px-4 pb-4 pt-2",
+                  "mx-auto flex w-full min-w-0 flex-1 flex-col px-4 pt-2",
+                  hasFooter ? "pb-6" : "pb-4",
                   maxWidthClassName,
                   contentClassName,
                 )}
@@ -398,17 +367,17 @@ export function BottomAnchoredScrollBody({
               >
                 {children}
               </div>
-              {footer ? (
-                <div
-                  ref={scrollFooterRef}
-                  data-scroll-footer=""
-                  className="sticky bottom-0 z-20 shrink-0"
-                >
-                  {footer}
-                </div>
-              ) : null}
             </div>
           </div>
+          {footer ? (
+            <div
+              ref={scrollFooterRef}
+              data-scroll-footer=""
+              className="relative z-20 col-start-1 row-start-2 shrink-0"
+            >
+              {footer}
+            </div>
+          ) : null}
           {scrollOverlay ? (
             <div
               data-scroll-overlay=""

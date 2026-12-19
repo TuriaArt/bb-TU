@@ -58,6 +58,16 @@ import { useThread } from "@/hooks/queries/thread-queries";
 import { useThreadCreationOptions } from "@/hooks/useThreadCreationOptions";
 import { bentoAttentionModeAtom } from "@/lib/bento/attention-modes";
 import {
+  DEFAULT_AUTO_PROVIDER_CHAIN,
+  DEFAULT_PRIMARY_MODEL,
+  DEFAULT_PRIMARY_PROVIDER_ID,
+  defaultLoadProviderModels,
+  executeWithPreStartFallback,
+  pickInitialAutoProvider,
+  type ProviderModelCatalogResult,
+  type ResolvedProviderCandidate,
+} from "@/lib/bento/provider-routing";
+import {
   bentoOrchestratorThreadsAtom,
   createLastKnownLocalStorageStore,
   createMigratingLegacyStore,
@@ -145,6 +155,64 @@ async function syncBoundThreadModel(
   } catch {
     return;
   }
+}
+
+interface OrchestratorRoutingNotice {
+  readonly providerId: string;
+  readonly providerDisplayName: string;
+  readonly model: string;
+  readonly reason: string;
+}
+
+async function createOrchestratorThreadWithAutoRouting<
+  TCreated extends { id: string },
+>(args: {
+  providers: readonly import("@bb/domain").ProviderInfo[];
+  hostId: string | null;
+  projectId: string;
+  selectedProviderId: string;
+  selectedModel: string;
+  selectedProviderModels: readonly { value: string; label: string }[];
+  selectedProviderModelLoadFailed: boolean;
+  preferredPermissionMode: import("@bb/domain").PermissionMode;
+  launchForCandidate: (
+    candidate: ResolvedProviderCandidate,
+  ) => Promise<TCreated>;
+}) {
+  const loadModels = async (query: {
+    providerId: string;
+    hostId?: string;
+    projectId?: string;
+  }): Promise<ProviderModelCatalogResult> => {
+    if (query.providerId === args.selectedProviderId) {
+      if (args.selectedProviderModelLoadFailed) {
+        return {
+          models: [],
+          modelLoadError: { message: "ошибка загрузки каталога моделей" },
+        };
+      }
+      if (args.selectedProviderModels.length > 0) {
+        return {
+          models: args.selectedProviderModels.map((item) => ({
+            model: item.value,
+            displayName: item.label,
+            isDefault: item.value === args.selectedModel,
+          })) as import("@bb/domain").AvailableModel[],
+        };
+      }
+    }
+    return defaultLoadProviderModels(query);
+  };
+
+  return executeWithPreStartFallback({
+    providers: args.providers,
+    candidates: DEFAULT_AUTO_PROVIDER_CHAIN,
+    hostId: args.hostId,
+    projectId: args.projectId,
+    preferredPermissionMode: args.preferredPermissionMode,
+    loadModels,
+    launch: args.launchForCandidate,
+  });
 }
 
 export interface BentoOrchestratorWidgetProps {
@@ -284,6 +352,8 @@ export function BentoOrchestratorWidget({
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [routingNotice, setRoutingNotice] =
+    useState<OrchestratorRoutingNotice | null>(null);
   const [summaryIndex, setSummaryIndex] = useState(0);
   const [isStripPaused, setIsStripPaused] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
@@ -639,6 +709,11 @@ export function BentoOrchestratorWidget({
     ],
   );
 
+  const isAutoRouting =
+    boundThreadProviderId == null &&
+    savedModelPref?.providerId == null &&
+    projectDefaults?.providerId == null;
+
   const creationOptions = useThreadCreationOptions({
     scope: "component-local",
     preferenceProjectId: effectiveProjectId,
@@ -648,16 +723,16 @@ export function BentoOrchestratorWidget({
     initialProviderId:
       boundThreadProviderId ??
       savedModelPref?.providerId ??
-      projectDefaults?.providerId,
-    preferReadyProviderWhenUnset:
-      boundThreadProviderId == null &&
-      savedModelPref?.providerId == null &&
-      projectDefaults == null,
+      projectDefaults?.providerId ??
+      DEFAULT_PRIMARY_PROVIDER_ID,
+    preferReadyProviderWhenUnset: false,
     initialModel:
       boundThreadModel ??
       (boundThreadProviderId
         ? undefined
-        : (savedModelPref?.model ?? projectDefaults?.model)),
+        : (savedModelPref?.model ??
+          projectDefaults?.model ??
+          (isAutoRouting ? DEFAULT_PRIMARY_MODEL : undefined))),
     initialServiceTier:
       (activeThreadId
         ? boundThreadDefaultsQuery.data?.serviceTier
@@ -707,10 +782,10 @@ export function BentoOrchestratorWidget({
       serverPlacedProvider,
     ],
   );
-  const hasBbHarnessProvider = useMemo(
-    () => providersList.some((provider) => provider.id === "bb-harness"),
-    [providersList],
-  );
+  const autoProviderHint = useMemo(() => {
+    if (!isAutoRouting || providersList.length === 0) return null;
+    return pickInitialAutoProvider(providersList, DEFAULT_AUTO_PROVIDER_CHAIN);
+  }, [isAutoRouting, providersList]);
   const officeDispatcherRole = useMemo(
     () =>
       DEFAULT_PROJECT_ROLES.find((role) => role.id === "office-dispatcher") ??
@@ -781,6 +856,27 @@ export function BentoOrchestratorWidget({
     [activeThreadId, creationOptions, modelScopeKey, setOrchestratorModels],
   );
 
+  const handleResetToAutoProvider = useCallback(() => {
+    setOrchestratorModels((current) => {
+      if (!(modelScopeKey in current)) return current;
+      const next = { ...current };
+      delete next[modelScopeKey];
+      return next;
+    });
+    const picked = pickInitialAutoProvider(
+      providersList,
+      DEFAULT_AUTO_PROVIDER_CHAIN,
+    );
+    if (picked.candidate) {
+      creationOptions.setSelectedProviderId(picked.candidate.providerId);
+      if (picked.candidate.preferredModel) {
+        creationOptions.setSelectedModel(picked.candidate.preferredModel);
+      }
+    }
+    setRoutingNotice(null);
+    setSubmitError(null);
+  }, [creationOptions, modelScopeKey, providersList, setOrchestratorModels]);
+
   const handleResetBoundThread = useCallback(() => {
     setOrchestratorThreads((current) => {
       if (scope === "office") {
@@ -791,6 +887,7 @@ export function BentoOrchestratorWidget({
       return { ...current, projects: nextProjects };
     });
     setSubmitError(null);
+    setRoutingNotice(null);
     setAttachments([]);
     setDismissedNewDayThreadId(null);
     setModelPickerOpen(false);
@@ -1131,8 +1228,77 @@ export function BentoOrchestratorWidget({
     };
     const scopeKey = projectId ?? effectiveProjectId;
 
+    const shouldUseAutoRouting =
+      isAutoRouting && !isServerPlaced && providersList.length > 0;
+
+    if (shouldUseAutoRouting) {
+      const outcome = await createOrchestratorThreadWithAutoRouting({
+        providers: providersList,
+        hostId: primaryHostId,
+        projectId: effectiveProjectId,
+        selectedProviderId: creationOptions.selectedProviderId,
+        selectedModel:
+          creationOptions.activeModel?.model ||
+          creationOptions.selectedModel ||
+          "",
+        selectedProviderModels: allModelOptions,
+        selectedProviderModelLoadFailed:
+          creationOptions.modelLoadFailed ?? false,
+        preferredPermissionMode: creationOptions.permissionMode,
+        launchForCandidate: (candidate) =>
+          createThread.mutateAsync({
+            ...createPayload,
+            providerId: candidate.providerId,
+            model: candidate.model,
+            permissionMode: candidate.permissionMode,
+            executionInputSources: {
+              ...creationOptions.executionInputSources,
+              providerId: "explicit" as const,
+              model: "explicit" as const,
+            },
+          }),
+      });
+
+      if (!outcome.ok) {
+        setSubmitError(outcome.error);
+        return;
+      }
+
+      const created = outcome.result;
+      if (outcome.candidate.usedFallback && outcome.candidate.fallbackReason) {
+        setRoutingNotice({
+          providerId: outcome.candidate.providerId,
+          providerDisplayName: outcome.candidate.providerDisplayName,
+          model: outcome.candidate.model,
+          reason: outcome.candidate.fallbackReason,
+        });
+      } else {
+        setRoutingNotice(null);
+      }
+      void callPluginRpc(fetch, "custom-instructions", "setThreadRole", {
+        threadId: created.id,
+        roleId: selectedRole.id,
+      }).catch(() => {});
+      setOrchestratorThreads((current) => {
+        if (scope === "office") {
+          return { ...current, office: created.id };
+        }
+        return {
+          ...current,
+          projects: {
+            ...current.projects,
+            [scopeKey]: created.id,
+          },
+        };
+      });
+      setPrompt("");
+      setAttachments([]);
+      return;
+    }
+
     try {
       const created = await createThread.mutateAsync(createPayload);
+      setRoutingNotice(null);
       void callPluginRpc(fetch, "custom-instructions", "setThreadRole", {
         threadId: created.id,
         roleId: selectedRole.id,
@@ -1161,11 +1327,13 @@ export function BentoOrchestratorWidget({
     }
   }, [
     activeThreadId,
+    allModelOptions,
     attachments,
     setAttentionMode,
     createThread,
     creationOptions.activeModel,
     creationOptions.executionInputSources,
+    creationOptions.modelLoadFailed,
     creationOptions.permissionMode,
     creationOptions.reasoningLevel,
     creationOptions.selectedModel,
@@ -1175,12 +1343,15 @@ export function BentoOrchestratorWidget({
     currentProject,
     effectiveProjectId,
     effectiveSubmissionEnvironment,
+    isAutoRouting,
     isSending,
     isServerPlaced,
     isUploadingAttachments,
+    primaryHostId,
     projectCount,
     projectId,
     prompt,
+    providersList,
     scope,
     scopeThreads.length,
     selectedRole,
@@ -1400,6 +1571,47 @@ export function BentoOrchestratorWidget({
       </div>
 
       <div className="flex shrink-0 flex-col gap-1">
+        {activeThreadId && threadQuery.data?.status === "error" ? (
+          <div
+            role="status"
+            data-testid="bento-orchestrator-post-create-error"
+            className="flex items-start gap-1.5 rounded-md border border-warning/35 bg-warning/10 px-2 py-1 text-2xs text-foreground/90"
+          >
+            <Icon
+              name="AlertCircle"
+              className="mt-0.5 size-3 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <span>
+              Сбой после создания треда (возможен лимит провайдера). Автопереход
+              на резерв отключён, чтобы не потерять контекст и не дублировать
+              работу — дождитесь автоповтора или начните новый диалог.
+            </span>
+          </div>
+        ) : null}
+        {routingNotice ||
+        (autoProviderHint?.usedFallback && autoProviderHint.fallbackReason) ? (
+          <div
+            data-testid="bento-orchestrator-routing-notice"
+            className="flex items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/8 px-2 py-1 text-2xs text-foreground/90"
+          >
+            <span className="truncate">
+              {routingNotice
+                ? `Резерв: ${routingNotice.providerDisplayName} (${routingNotice.model}) · ${routingNotice.reason}`
+                : `Авто-резерв: ${autoProviderHint?.candidate?.providerId ?? ""} · ${autoProviderHint?.fallbackReason ?? ""}`}
+            </span>
+            {routingNotice ? (
+              <button
+                type="button"
+                aria-label="Скрыть уведомление о резерве"
+                onClick={() => setRoutingNotice(null)}
+                className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
+              >
+                <Icon name="X" className="size-2.5" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {(submitError ?? voice.microphoneWarning) ? (
           <p
             role="alert"
@@ -1550,32 +1762,7 @@ export function BentoOrchestratorWidget({
             selectedRoleId={selectedRole.id}
             onSelectRole={(role) => {
               setSelectedRole(role);
-              const canApplyRoleProvider =
-                Boolean(role.providerId) &&
-                providersList.some((p) => p.id === role.providerId);
-              const willDetachBoundThread =
-                canApplyRoleProvider &&
-                Boolean(activeThreadId) &&
-                Boolean(boundThreadProviderId) &&
-                role.providerId !== boundThreadProviderId;
-              if (canApplyRoleProvider && role.providerId) {
-                if (role.providerId !== creationOptions.selectedProviderId) {
-                  handleSelectProvider(role.providerId);
-                }
-                if (role.modelId) {
-                  creationOptions.setSelectedModel(role.modelId);
-                  setOrchestratorModels((current) => ({
-                    ...current,
-                    [modelScopeKey]: {
-                      providerId: role.providerId ?? undefined,
-                      model: role.modelId ?? undefined,
-                    },
-                  }));
-                }
-              } else if (role.modelId) {
-                handleSelectModel(role.modelId);
-              }
-              if (activeThreadId && !willDetachBoundThread) {
+              if (activeThreadId) {
                 void callPluginRpc(
                   fetch,
                   "custom-instructions",
@@ -1633,21 +1820,14 @@ export function BentoOrchestratorWidget({
                   ) : null}
                 </div>
 
-                {hasBbHarnessProvider && officeDispatcherRole ? (
+                {officeDispatcherRole ? (
                   <button
                     type="button"
                     data-testid="bento-orchestrator-dispatcher-preset"
                     onClick={() => {
-                      if (creationOptions.selectedProviderId !== "bb-harness") {
-                        handleSelectProvider("bb-harness");
-                      }
                       setSelectedRole(officeDispatcherRole);
                       setSubmitError(null);
-                      if (
-                        activeThreadId &&
-                        (!boundThreadProviderId ||
-                          boundThreadProviderId === "bb-harness")
-                      ) {
+                      if (activeThreadId) {
                         void callPluginRpc(
                           fetch,
                           "custom-instructions",
@@ -1661,8 +1841,7 @@ export function BentoOrchestratorWidget({
                     }}
                     className={cn(
                       "bb-bento-pressable flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 text-2xs font-medium transition-colors",
-                      creationOptions.selectedProviderId === "bb-harness" &&
-                        selectedRole.id === "office-dispatcher"
+                      selectedRole.id === "office-dispatcher"
                         ? "border-primary/45 bg-primary/15 text-primary"
                         : "border-border/70 bg-background/50 text-muted-foreground hover:bg-state-hover hover:text-foreground",
                     )}
@@ -1673,18 +1852,29 @@ export function BentoOrchestratorWidget({
                         className="size-3 shrink-0 text-primary"
                         aria-hidden="true"
                       />
-                      <span className="truncate">
-                        Офисный диспетчер · bb harness
-                      </span>
+                      <span className="truncate">Офисный диспетчер</span>
                     </span>
-                    {creationOptions.selectedProviderId === "bb-harness" &&
-                    selectedRole.id === "office-dispatcher" ? (
+                    {selectedRole.id === "office-dispatcher" ? (
                       <Icon
                         name="Check"
                         className="size-3 shrink-0 text-primary"
                         aria-hidden="true"
                       />
                     ) : null}
+                  </button>
+                ) : null}
+
+                {savedModelPref?.providerId && !activeThreadId ? (
+                  <button
+                    type="button"
+                    data-testid="bento-orchestrator-auto-provider"
+                    onClick={handleResetToAutoProvider}
+                    className="bb-bento-pressable flex h-6 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-border/70 bg-background/40 px-2 text-2xs font-medium text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
+                  >
+                    <span className="truncate">
+                      Вернуть авто (Antigravity → Codex)
+                    </span>
+                    <Icon name="RotateCcw" className="size-3 shrink-0" />
                   </button>
                 ) : null}
 

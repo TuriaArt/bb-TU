@@ -82,4 +82,47 @@ describe("PDF file opener", () => {
     expect(slot.container.querySelector("iframe")).toBeNull();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
+
+  it("renders Reveal in Finder in ready and error states and invokes the host reveal callback", async () => {
+    const revealReady = vi.fn();
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      }),
+    );
+    const readySlot = renderSlot(app.fileOpeners[0]!, {
+      path: "reports/ready.pdf",
+      source,
+      experimental_revealInFileManager: revealReady,
+      experimental_fileManagerLabel: "Finder",
+      Original: () => <div>Built-in preview</div>,
+    });
+
+    await waitFor(() => {
+      expect(readySlot.container.querySelector("iframe")).toBeTruthy();
+    });
+    fireEvent.click(readySlot.getByRole("button", { name: "Reveal in Finder" }));
+    expect(revealReady).toHaveBeenCalledOnce();
+    readySlot.unmount();
+
+    const revealError = vi.fn();
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response("bad", {
+        headers: { "content-type": "text/html" },
+      }),
+    );
+    const errorSlot = renderSlot(app.fileOpeners[0]!, {
+      path: "reports/broken.pdf",
+      source,
+      experimental_revealInFileManager: revealError,
+      experimental_fileManagerLabel: "Finder",
+      Original: () => <div>Built-in preview</div>,
+    });
+
+    expect((await errorSlot.findByRole("alert")).textContent).toMatch(
+      /response was not a PDF/i,
+    );
+    fireEvent.click(errorSlot.getByRole("button", { name: "Reveal in Finder" }));
+    expect(revealError).toHaveBeenCalledOnce();
+  });
 });

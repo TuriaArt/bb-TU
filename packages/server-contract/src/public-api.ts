@@ -2472,13 +2472,14 @@ export const publicApiRoutes = {
     speechSetup: defineRoute({
       path: "/system/speech-setup",
       method: "post",
-      request: jsonRequest<EmptyInput, { start: boolean }>(
-        z.object({ start: z.boolean() }),
+      request: jsonRequest<EmptyInput, { start: boolean; claim?: boolean }>(
+        z.object({ start: z.boolean(), claim: z.boolean().optional() }),
       ),
       response: jsonResponse<{
         ready: boolean;
         busy: boolean;
         failed: boolean;
+        owner?: string;
         stage: string;
       }>(),
     }),

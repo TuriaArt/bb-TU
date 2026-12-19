@@ -360,9 +360,11 @@ function RootComposeFilePreviewTabContent({
   });
   const externalFileTarget: ExperimentalLiveFileTarget | null =
     tab.kind === "host-file-preview"
-      ? environment
-        ? { kind: "host", hostId: environment.hostId, path: tab.path }
-        : null
+      ? tab.hostId !== null
+        ? { kind: "host", hostId: tab.hostId, path: tab.path }
+        : environment
+          ? { kind: "host", hostId: environment.hostId, path: tab.path }
+          : null
       : tab.kind === "thread-storage-file-preview"
         ? storageThreadId
           ? {
@@ -386,7 +388,7 @@ function RootComposeFilePreviewTabContent({
   const canOpenFileExternally = liveFileOpenTargets.canOpenExternally;
   const onRevealInFileManager =
     externalFileTarget !== null && liveFileOpenTargets.canRevealInFileManager
-      ? (path: string) => liveFileOpenTargets.revealFileInFileManager(path)
+      ? () => liveFileOpenTargets.revealFileInFileManager(externalFileTarget.path)
       : undefined;
   const fileManagerLabel = liveFileOpenTargets.fileManagerTarget?.label ?? null;
   const { openFileExternally } = useAppNavigationHost();

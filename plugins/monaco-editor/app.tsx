@@ -73,6 +73,8 @@ function MonacoFileOpener({
   source,
   Original,
   experimental_lineRange,
+  experimental_revealInFileManager,
+  experimental_fileManagerLabel,
 }: PluginFileOpenerProps) {
   const rpc = useRpc<typeof rpcContract>();
   const codeTheme = experimental_useCodeTheme();
@@ -399,6 +401,17 @@ function MonacoFileOpener({
           root={tree.root}
           onClose={() => setIsFilesOpen(false)}
           onOpenFile={openFromTree}
+          onRevealInFileManager={
+            experimental_revealInFileManager
+              ? (entryPath: string) =>
+                  experimental_revealInFileManager(
+                    source.kind === "host"
+                      ? absoluteTreePath(tree.root, entryPath)
+                      : entryPath,
+                  )
+              : undefined
+          }
+          fileManagerLabel={experimental_fileManagerLabel ?? null}
           truncated={tree.truncated}
         />
       ) : null}
@@ -414,6 +427,12 @@ function MonacoFileOpener({
         onRefresh={requestRefresh}
         isFilesOpen={isFilesOpen}
         onToggleFiles={() => setIsFilesOpen((open) => !open)}
+        onRevealInFileManager={
+          experimental_revealInFileManager
+            ? () => experimental_revealInFileManager(activePath)
+            : undefined
+        }
+        fileManagerLabel={experimental_fileManagerLabel ?? null}
       />
       <Notice
         conflictNoticeRef={conflictNoticeRef}

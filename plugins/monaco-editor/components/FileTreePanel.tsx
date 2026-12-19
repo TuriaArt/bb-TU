@@ -17,6 +17,7 @@ import {
 import { ContextMenu, type ContextMenuState } from "./ContextMenu.js";
 import { cn } from "@/lib/utils";
 import { isNonImeKey } from "@/lib/ime-keyboard";
+import { getRevealLabels } from "../lib/reveal-label.js";
 
 export interface FileTreePanelProps {
   entries: readonly FlatEntry[];
@@ -28,6 +29,8 @@ export interface FileTreePanelProps {
   background: string | null;
   onOpenFile: (path: string) => void;
   onClose: () => void;
+  onRevealInFileManager?: (path: string) => void;
+  fileManagerLabel?: string | null;
 }
 
 const INDENT_PER_LEVEL_PX = 12;
@@ -42,6 +45,8 @@ export function FileTreePanel({
   activePath,
   onOpenFile,
   onClose,
+  onRevealInFileManager,
+  fileManagerLabel,
 }: FileTreePanelProps) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -89,10 +94,19 @@ export function FileTreePanel({
 
   const openMenu = (event: React.MouseEvent, node: TreeNode) => {
     event.preventDefault();
+    const revealItems = onRevealInFileManager
+      ? [
+          {
+            label: getRevealLabels(fileManagerLabel).label,
+            onSelect: () => onRevealInFileManager(node.path),
+          },
+        ]
+      : [];
     setMenu({
       x: event.clientX,
       y: event.clientY,
       items: [
+        ...revealItems,
         {
           label: "Copy absolute path",
           onSelect: () =>

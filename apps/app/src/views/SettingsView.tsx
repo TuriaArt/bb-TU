@@ -57,6 +57,7 @@ import {
 import { useHostDaemon, useLocalHostDaemonAccess } from "@/hooks/useHostDaemon";
 import { useAppThemePreview } from "@/hooks/useAppThemePreview";
 import { ProvidersSettingsSection } from "@/components/settings/ProvidersSettingsSection";
+import { AppIconSettingsControl } from "@/components/settings/AppIconSettingsControl";
 import { SidebarFooterSettings } from "@/components/settings/SidebarFooterSettings";
 import {
   MarkdownRendererChoicesSection,
@@ -993,6 +994,7 @@ export function AppearanceSettingsSection({
             faviconColor={faviconColor}
             onFaviconColorChange={onFaviconColorChange}
           />
+          <AppIconSettingsControl />
         </div>
       </SettingsSection>
       <ThemeBuilderSection

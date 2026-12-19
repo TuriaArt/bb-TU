@@ -710,6 +710,22 @@ export interface PluginFileOpenerProps {
     endLineNumber: number;
   } | null;
   /**
+   * Reveal this file (or another path within the same `source`, e.g. after
+   * navigating inside an embedded file tree) in the host OS file manager
+   * (Finder on macOS, File Explorer on Windows). Undefined when the host
+   * cannot reveal the file locally.
+   *
+   * @experimental Audit before relying on this as a stable contract.
+   */
+  experimental_revealInFileManager?: (path?: string) => void;
+  /**
+   * Display name of the host OS file manager (for example `"Finder"` or
+   * `"File Explorer"`), or null when unavailable.
+   *
+   * @experimental Audit before relying on this as a stable contract.
+   */
+  experimental_fileManagerLabel?: string | null;
+  /**
    * BB's file preview, bound to this file. Render it to delegate conditionally
    * without re-entering plugin replacement resolution.
    *
@@ -6616,6 +6632,10 @@ export interface BbNavigate {
   ): boolean;
   /** Open a live file in this client's preferred external file target. */
   experimental_openFileExternally(
+    options: ExperimentalFileOpenOptions,
+  ): boolean;
+  /** Reveal a live file in this client's OS file manager (Finder / File Explorer). */
+  experimental_revealFileInFileManager(
     options: ExperimentalFileOpenOptions,
   ): boolean;
   /**

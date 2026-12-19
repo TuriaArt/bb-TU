@@ -58,6 +58,9 @@ export type BbDesktopTheme = z.infer<typeof bbDesktopThemeSchema>;
 export const bbDesktopLocaleSchema = z.enum(["system", "en", "ru"]);
 export type BbDesktopLocale = z.infer<typeof bbDesktopLocaleSchema>;
 
+export const bbDesktopAppIconSchema = z.enum(["classic", "prism", "diamond"]);
+export type BbDesktopAppIcon = z.infer<typeof bbDesktopAppIconSchema>;
+
 export const bbDesktopClipboardContentSchema = z
   .object({
     text: z.string(),
@@ -166,5 +169,7 @@ export interface BbDesktopApi extends BbDesktopInfo {
   ): void;
   setTheme(theme: BbDesktopTheme): void;
   setLocale?(locale: BbDesktopLocale): void;
+  getAppIcon?(): Promise<BbDesktopAppIcon | null>;
+  setAppIcon?(icon: BbDesktopAppIcon): Promise<boolean>;
   writeClipboard?(content: BbDesktopClipboardContent): Promise<void>;
 }

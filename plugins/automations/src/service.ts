@@ -79,7 +79,9 @@ type ServiceApi = Pick<BbPluginApi, "realtime" | "log"> & {
   sdk: {
     system: { config(): Promise<{ primaryHostId: string | null }> };
     projects: Pick<BbPluginApi["sdk"]["projects"], "get" | "list">;
-    providers: Pick<BbPluginApi["sdk"]["providers"], "list">;
+    providers: Pick<BbPluginApi["sdk"]["providers"], "list"> & {
+      models?: BbPluginApi["sdk"]["providers"]["models"];
+    };
     threads: Pick<BbPluginApi["sdk"]["threads"], "get" | "send" | "spawn">;
   };
 };
@@ -519,6 +521,13 @@ function applyAgentExecutionUpdate(
   } else if (update.serviceTier !== undefined) {
     next.serviceTier = update.serviceTier;
   }
+  if (update.fallbackProviders !== undefined) {
+    if (update.fallbackProviders.length === 0) {
+      delete next.fallbackProviders;
+    } else {
+      next.fallbackProviders = update.fallbackProviders;
+    }
+  }
   if (update.target === undefined) return next;
   if (update.target.type === "target-thread") {
     return { ...next, targetThreadId: update.target.threadId };
@@ -663,12 +672,39 @@ export function createAutomationService(args: {
       validateTrigger(payload.trigger, now);
       await assertNotRecursiveCreation(bb, db, payload.createdByThreadId);
       if (payload.execution.mode === "agent") {
-        await resolvePermissionMode(
-          bb,
-          payload.execution.providerId,
-          payload.execution.permissionMode,
-          providerRoutingForEnvironment(payload.execution.environment),
-        );
+        try {
+          await resolvePermissionMode(
+            bb,
+            payload.execution.providerId,
+            payload.execution.permissionMode,
+            providerRoutingForEnvironment(payload.execution.environment),
+          );
+        } catch (primaryError) {
+          const fallbacks = payload.execution.fallbackProviders ?? [];
+          if (fallbacks.length === 0) {
+            throw primaryError;
+          }
+          let anyFallbackAvailable = false;
+          for (const fallback of fallbacks) {
+            try {
+              await resolvePermissionMode(
+                bb,
+                fallback.providerId,
+                fallback.permissionMode,
+                providerRoutingForEnvironment(
+                  fallback.environment ?? payload.execution.environment,
+                ),
+              );
+              anyFallbackAvailable = true;
+              break;
+            } catch {
+              continue;
+            }
+          }
+          if (!anyFallbackAvailable) {
+            throw primaryError;
+          }
+        }
       }
       const automationId = createAutomationId();
       const stored = await resolveStoredExecution({

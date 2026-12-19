@@ -13,6 +13,7 @@ interface DesktopReleaseInfo {
   iconFileName: "icon.png" | "icon-nightly.png";
   releaseTag: "desktop-latest" | "desktop-nightly";
   updateReleaseBaseUrl: string;
+  windowsIconFileName: "icon-prism.png" | "icon-nightly.png";
 }
 
 export function createDesktopReleaseInfo(
@@ -28,6 +29,7 @@ export function createDesktopReleaseInfo(
     iconFileName: nightly ? "icon-nightly.png" : "icon.png",
     releaseTag,
     updateReleaseBaseUrl: createDesktopUpdateReleaseBaseUrl(releaseTag),
+    windowsIconFileName: nightly ? "icon-nightly.png" : "icon-prism.png",
   };
 }
 

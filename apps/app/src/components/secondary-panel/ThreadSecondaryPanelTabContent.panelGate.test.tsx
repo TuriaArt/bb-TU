@@ -23,6 +23,15 @@ vi.mock("@/hooks/useLocalFileLinkOpener", () => ({
   useThreadFileLinkOpener: () => ({ openLink: () => false }),
 }));
 
+vi.mock("@/hooks/useLiveFileOpenTargets", () => ({
+  useLiveFileOpenTargets: () => ({
+    canOpenExternally: false,
+    canRevealInFileManager: false,
+    fileManagerTarget: null,
+    revealFileInFileManager: vi.fn(),
+  }),
+}));
+
 vi.mock("@pierre/diffs/react", async () => {
   const React = await import("react");
   return {

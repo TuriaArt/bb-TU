@@ -33,7 +33,10 @@ export function useStickyFooterAvailableHeight(
         flexHeight += flexElement.offsetHeight;
       }
       const fixedHeight = footer.offsetHeight - flexHeight;
-      const shared = Math.max(0, scrollElement.clientHeight - fixedHeight);
+      const container =
+        footer.closest<HTMLElement>("[data-bottom-anchored-scroll-shell]") ??
+        scrollElement;
+      const shared = Math.max(0, container.clientHeight - fixedHeight);
       return Math.floor(shared / Math.max(1, flexElements.length));
     };
     const write = (next: number) =>

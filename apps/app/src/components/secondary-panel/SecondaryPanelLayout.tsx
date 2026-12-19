@@ -334,7 +334,7 @@ export function SecondaryPanelLayout({
       }
       inert={isMainCollapsed}
       className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col transition-opacity",
+        "relative flex min-h-0 min-w-0 flex-1 flex-col transition-opacity",
         secondaryPanelHost === null && "h-full",
         getPanelCollapseTransitionClass(transitionsReady),
         isMainCollapsed && "opacity-0",

@@ -27,6 +27,7 @@ interface GitDiffCardHeaderProps {
   previousPath: string | null;
   filePathRoot?: string | null;
   onOpenFileInEditor?: (path: string) => void;
+  onRevealFileInFileManager?: (path: string) => void;
   onOpenFilePreview?: (path: string) => void;
   isCollapsed?: boolean;
   onToggleCollapsed?: () => void;
@@ -107,6 +108,7 @@ export function GitDiffCardHeader({
   previousPath,
   filePathRoot,
   onOpenFileInEditor,
+  onRevealFileInFileManager,
   onOpenFilePreview,
   isCollapsed,
   onToggleCollapsed,
@@ -218,6 +220,25 @@ export function GitDiffCardHeader({
                 { file: model.label },
               )}
             />
+          ) : null}
+          {canOpenFile && openablePath && onRevealFileInFileManager ? (
+            <button
+              type="button"
+              onClick={() => onRevealFileInFileManager(openablePath)}
+              title={t(
+                "sharedUi.gitDiff.revealInFileManager",
+                "Reveal {file} in file manager",
+                { file: model.label },
+              )}
+              aria-label={t(
+                "sharedUi.gitDiff.revealInFileManager",
+                "Reveal {file} in file manager",
+                { file: model.label },
+              )}
+              className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <Icon name="FolderOpen" aria-hidden className="size-3" />
+            </button>
           ) : null}
         </span>
       </span>

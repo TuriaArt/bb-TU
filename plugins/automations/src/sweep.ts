@@ -17,6 +17,7 @@ import {
   type RetryHandoff,
   type RetryHandoffApi,
 } from "./retry-handoff.js";
+import { assessFailedThreadForFallback } from "./provider-fallback.js";
 import { publishAutomationChange } from "./realtime.js";
 import type { ScriptRunScope } from "./script-runner.js";
 import { computeNextScheduledTime } from "./schedule-helpers.js";
@@ -60,11 +61,24 @@ function buildScheduleFailureHandler(
   };
 }
 
+type FailedRunHandoffOutcome =
+  | RetryHandoff
+  | {
+      kind: "re-run-fallback";
+      skipProviderIds: ReadonlySet<string>;
+      priorFailureReason: string;
+    };
+
 async function readFailedRunHandoff(
   bb: RetryHandoffApi & Pick<BbPluginApi, "log">,
   db: Db,
-  args: { automation: AutomationRow; now: number },
-): Promise<RetryHandoff> {
+  args: {
+    automation: AutomationRow;
+    now: number;
+    hasFallbackProviders: boolean;
+    primaryProviderId: string;
+  },
+): Promise<FailedRunHandoffOutcome> {
   const [latestRun] = listAutomationRuns(db, {
     automationId: args.automation.id,
     limit: 1,
@@ -94,12 +108,47 @@ async function readFailedRunHandoff(
         ? { kind: "wait" }
         : { kind: "re-run" };
   }
-  return handoff.kind === "stand-down"
-    ? {
+  if (handoff.kind === "stand-down") {
+    return {
+      kind: "stand-down",
+      reason: `failed run ${latestRun.id} is not re-run: ${handoff.reason}`,
+    };
+  }
+  if (handoff.kind === "wait") {
+    return handoff;
+  }
+
+  if (args.hasFallbackProviders && args.automation.consecutiveFailures > 0) {
+    const safety = await assessFailedThreadForFallback({
+      eventsList: bb.sdk.threads.events.list,
+      threadId: latestRun.threadId,
+    });
+    if (!safety.safeToSwitchProvider) {
+      return {
         kind: "stand-down",
-        reason: `failed run ${latestRun.id} is not re-run: ${handoff.reason}`,
-      }
-    : handoff;
+        reason: `failed run ${latestRun.id} is not re-run: ${safety.reason}`,
+      };
+    }
+    const failedProviderId = latestRun.providerId ?? args.primaryProviderId;
+    const recentRuns = listAutomationRuns(db, {
+      automationId: args.automation.id,
+      limit: Math.max(1, args.automation.consecutiveFailures),
+    });
+    const skipProviderIds = new Set<string>([failedProviderId]);
+    for (const run of recentRuns) {
+      if (run.status !== "failed") break;
+      if (run.providerId) skipProviderIds.add(run.providerId);
+    }
+    return {
+      kind: "re-run-fallback",
+      skipProviderIds,
+      priorFailureReason:
+        latestRun.error ??
+        `${failedProviderId}: подтверждённый отказ до начала выполнения`,
+    };
+  }
+
+  return handoff;
 }
 
 async function processDueAutomation(
@@ -140,11 +189,13 @@ async function processDueAutomation(
     return;
   }
 
-  const handoff: RetryHandoff =
+  const handoff: FailedRunHandoffOutcome =
     execution.mode === "agent"
       ? await readFailedRunHandoff(bb, db, {
           automation: args.automation,
           now: args.now,
+          hasFallbackProviders: (execution.fallbackProviders?.length ?? 0) > 0,
+          primaryProviderId: execution.providerId,
         })
       : { kind: "re-run" };
   if (handoff.kind === "wait") return;
@@ -170,6 +221,12 @@ async function processDueAutomation(
       run: claim.run,
       execution,
       onFailure,
+      ...(handoff.kind === "re-run-fallback"
+        ? {
+            skipProviderIds: handoff.skipProviderIds,
+            priorFailureReason: handoff.priorFailureReason,
+          }
+        : {}),
     });
   } else {
     void executeScriptRun(bb, db, {

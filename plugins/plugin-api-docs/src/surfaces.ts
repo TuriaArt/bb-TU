@@ -2051,6 +2051,7 @@ export const SURFACE_GROUPS: SurfaceGroup[] = [
           "BbNavigate.openUrl",
           "BbNavigate.experimental_openFilePreview",
           "BbNavigate.experimental_openFileExternally",
+          "BbNavigate.experimental_revealFileInFileManager",
           "experimental_useCanOpenFileExternally",
         ],
         firstParty: [

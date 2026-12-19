@@ -2497,7 +2497,7 @@ fires after a final unterminated line is emitted.
    session instead of logging the drop. Decide whether the reader should offer
    a fail-closed mode before the signature is a promise.
 
-## Live-file navigation (`experimental_FileLink`, `BbNavigate.experimental_openFilePreview`, `BbNavigate.experimental_openFileExternally`, and `experimental_useCanOpenFileExternally`)
+## Live-file navigation (`experimental_FileLink`, `BbNavigate.experimental_openFilePreview`, `BbNavigate.experimental_openFileExternally`, `BbNavigate.experimental_revealFileInFileManager`, and `experimental_useCanOpenFileExternally`)
 
 **Kept experimental (2026-08-22).** Windows/UNC paths were never verified.
 
@@ -2511,8 +2511,10 @@ unregistered id falls back to BB's preview. A `fileOpener` with
 `extensions: []` is never chosen by extension or listed under "Open with", so
 it shows only files its plugin opens this way; Inline visualizations' expanded
 page is the first caller. `experimental_openFileExternally` opens a target
-in the client's preferred external app. The boolean results report host
-acceptance, and malformed targets stay inert.
+in the client's preferred external app, and
+`experimental_revealFileInFileManager` reveals it in the host OS file manager
+(Finder / File Explorer). The boolean results report host acceptance, and
+malformed targets stay inert.
 `experimental_useCanOpenFileExternally(target)` is a hook that reports
 whether that open can succeed now: the target resolves to a path on its host
 (a ready environment on an active host, a host, or thread storage) and this
@@ -5686,6 +5688,24 @@ Docs: `frontend-core-slots.md`.
 4. Verify older hosts omit the prop safely and older plugins ignore it; audit
    reload restoration and cross-client range updates under the existing tab
    policy.
+
+## `PluginFileOpenerProps.experimental_revealInFileManager` and `PluginFileOpenerProps.experimental_fileManagerLabel` (`@get-bb/plugin-sdk/app`)
+
+Passes a host callback `experimental_revealInFileManager(path?)` and the
+human-readable OS file manager label `experimental_fileManagerLabel` (such as
+`"Finder"` or `"File Explorer"`) to `fileOpener` components so every file
+viewer/editor plugin can render a primary Reveal in Finder / File Explorer
+button for the currently open file (or another file selected inside the
+opener). Omitted/`undefined` when the host cannot reveal files locally.
+
+Docs: `frontend-core-slots.md`.
+
+**Audit before stabilizing.**
+
+1. Verify behavior across workspace, project-backed, host, and thread-storage
+   sources, including after navigating inside embedded file trees.
+2. Confirm graceful fallback on web/remote clients and when host daemon is
+   unavailable.
 
 ## `bb.experimental_serverAccess.recheck`
 

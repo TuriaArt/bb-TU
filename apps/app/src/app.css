@@ -292,6 +292,23 @@
     container: scroll-overlay / inline-size;
   }
 
+  /*
+   * Fade the bottom edge of the message scroll viewport into the live theme
+   * backdrop right above the composer row without any opaque slab or blur.
+   */
+  [data-page-scroll-viewport][data-bottom-fade] {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 calc(100% - 24px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      #000 calc(100% - 24px),
+      transparent 100%
+    );
+  }
+
   [data-thread-toc] {
     display: none;
   }

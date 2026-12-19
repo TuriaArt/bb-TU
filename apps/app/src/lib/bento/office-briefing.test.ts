@@ -213,21 +213,9 @@ describe("buildChiefOfStaffPrompt", () => {
 });
 
 describe("launchChiefOfStaffBriefingRun", () => {
-  it("returns actionable error when bb-harness provider is unavailable", async () => {
-    const result = await launchChiefOfStaffBriefingRun({
-      prompt: "Сводка",
-      providers: [],
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Подключите модель в Настройки → Плагины → bb harness",
-    });
-  });
-
-  it("spawns a bb-harness thread when provider is present", async () => {
+  it("runs on acp-antigravity (gemini-4-neon) without bb-harness authorization", async () => {
     const spawnThread = vi.fn(async () => ({
-      id: "thr_brief_1",
+      id: "thr_brief_antigravity",
     })) as unknown as Parameters<
       typeof launchChiefOfStaffBriefingRun
     >[0]["spawnThread"];
@@ -238,41 +226,220 @@ describe("launchChiefOfStaffBriefingRun", () => {
         pluginId: "bb-harness",
         displayName: "bb harness",
         placement: "server",
-      } as ProviderInfo,
+        capabilities: { permissionModes: ["auto", "full"] },
+      } as unknown as ProviderInfo,
+      {
+        id: "acp-antigravity",
+        pluginId: "acp",
+        displayName: "Antigravity",
+        placement: "local",
+        capabilities: { permissionModes: ["full"] },
+      } as unknown as ProviderInfo,
     ];
 
     const result = await launchChiefOfStaffBriefingRun({
       prompt: "Сводка",
       providers,
+      hostId: "host_local",
+      loadProviderModels: async ({ providerId }) => ({
+        models:
+          providerId === "acp-antigravity"
+            ? [
+                {
+                  model: "gemini-4-neon",
+                  displayName: "Gemini 4 Neon",
+                  isDefault: true,
+                },
+              ]
+            : [],
+      }),
       spawnThread,
     });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.threadId).toBe("thr_brief_1");
-      expect(result.briefing.sourceThreadId).toBe("thr_brief_1");
+      expect(result.threadId).toBe("thr_brief_antigravity");
+      expect(result.providerId).toBe("acp-antigravity");
+      expect(result.model).toBe("gemini-4-neon");
+      expect(result.usedFallback).toBe(false);
+      expect(result.briefing.providerId).toBe("acp-antigravity");
     }
     expect(spawnThread).toHaveBeenCalledWith(
       expect.objectContaining({
+        providerId: "acp-antigravity",
+        model: "gemini-4-neon",
+        permissionMode: "full",
+        environment: {
+          type: "host",
+          hostId: "host_local",
+          workspace: { type: "personal" },
+        },
+      }),
+    );
+  });
+
+  it("falls back to codex default model when acp-antigravity fails before execution", async () => {
+    const spawnThread = vi.fn(async (args: { providerId?: string }) => {
+      if (args.providerId === "acp-antigravity") {
+        throw new Error("limit exceeded before start");
+      }
+      return { id: "thr_brief_codex" };
+    }) as unknown as Parameters<
+      typeof launchChiefOfStaffBriefingRun
+    >[0]["spawnThread"];
+
+    const providers: ProviderInfo[] = [
+      {
+        id: "acp-antigravity",
+        pluginId: "acp",
+        displayName: "Antigravity",
+        placement: "local",
+        capabilities: { permissionModes: ["full"] },
+      } as unknown as ProviderInfo,
+      {
+        id: "codex",
+        pluginId: "codex",
+        displayName: "Codex",
+        placement: "local",
+        capabilities: { permissionModes: ["auto", "full"] },
+      } as unknown as ProviderInfo,
+    ];
+
+    const result = await launchChiefOfStaffBriefingRun({
+      prompt: "Сводка",
+      providers,
+      hostId: "host_local",
+      loadProviderModels: async ({ providerId }) => ({
+        models:
+          providerId === "acp-antigravity"
+            ? [
+                {
+                  model: "gemini-4-neon",
+                  displayName: "Gemini 4 Neon",
+                  isDefault: true,
+                },
+              ]
+            : [
+                {
+                  model: "gpt-6.2-sol",
+                  displayName: "GPT 6.2",
+                  isDefault: true,
+                },
+              ],
+      }),
+      spawnThread,
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.threadId).toBe("thr_brief_codex");
+      expect(result.providerId).toBe("codex");
+      expect(result.model).toBe("gpt-6.2-sol");
+      expect(result.usedFallback).toBe(true);
+      expect(result.fallbackReason).toContain("limit exceeded before start");
+      expect(result.briefing.fallbackReason).toContain(
+        "limit exceeded before start",
+      );
+    }
+  });
+
+  it("returns actionable error when manual bb-harness has 0 models", async () => {
+    const providers: ProviderInfo[] = [
+      {
+        id: "bb-harness",
+        pluginId: "bb-harness",
+        displayName: "bb harness",
+        placement: "server",
+        capabilities: { permissionModes: ["auto"] },
+      } as unknown as ProviderInfo,
+    ];
+
+    const result = await launchChiefOfStaffBriefingRun({
+      prompt: "Сводка",
+      selectionMode: "manual",
+      providerId: "bb-harness",
+      providers,
+      loadProviderModels: async () => ({ models: [] }),
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain("bb harness");
+    }
+  });
+
+  it("supports manual bb-harness with server-placed environment when a model is connected", async () => {
+    const spawnThread = vi.fn(async () => ({
+      id: "thr_brief_harness",
+    })) as unknown as Parameters<
+      typeof launchChiefOfStaffBriefingRun
+    >[0]["spawnThread"];
+
+    const providers: ProviderInfo[] = [
+      {
+        id: "bb-harness",
+        pluginId: "bb-harness",
+        displayName: "bb harness",
+        placement: "server",
+        capabilities: { permissionModes: ["auto"] },
+      } as unknown as ProviderInfo,
+    ];
+
+    const result = await launchChiefOfStaffBriefingRun({
+      prompt: "Сводка",
+      selectionMode: "manual",
+      providerId: "bb-harness",
+      providers,
+      loadProviderModels: async () => ({
+        models: [
+          {
+            model: "claude-sonnet-4-6",
+            displayName: "Claude",
+            isDefault: true,
+          },
+        ],
+      }),
+      spawnThread,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(spawnThread).toHaveBeenCalledWith(
+      expect.objectContaining({
         providerId: "bb-harness",
-        prompt: "Сводка",
+        environment: { type: "project-default" },
       }),
     );
   });
 });
 
 describe("setupDailyBriefingAutomation", () => {
-  it("creates a weekday 09:00 automation via automations_create RPC", async () => {
+  it("creates a weekday 09:00 automation with primary acp-antigravity and configurable codex fallback", async () => {
     const fetchMock = vi.fn(
       async (url: RequestInfo | URL, init?: RequestInit) => {
         expect(String(url)).toContain(
           "/plugins/automations/rpc/automations_create",
         );
         const input = JSON.parse(String(init?.body ?? "{}")) as {
-          execution: { model: string };
+          execution: {
+            providerId: string;
+            model: string;
+            permissionMode: string;
+            environment: { type: string; hostId?: string };
+            fallbackProviders?: Array<{ providerId: string }>;
+          };
           trigger?: { cron?: string };
         };
-        expect(input.execution.model).toBe("provider/briefing");
+        expect(input.execution.providerId).toBe("acp-antigravity");
+        expect(input.execution.model).toBe("gemini-4-neon");
+        expect(input.execution.permissionMode).toBe("full");
+        expect(input.execution.environment).toEqual({
+          type: "host",
+          hostId: "host_local",
+          workspace: { type: "personal" },
+        });
+        expect(input.execution.fallbackProviders).toEqual([
+          { providerId: "codex" },
+        ]);
         expect(input.trigger?.cron).toBe(OFFICE_BRIEFING_AUTOMATION_CRON);
         return new Response(
           JSON.stringify({ ok: true, result: { id: "auto_new" } }),
@@ -286,7 +453,25 @@ describe("setupDailyBriefingAutomation", () => {
 
     const result = await setupDailyBriefingAutomation({
       prompt: "Сводка",
-      model: "provider/briefing",
+      hostId: "host_local",
+      providers: [
+        {
+          id: "acp-antigravity",
+          pluginId: "acp",
+          displayName: "Antigravity",
+          placement: "local",
+          capabilities: { permissionModes: ["full"] },
+        } as unknown as ProviderInfo,
+      ],
+      loadProviderModels: async () => ({
+        models: [
+          {
+            model: "gemini-4-neon",
+            displayName: "Gemini 4 Neon",
+            isDefault: true,
+          },
+        ],
+      }),
       timezone: "Europe/Moscow",
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
@@ -295,6 +480,8 @@ describe("setupDailyBriefingAutomation", () => {
     if (result.ok) {
       expect(result.automationId).toBe("auto_new");
       expect(result.alreadyExists).toBe(false);
+      expect(result.providerId).toBe("acp-antigravity");
+      expect(result.fallbackProviders).toEqual([{ providerId: "codex" }]);
     }
   });
 });

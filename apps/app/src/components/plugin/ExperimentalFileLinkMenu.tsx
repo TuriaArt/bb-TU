@@ -11,6 +11,7 @@ import { useLiveFileOpenTargets } from "@/hooks/useLiveFileOpenTargets";
 import { resolveLiveFilePath } from "@/hooks/useResolvedLiveFileTarget";
 import { useAppNavigationHost } from "@/lib/app-navigation-host";
 import { copyToClipboardWithToast } from "@/lib/clipboard";
+import { getRevealInFileManagerLabels } from "@/lib/reveal-file-manager-label";
 import {
   getFileBasename,
   getExperimentalFileLocationStart,
@@ -74,6 +75,20 @@ export function ExperimentalFileLinkMenu({
             ))}
           </ContextMenuSubContent>
         </ContextMenuSub>
+      ) : null}
+      {absolutePath !== null &&
+      localTargets.canRevealInFileManager &&
+      localTargets.fileManagerTarget !== null ? (
+        <ContextMenuItem
+          onSelect={() => {
+            localTargets.revealFileInFileManager(intent.target.path);
+          }}
+        >
+          {
+            getRevealInFileManagerLabels(t, localTargets.fileManagerTarget.label)
+              .label
+          }
+        </ContextMenuItem>
       ) : null}
       <ContextMenuItem
         disabled={!localTargets.canOpenExternally}

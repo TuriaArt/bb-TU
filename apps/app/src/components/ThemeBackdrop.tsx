@@ -714,12 +714,7 @@ export function ThemeBackdrop() {
           -webkit-backdrop-filter: none !important;
         }
         body.bb-app-shell [data-thread-composer-footer] {
-          background: linear-gradient(
-            to bottom,
-            color-mix(in srgb, ${background} 92%, transparent) 0%,
-            ${background} 10px,
-            ${background} 100%
-          ) !important;
+          background: transparent !important;
         }
         body.bb-app-shell [data-timeline-card],
         body.bb-app-shell [data-code-block] {

@@ -44,6 +44,7 @@ export interface AppTabOpenIntent {
 interface AppNavigationHostCapabilities {
   panel?: AppPanelController;
   openFileExternally?: (intent: ExperimentalFileOpenOptions) => boolean;
+  revealFileInFileManager?: (intent: ExperimentalFileOpenOptions) => boolean;
   openFilePreview?: (intent: AppFilePreviewIntent) => boolean;
   openTerminal?: (session: TerminalSession) => boolean;
   openUrl?: (intent: AppUrlOpenIntent) => boolean;
@@ -52,6 +53,7 @@ interface AppNavigationHostCapabilities {
 export interface ResolvedAppNavigationHostCapabilities {
   panel: AppPanelController;
   openFileExternally: (intent: ExperimentalFileOpenOptions) => boolean;
+  revealFileInFileManager: (intent: ExperimentalFileOpenOptions) => boolean;
   openFilePreview: (intent: AppFilePreviewIntent) => boolean;
   openTerminal: (session: TerminalSession) => boolean;
   openUrl: (intent: AppUrlOpenIntent) => boolean;
@@ -61,6 +63,7 @@ const rejectNavigationIntent = () => false;
 const DEFAULT_APP_NAVIGATION_HOST: ResolvedAppNavigationHostCapabilities = {
   panel: UNAVAILABLE_APP_PANEL_CONTROLLER,
   openFileExternally: rejectNavigationIntent,
+  revealFileInFileManager: rejectNavigationIntent,
   openFilePreview: rejectNavigationIntent,
   openTerminal: rejectNavigationIntent,
   openUrl: rejectNavigationIntent,
@@ -84,6 +87,8 @@ export function AppNavigationHostProvider({
       panel: capabilities.panel ?? parent.panel,
       openFileExternally:
         capabilities.openFileExternally ?? parent.openFileExternally,
+      revealFileInFileManager:
+        capabilities.revealFileInFileManager ?? parent.revealFileInFileManager,
       openFilePreview: capabilities.openFilePreview ?? parent.openFilePreview,
       openTerminal: capabilities.openTerminal ?? parent.openTerminal,
       openUrl: capabilities.openUrl ?? parent.openUrl,
@@ -92,10 +97,12 @@ export function AppNavigationHostProvider({
       capabilities.panel,
       parent.panel,
       capabilities.openFileExternally,
+      capabilities.revealFileInFileManager,
       capabilities.openFilePreview,
       capabilities.openTerminal,
       capabilities.openUrl,
       parent.openFileExternally,
+      parent.revealFileInFileManager,
       parent.openFilePreview,
       parent.openTerminal,
       parent.openUrl,
@@ -237,6 +244,8 @@ export function FocusedAppNavigationSurfaceProvider({
     return {
       openFileExternally: (intent: ExperimentalFileOpenOptions) =>
         host().openFileExternally(intent),
+      revealFileInFileManager: (intent: ExperimentalFileOpenOptions) =>
+        host().revealFileInFileManager(intent),
       openFilePreview: (intent: AppFilePreviewIntent) =>
         host().openFilePreview(intent),
       openTerminal: (session: TerminalSession) => host().openTerminal(session),

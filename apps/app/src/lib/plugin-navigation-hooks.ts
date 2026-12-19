@@ -243,6 +243,10 @@ function createBbNavigate(
       const normalized = normalizeExperimentalFileOpenOptions(options);
       return normalized !== null && host().openFileExternally(normalized);
     },
+    experimental_revealFileInFileManager(options) {
+      const normalized = normalizeExperimentalFileOpenOptions(options);
+      return normalized !== null && host().revealFileInFileManager(normalized);
+    },
     experimental_toPluginManagement(targetPluginId) {
       const { navigate, onNavigate } = latest();
       openPluginManagement(navigate, targetPluginId, onNavigate);

@@ -162,7 +162,7 @@ export function ModelReasoningMenu({
           )}
         >
           {isShowingModelError ? null : (
-            <MenuSectionLabel>
+            <MenuSectionLabel sticky>
               {t("pickers.model.modelSection", "Model")}
             </MenuSectionLabel>
           )}
@@ -521,14 +521,17 @@ export function ModelReasoningMenu({
 function MenuSectionLabel({
   children,
   className,
+  sticky = false,
 }: {
   children: ReactNode;
   className?: string;
+  sticky?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "sticky top-0 z-10 bg-background px-2 text-xs font-medium text-muted-foreground",
+        "px-2 text-xs font-medium text-muted-foreground",
+        sticky ? "sticky top-0 z-10 bg-popover" : "bg-transparent",
         "pb-[0.3125rem] pt-2 max-md:pointer-coarse:pb-1.5",
         className,
       )}

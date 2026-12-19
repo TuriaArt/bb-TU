@@ -16,7 +16,7 @@ import { createDesktopQuitController } from "./desktop-quit.js";
 import { attachServerUpdateControl } from "./server-update-control.js";
 import { registerServerChoiceIpc } from "./server-choice-ipc.js";
 import { randomUUID } from "node:crypto";
-import { accessSync, constants as fsConstants } from "node:fs";
+import { accessSync, constants as fsConstants, existsSync } from "node:fs";
 import { arch, homedir, hostname, release, type as osType } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -61,10 +61,12 @@ import {
 } from "@bb/domain";
 import {
   BB_DESKTOP_PAIR_SERVER_NOT_DEVICE_TARGET,
+  bbDesktopAppIconSchema,
   bbDesktopBrowserImportCookiesRequestSchema,
   bbDesktopLocaleSchema,
   bbDesktopPairServerRequestSchema,
   bbDesktopThemeSchema,
+  type BbDesktopAppIcon,
   type BbDesktopInfo,
   type BbDesktopServerList,
   type BbDesktopPairServerResult,
@@ -241,12 +243,21 @@ import {
   writePersistedDesktopLocale,
 } from "./desktop-locale.js";
 import {
+  getDefaultDesktopAppIcon,
+  readPersistedDesktopAppIcon,
+  resolveDesktopAppIconFileName,
+  syncWindowsShortcutIcons,
+  writePersistedDesktopAppIcon,
+} from "./desktop-app-icon.js";
+import {
   BB_DESKTOP_CHECK_FOR_UPDATES_CHANNEL,
+  BB_DESKTOP_GET_APP_ICON_CHANNEL,
   BB_DESKTOP_GET_INFO_CHANNEL,
   BB_DESKTOP_INFO_CHANGED_CHANNEL,
   BB_DESKTOP_INSTALL_UPDATE_CHANNEL,
   BB_DESKTOP_OPEN_EXTERNAL_URL_CHANNEL,
   BB_DESKTOP_OPEN_APPLICATION_URL_CHANNEL,
+  BB_DESKTOP_SET_APP_ICON_CHANNEL,
   BB_DESKTOP_SET_LOCALE_CHANNEL,
   BB_DESKTOP_SET_THEME_CHANNEL,
   BB_DESKTOP_ZOOM_COMMAND_CHANNEL,
@@ -496,6 +507,8 @@ let connectServerSyncSkipReason: ConnectServerSyncSkipReason | null = null;
 let builtinServerUrl: string = DEFAULT_BB_SERVER_URL;
 let desktopBridgePath: string | null = null;
 let desktopUserDataPath: string | null = null;
+let currentDesktopWindowIcon: ReturnType<typeof nativeImage.createFromPath> | null =
+  null;
 let builtinDataDir: string | null = null;
 let deviceCredentialStore: DeviceCredentialStore | null = null;
 let deviceSessionKeeper: DeviceSessionKeeper | null = null;
@@ -2906,6 +2919,74 @@ function registerDesktopUpdateIpc(): void {
       desktopFindViewManager?.refreshLocale?.();
     }
   });
+  ipcMain.handle(BB_DESKTOP_GET_APP_ICON_CHANNEL, async () => {
+    const persisted =
+      desktopUserDataPath === null
+        ? null
+        : await readPersistedDesktopAppIcon({
+            userDataPath: desktopUserDataPath,
+          });
+    return persisted ?? getDefaultDesktopAppIcon(process.platform);
+  });
+  ipcMain.handle(
+    BB_DESKTOP_SET_APP_ICON_CHANNEL,
+    async (_event, payload: unknown) => {
+      const parsed = bbDesktopAppIconSchema.safeParse(payload);
+      if (!parsed.success) {
+        return false;
+      }
+      const nextIcon: BbDesktopAppIcon = parsed.data;
+      const paths = createDesktopPathContext();
+      const candidatePath = resolveDesktopIconPath({
+        devIcon: false,
+        packagedIconFileName: resolveDesktopAppIconFileName(
+          nextIcon,
+          process.platform,
+        ),
+        paths,
+      });
+      if (!existsSync(candidatePath)) {
+        desktopLogger.warn(`[desktop] app icon file missing: ${candidatePath}`);
+        return false;
+      }
+      const img = nativeImage.createFromPath(candidatePath);
+      if (img.isEmpty()) {
+        return false;
+      }
+      currentDesktopWindowIcon = img;
+      if (process.platform === "darwin" && app.dock !== undefined) {
+        app.dock.setIcon(candidatePath);
+      } else {
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) {
+            win.setIcon(img);
+          }
+        }
+      }
+      if (desktopUserDataPath !== null) {
+        await writePersistedDesktopAppIcon({
+          icon: nextIcon,
+          userDataPath: desktopUserDataPath,
+        }).catch((error: unknown) => {
+          desktopLogger.warn(
+            `[desktop] could not save desktop app icon preference: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
+        void syncWindowsShortcutIcons({
+          appPath: paths.appPath,
+          execPath: process.execPath,
+          icon: nextIcon,
+          isPackaged: paths.isPackaged,
+          userDataPath: desktopUserDataPath,
+        }).catch((error: unknown) => {
+          desktopLogger.warn(
+            `[desktop] could not update Windows shortcut icons: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
+      }
+      return true;
+    },
+  );
   ipcMain.on(STARTUP_ACTION_CHANNEL, (event, ...payload: unknown[]) => {
     const action = startupActionIdSchema.safeParse(payload[0]);
     const page = startupErrorPage;
@@ -3521,11 +3602,30 @@ async function runDesktopApp(): Promise<void> {
 
   const paths = createDesktopPathContext();
   const devIcon = !paths.isPackaged || process.env.BB_DESKTOP_DEV_ICON === "1";
-  const iconPath = resolveDesktopIconPath({
-    devIcon,
-    packagedIconFileName: DESKTOP_RELEASE_INFO.iconFileName,
+  const persistedAppIcon = await readPersistedDesktopAppIcon({
+    userDataPath: app.getPath("userData"),
+  });
+  const activeAppIcon =
+    persistedAppIcon ?? getDefaultDesktopAppIcon(process.platform);
+  const resolvedSelectedIconPath = resolveDesktopIconPath({
+    devIcon: false,
+    packagedIconFileName: resolveDesktopAppIconFileName(
+      activeAppIcon,
+      process.platform,
+    ),
     paths,
   });
+  const iconPath =
+    persistedAppIcon !== null && existsSync(resolvedSelectedIconPath)
+      ? resolvedSelectedIconPath
+      : resolveDesktopIconPath({
+          devIcon,
+          packagedIconFileName:
+            process.platform === "win32"
+              ? DESKTOP_RELEASE_INFO.windowsIconFileName
+              : DESKTOP_RELEASE_INFO.iconFileName,
+          paths,
+        });
   const bridgePath = resolveDesktopBridgePath({ paths });
   const resolvedLogViewerPreloadPath = join(
     paths.appPath,
@@ -3601,9 +3701,31 @@ async function runDesktopApp(): Promise<void> {
     path: resolvedServerUrlDialogPreloadPath,
   });
   assertPathExists({ label: "app icon", path: iconPath });
+  currentDesktopWindowIcon = nativeImage.createFromPath(iconPath);
 
-  if (process.platform === "darwin" && app.dock !== undefined && devIcon) {
+  if (
+    process.platform === "darwin" &&
+    app.dock !== undefined &&
+    (devIcon || persistedAppIcon !== null)
+  ) {
     app.dock.setIcon(iconPath);
+  }
+  if (
+    process.platform === "win32" &&
+    paths.isPackaged &&
+    persistedAppIcon !== null
+  ) {
+    void syncWindowsShortcutIcons({
+      appPath: paths.appPath,
+      execPath: process.execPath,
+      icon: activeAppIcon,
+      isPackaged: paths.isPackaged,
+      userDataPath,
+    }).catch((error: unknown) => {
+      desktopLogger.warn(
+        `[desktop] could not sync Windows shortcut icons on startup: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
   }
   await reapStaleOwnedRuntime({
     signal: "SIGTERM",
@@ -3923,7 +4045,10 @@ async function runDesktopApp(): Promise<void> {
 
   const browserWindowCreator: DesktopBrowserWindowCreator = {
     create(options) {
-      return new BrowserWindow(options);
+      return new BrowserWindow({
+        ...options,
+        icon: currentDesktopWindowIcon ?? options.icon,
+      });
     },
   };
   logViewerPreloadPath = resolvedLogViewerPreloadPath;

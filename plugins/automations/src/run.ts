@@ -16,6 +16,12 @@ import {
   type AutomationRunRow,
   type Db,
 } from "./data.js";
+import {
+  buildAutomationProviderCandidates,
+  checkAutomationCandidateAvailability,
+  type AutomationProvidersSdk,
+  type ProviderCheckSkip,
+} from "./provider-fallback.js";
 import { publishAutomationChange } from "./realtime.js";
 import {
   executeStoredScript,
@@ -41,7 +47,10 @@ type AgentThreadsSdk = {
   ): Promise<unknown>;
 };
 export type AgentRunApi = Pick<BbPluginApi, "realtime" | "log"> & {
-  sdk: { threads: AgentThreadsSdk };
+  sdk: {
+    threads: AgentThreadsSdk;
+    providers?: AutomationProvidersSdk;
+  };
 };
 export type ReconcileApi = Pick<BbPluginApi, "realtime" | "log"> & {
   sdk: {
@@ -122,6 +131,8 @@ interface AgentRunArgs {
   run: AutomationRunRow;
   execution: Extract<AutomationExecution, { mode: "agent" }>;
   onFailure: RunFailureHandler;
+  skipProviderIds?: ReadonlySet<string>;
+  priorFailureReason?: string;
 }
 
 export async function executeAgentRun(
@@ -137,25 +148,130 @@ export async function executeAgentRun(
       });
       return;
     }
-    const thread = sdkThreadSchema.parse(
-      await bb.sdk.threads.spawn({
-        projectId: args.automation.projectId,
-        environment: args.execution.environment,
-        prompt: renderAutomationDueMessage({
-          automationId: args.automation.id,
-          prompt: args.execution.prompt,
-        }),
-        title: args.automation.name,
-        providerId: args.execution.providerId,
-        model: args.execution.model,
-        reasoningLevel: args.execution.reasoningLevel,
-        ...(args.execution.serviceTier === undefined
-          ? {}
-          : { serviceTier: args.execution.serviceTier }),
-        permissionMode: args.execution.permissionMode,
-      }),
+
+    const candidates = buildAutomationProviderCandidates(
+      args.execution,
+      args.skipProviderIds,
     );
-    setAutomationRunThread(db, { runId: args.run.id, threadId: thread.id });
+    if (candidates.length === 0) {
+      throw new Error(
+        args.priorFailureReason
+          ? `Нет доступных резервных провайдеров в выбранном списке (${args.priorFailureReason})`
+          : "Нет доступных провайдеров в выбранном списке",
+      );
+    }
+
+    const hasFallbackChain =
+      (args.execution.fallbackProviders?.length ?? 0) > 0 ||
+      (args.skipProviderIds?.size ?? 0) > 0;
+    const skipped: ProviderCheckSkip[] = [];
+    let lastError: unknown = null;
+
+    for (const candidate of candidates) {
+      let resolvedProviderId = candidate.providerId;
+      let resolvedModel = candidate.model;
+      let resolvedPermissionMode =
+        candidate.permissionMode ?? args.execution.permissionMode;
+      let resolvedEnvironment = candidate.environment;
+
+      if (hasFallbackChain && bb.sdk.providers !== undefined) {
+        const availability = await checkAutomationCandidateAvailability({
+          providersSdk: bb.sdk.providers,
+          projectId: args.automation.projectId,
+          candidate,
+          primaryEnvironment: args.execution.environment,
+        });
+        if (!availability.ok) {
+          skipped.push({
+            providerId: candidate.providerId,
+            reason: availability.reason,
+          });
+          bb.log.warn(
+            `Automation ${args.automation.id} skipped provider ${candidate.providerId}: ${availability.reason}`,
+          );
+          continue;
+        }
+        resolvedProviderId = availability.providerId;
+        resolvedModel = availability.model;
+        resolvedPermissionMode = availability.permissionMode;
+        resolvedEnvironment = availability.environment;
+      }
+
+      if (!resolvedModel) {
+        const reason = `для провайдера ${resolvedProviderId} не определена модель`;
+        skipped.push({ providerId: resolvedProviderId, reason });
+        continue;
+      }
+
+      try {
+        const thread = sdkThreadSchema.parse(
+          await bb.sdk.threads.spawn({
+            projectId: args.automation.projectId,
+            environment: resolvedEnvironment,
+            prompt: renderAutomationDueMessage({
+              automationId: args.automation.id,
+              prompt: args.execution.prompt,
+            }),
+            title: args.automation.name,
+            providerId: resolvedProviderId,
+            model: resolvedModel,
+            reasoningLevel: args.execution.reasoningLevel,
+            ...(args.execution.serviceTier === undefined
+              ? {}
+              : { serviceTier: args.execution.serviceTier }),
+            permissionMode: resolvedPermissionMode,
+          }),
+        );
+
+        const usedFallback = !candidate.isPrimary;
+        const fallbackReason = usedFallback
+          ? skipped.length > 0
+            ? skipped
+                .map((item) => `${item.providerId}: ${item.reason}`)
+                .join("; ")
+            : (args.priorFailureReason ??
+              `${args.execution.providerId}: основной провайдер недоступен`)
+          : null;
+
+        setAutomationRunThread(db, {
+          runId: args.run.id,
+          threadId: thread.id,
+          providerId: resolvedProviderId,
+          model: resolvedModel,
+          fallbackReason,
+        });
+
+        if (usedFallback && fallbackReason) {
+          bb.log.info(
+            `Automation ${args.automation.id} switched to fallback provider ${resolvedProviderId} (${resolvedModel}): ${fallbackReason}`,
+          );
+        }
+        return;
+      } catch (error) {
+        if (isProjectGoneError(error)) {
+          throw error;
+        }
+        lastError = error;
+        const reason = errorMessage(error);
+        skipped.push({ providerId: resolvedProviderId, reason });
+        if (!hasFallbackChain) {
+          throw error;
+        }
+        bb.log.warn(
+          `Automation ${args.automation.id} pre-start launch failed on ${resolvedProviderId}: ${reason}`,
+        );
+      }
+    }
+
+    if (skipped.length > 0) {
+      const summary = skipped
+        .map((item) => `${item.providerId}: ${item.reason}`)
+        .join("; ");
+      throw new Error(
+        `Не удалось запустить автоматизацию ни на одном провайдере из выбранного списка (${summary})`,
+      );
+    }
+    throw lastError ?? new Error("Не удалось запустить автоматизацию");
   } catch (error) {
     settleDispatchFailure(bb, db, args, error);
   } finally {

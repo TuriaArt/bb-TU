@@ -15,6 +15,7 @@ function unavailable() {
 function startWorker(python: string) {
   const child = spawnHostProcess(python, [
     fileURLToPath(new URL("./assets/silero.py", import.meta.url)),
+    "--status",
   ]);
   child.stderr.resume();
   const lines = createInterface({ input: child.stdout });
@@ -34,8 +35,21 @@ function startWorker(python: string) {
         pending = (audio) => {
           pending = undefined;
           clearTimeout(timer);
-          if (worker === instance) timer = setTimeout(close, 900000);
-          if (audio) resolve(audio);
+          if (worker === instance) {
+            timer = setTimeout(
+              close,
+              python.endsWith("/gg-python") ? 5000 : 900000,
+            );
+          }
+          if (audio === "!text")
+            reject(
+              new ApiError(
+                422,
+                "speech_unreadable",
+                "В этом фрагменте нет текста, который может прочитать русский голос.",
+              ),
+            );
+          else if (audio) resolve(audio);
           else reject(unavailable());
         };
         timer = setTimeout(close, 120000);

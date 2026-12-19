@@ -6,8 +6,16 @@ import { PERSONAL_PROJECT_ID } from "@bb/domain";
 import { Icon } from "@bb/shared-ui/icon";
 import "@bb/shared-ui/icon-extended";
 import { cn } from "@bb/shared-ui/lib/utils";
+import {
+  selectHosts,
+  selectPrimaryHost,
+  useHosts,
+} from "@/hooks/queries/host-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
-import { useProviderDirectory } from "@/hooks/queries/system-queries";
+import {
+  useProviderDirectory,
+  useSystemConfig,
+} from "@/hooks/queries/system-queries";
 import {
   bentoOfficeBriefingAtom,
   buildChiefOfStaffPrompt,
@@ -27,6 +35,17 @@ export function BentoOfficeBriefingWidget() {
   const navigate = useNavigate();
   const { data: sidebarData } = useSidebarNavigation();
   const providerDirectory = useProviderDirectory();
+  const hostsQuery = useHosts();
+  const systemConfigQuery = useSystemConfig();
+  const primaryHostId = useMemo(() => {
+    const persistent = selectHosts(hostsQuery.data, "persistent");
+    return (
+      selectPrimaryHost(
+        persistent,
+        systemConfigQuery.data?.primaryHostId ?? null,
+      )?.id ?? null
+    );
+  }, [hostsQuery.data, systemConfigQuery.data?.primaryHostId]);
   const signalsQuery = useOfficeBriefingSignals();
   const [briefing, setBriefing] = useAtom(bentoOfficeBriefingAtom);
   const now = useRelativeTimeNow();
@@ -79,6 +98,8 @@ export function BentoOfficeBriefingWidget() {
     const result = await launchChiefOfStaffBriefingRun({
       prompt,
       providers: providerDirectory.data,
+      hostId: primaryHostId,
+      selectionMode: "auto",
       currentBriefing: briefing,
     });
 
@@ -96,7 +117,14 @@ export function BentoOfficeBriefingWidget() {
         threadId: result.threadId,
       }),
     );
-  }, [briefing, navigate, providerDirectory.data, pulse, setBriefing]);
+  }, [
+    briefing,
+    navigate,
+    primaryHostId,
+    providerDirectory.data,
+    pulse,
+    setBriefing,
+  ]);
 
   const handleScheduleBriefing = useCallback(async () => {
     if (hasAutomation) {
@@ -110,6 +138,9 @@ export function BentoOfficeBriefingWidget() {
     const prompt = buildChiefOfStaffPrompt(pulse);
     const result = await setupDailyBriefingAutomation({
       prompt,
+      providers: providerDirectory.data,
+      hostId: primaryHostId,
+      selectionMode: "auto",
       existingAutomation: pulse.briefingAutomation,
       currentBriefing: briefing,
     });
@@ -123,7 +154,16 @@ export function BentoOfficeBriefingWidget() {
 
     setBriefing(result.briefing);
     void signalsQuery.refetch();
-  }, [briefing, hasAutomation, navigate, pulse, setBriefing, signalsQuery]);
+  }, [
+    briefing,
+    hasAutomation,
+    navigate,
+    primaryHostId,
+    providerDirectory.data,
+    pulse,
+    setBriefing,
+    signalsQuery,
+  ]);
 
   return (
     <div
@@ -206,6 +246,24 @@ export function BentoOfficeBriefingWidget() {
               <p className="text-xs leading-relaxed text-foreground">
                 {briefing.summary}
               </p>
+            ) : null}
+            {briefing.providerId || briefing.fallbackReason ? (
+              <div
+                data-testid="bento-briefing-provider-meta"
+                className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground"
+              >
+                {briefing.providerId ? (
+                  <span className="rounded bg-background/60 px-1.5 py-0.5 font-medium text-foreground/85">
+                    {briefing.providerDisplayName ?? briefing.providerId}
+                    {briefing.model ? ` · ${briefing.model}` : ""}
+                  </span>
+                ) : null}
+                {briefing.fallbackReason ? (
+                  <span className="text-warning">
+                    Резерв: {briefing.fallbackReason}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
             {briefing.highlights.length > 0 ? (
               <ul className="mt-1.5 space-y-1 text-xs text-muted-foreground">

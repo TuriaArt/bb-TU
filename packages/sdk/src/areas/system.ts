@@ -203,7 +203,14 @@ export interface SystemArea {
   speechSetup(
     start: boolean,
     signal?: AbortSignal,
-  ): Promise<{ ready: boolean; busy: boolean; failed: boolean; stage: string }>;
+    claim?: boolean,
+  ): Promise<{
+    owner?: string;
+    ready: boolean;
+    busy: boolean;
+    failed: boolean;
+    stage: string;
+  }>;
   synthesizeSpeech(input: {
     text: string;
     signal?: AbortSignal;
@@ -385,10 +392,22 @@ export function createSystemArea(args: CreateSdkAreaArgs): SystemArea {
     async reloadConfig() {
       return transport.readJson(transport.api.v1.system.config.reload.$post());
     },
-    async speechSetup(start, signal) {
+    async speechSetup(start, signal, claim) {
+      if (claim) {
+        const url = new URL(
+          transport.baseUrl || globalThis.location.href,
+          globalThis.location?.href,
+        );
+        if (
+          !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+          !["http:", "https:"].includes(url.protocol)
+        ) {
+          throw new Error("Озвучка доступна только через локальный сервер GG");
+        }
+      }
       return transport.readJson(
         transport.api.v1.system["speech-setup"].$post(
-          { json: { start } },
+          { json: { start, ...(claim ? { claim } : {}) } },
           ...signalRequestArgs(signal),
         ),
       );

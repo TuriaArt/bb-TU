@@ -42,6 +42,7 @@ export function createDesktopReleaseConfig(channel) {
       linuxExecutableName: "bb-nightly",
       macIconPath: "assets/icon-nightly.icns",
       releaseTag: "desktop-nightly",
+      windowsIconPath: "assets/icon-nightly.png",
       windowsInstallName: "bb-nightly",
       updateMetadataFileNames: {
         linux: "nightly-linux.yml",
@@ -59,6 +60,7 @@ export function createDesktopReleaseConfig(channel) {
     linuxExecutableName: "bb",
     macIconPath: "assets/icon.icns",
     releaseTag: "desktop-latest",
+    windowsIconPath: "assets/icon-prism.ico",
     windowsInstallName: "GG",
     updateMetadataFileNames: {
       linux: "latest-linux.yml",

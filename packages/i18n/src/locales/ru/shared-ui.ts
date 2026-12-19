@@ -59,6 +59,7 @@ export const ruSharedUi = {
   "sharedUi.gitDiff.noChangesToExpand": "В {file} нет изменений для разворачивания",
   "sharedUi.gitDiff.noImagePreview": "Предпросмотр для этого изображения недоступен.",
   "sharedUi.gitDiff.openFileInEditor": "Открыть {file} в редакторе",
+  "sharedUi.gitDiff.revealInFileManager": "Показать {file} в проводнике",
   "sharedUi.gitDiff.retry": "Повторить",
   "sharedUi.gitDiff.showImagePreview": "Показать предпросмотр изображения для {file}",
   "sharedUi.gitDiff.showRawSvgDiff": "Показать исходный SVG-diff для {file}",

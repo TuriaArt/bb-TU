@@ -12,6 +12,15 @@ vi.mock("@/hooks/useLocalFileLinkOpener", () => ({
   useThreadFileLinkOpener: () => ({ openLink: () => false }),
 }));
 
+vi.mock("@/hooks/useLiveFileOpenTargets", () => ({
+  useLiveFileOpenTargets: () => ({
+    canOpenExternally: false,
+    canRevealInFileManager: false,
+    fileManagerTarget: null,
+    revealFileInFileManager: vi.fn(),
+  }),
+}));
+
 vi.mock("@/hooks/queries/host-queries", () => {
   const hosts = [
     { id: "host-m4", name: "M4", status: "connected", type: "persistent" },

@@ -154,6 +154,18 @@ export const automationTriggerSchema = z.discriminatedUnion("triggerType", [
 ]);
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
 
+export const automationFallbackProviderSchema = z
+  .object({
+    providerId: z.string().min(1),
+    model: z.string().min(1).optional(),
+    permissionMode: permissionModeSchema.optional(),
+    environment: agentEnvironmentSchema.optional(),
+  })
+  .strict();
+export type AutomationFallbackProvider = z.infer<
+  typeof automationFallbackProviderSchema
+>;
+
 const automationAgentExecutionSchema = z
   .object({
     mode: z.literal("agent"),
@@ -165,6 +177,10 @@ const automationAgentExecutionSchema = z
     permissionMode: permissionModeSchema,
     environment: agentEnvironmentSchema,
     targetThreadId: z.string().min(1).optional(),
+    fallbackProviders: z
+      .array(automationFallbackProviderSchema)
+      .max(5)
+      .optional(),
   })
   .strict();
 
@@ -302,6 +318,10 @@ const agentExecutionUpdateSchema = z
     serviceTier: serviceTierSchema.nullable().optional(),
     permissionMode: permissionModeSchema.optional(),
     target: agentExecutionTargetSchema.optional(),
+    fallbackProviders: z
+      .array(automationFallbackProviderSchema)
+      .max(5)
+      .optional(),
   })
   .strict()
   .refine(
@@ -312,7 +332,8 @@ const agentExecutionUpdateSchema = z
       value.reasoningLevel !== undefined ||
       value.serviceTier !== undefined ||
       value.permissionMode !== undefined ||
-      value.target !== undefined,
+      value.target !== undefined ||
+      value.fallbackProviders !== undefined,
     { message: "at least one agent execution field is required" },
   );
 export type AgentExecutionUpdate = z.infer<typeof agentExecutionUpdateSchema>;
@@ -421,6 +442,9 @@ export const automationRunResponseSchema = z
     error: z.string().nullable(),
     output: z.string().nullable(),
     exitCode: z.number().int().nullable(),
+    providerId: z.string().min(1).nullable().optional(),
+    model: z.string().min(1).nullable().optional(),
+    fallbackReason: z.string().nullable().optional(),
     scheduledFor: z.number(),
     startedAt: z.number(),
     finishedAt: z.number().nullable(),

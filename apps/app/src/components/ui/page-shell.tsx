@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { BottomAnchoredScrollBody } from "./bottom-anchored-scroll-body.js";
 import { PAGE_SHELL_CONTENT_STYLE } from "./page-shell-content-style.js";
 import { cn } from "@bb/shared-ui/lib/utils";
-import { OverflowFade } from "@bb/shared-ui/overflow-fade";
 import { TitleBarScrollFade } from "./title-bar-scroll-fade.js";
 
 type PageShellScrollBehavior = "bottom-anchor" | "static";
@@ -54,11 +53,8 @@ function renderStaticFooter(
   return (
     <div
       data-thread-composer-footer=""
-      className="relative shrink-0 bg-background"
+      className="relative shrink-0 bg-transparent"
     >
-      <div data-thread-composer-fade="">
-        <OverflowFade placement="above" tone="background" />
-      </div>
       <div
         className={cn(
           "mx-auto w-full px-4",
@@ -126,13 +122,14 @@ export function PageShell({
         <TitleBarScrollFade tone="background" />
         <div
           data-page-scroll-viewport=""
+          data-bottom-fade={staticFooter ? "" : undefined}
           className={cn("min-h-0 flex-1 overflow-y-auto", scrollAreaClassName)}
         >
           <div className="@container/page">
             <div
               className={cn(
                 "mx-auto flex w-full flex-col px-4 pt-2",
-                staticFooter ? "pb-4" : STATIC_CONTENT_BOTTOM_PADDING_CLASS,
+                staticFooter ? "pb-6" : STATIC_CONTENT_BOTTOM_PADDING_CLASS,
                 maxWidthClassName,
                 contentClassName,
               )}

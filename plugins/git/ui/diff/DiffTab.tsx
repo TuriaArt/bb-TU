@@ -400,6 +400,15 @@ function EnvironmentDiffTab({
     },
     [navigate, resolveFileTarget],
   );
+  const revealFileInFileManager = useCallback(
+    (path: string) => {
+      navigate.experimental_revealFileInFileManager({
+        target: resolveFileTarget(path),
+        location: null,
+      });
+    },
+    [navigate, resolveFileTarget],
+  );
   const openFilePreview = useCallback(
     (path: string) => {
       navigate.experimental_openFilePreview({
@@ -562,6 +571,9 @@ function EnvironmentDiffTab({
           onClearPendingGitDiffIntent={clearPendingIntent}
           onOpenFileInEditor={
             workspacePath === null ? undefined : openFileInEditor
+          }
+          onRevealFileInFileManager={
+            workspacePath === null ? undefined : revealFileInFileManager
           }
           onOpenFilePreview={openFilePreview}
           pendingGitDiffScrollPath={pendingScrollPath}

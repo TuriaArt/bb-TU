@@ -7,10 +7,20 @@ import {
   type ThreadListEntry,
 } from "@bb/domain";
 import { desktopAttentionThreads } from "@/components/layout/faviconAttentionDot";
+import { SERVER_PLACED_THREAD_ENVIRONMENT } from "@/components/promptbox/server-placed-provider";
 import {
-  findServerPlacedProvider,
-  SERVER_PLACED_THREAD_ENVIRONMENT,
-} from "@/components/promptbox/server-placed-provider";
+  DEFAULT_FALLBACK_PROVIDER_ID,
+  DEFAULT_PRIMARY_MODEL,
+  DEFAULT_PRIMARY_PROVIDER_ID,
+  executeWithPreStartFallback,
+  resolveCompatiblePermissionMode,
+  resolvePersonalRunEnvironment,
+  resolveProviderCandidates,
+  selectAvailableProviderCandidate,
+  type LoadProviderModelsFn,
+  type ProviderCandidateSpec,
+  type ProviderSelectionMode,
+} from "@/lib/bento/provider-routing";
 import { createLastKnownLocalStorageStore } from "@/lib/bento/stage-atoms";
 import { callPluginRpc } from "@/lib/plugin-sdk-hooks";
 import { isProjectlessProjectId } from "@/lib/route-paths";
@@ -21,7 +31,6 @@ export const OFFICE_BRIEFING_AUTOMATION_NAME = "Брифинг штаба GG";
 export const OFFICE_BRIEFING_AUTOMATION_CRON = "0 9 * * 1-5";
 export const OFFICE_BRIEFING_SCHEDULE_LABEL = "Будни в 09:00";
 export const OFFICE_BRIEFING_STALE_TIME_MS = 60_000;
-const BB_HARNESS_PROVIDER_ID = "bb-harness";
 
 function parseBentoOfficeBriefing(raw: unknown): BentoOfficeBriefing | null {
   if (raw === null || raw === undefined) return null;
@@ -452,9 +461,26 @@ export type BriefingActionResult<T> =
 export interface LaunchBriefingRunArgs {
   readonly prompt: string;
   readonly providers?: readonly ProviderInfo[];
+  readonly hostId?: string | null;
+  readonly selectionMode?: ProviderSelectionMode;
+  readonly providerId?: string;
   readonly model?: string;
+  readonly autoChain?: readonly ProviderCandidateSpec[];
+  readonly loadProviderModels?: LoadProviderModelsFn;
   readonly currentBriefing?: BentoOfficeBriefing | null;
   readonly spawnThread?: typeof sdk.threads.spawn;
+}
+
+async function resolveProvidersList(
+  provided: readonly ProviderInfo[] | undefined,
+  hostId?: string | null,
+): Promise<readonly ProviderInfo[]> {
+  if (provided !== undefined) return provided;
+  try {
+    return await sdk.providers.list(hostId ? { hostId } : {});
+  } catch {
+    return [];
+  }
 }
 
 export async function launchChiefOfStaffBriefingRun(
@@ -462,76 +488,123 @@ export async function launchChiefOfStaffBriefingRun(
 ): Promise<
   BriefingActionResult<{
     threadId: string;
+    providerId: string;
+    providerDisplayName: string;
+    model: string;
+    usedFallback: boolean;
+    fallbackFromProviderId?: string;
+    fallbackReason?: string;
     briefing: BentoOfficeBriefing;
   }>
 > {
-  if (
-    args.providers &&
-    findServerPlacedProvider(args.providers, BB_HARNESS_PROVIDER_ID) === null
-  ) {
+  const mode: ProviderSelectionMode =
+    args.selectionMode ?? (args.providerId ? "manual" : "auto");
+  const candidates = resolveProviderCandidates({
+    mode,
+    manualProviderId: args.providerId,
+    manualModel: args.model,
+    autoChain: args.autoChain,
+  });
+
+  if (candidates.length === 0) {
     return {
       ok: false,
-      error: "Подключите модель в Настройки → Плагины → bb harness",
+      error: "Не выбран провайдер для запуска брифинга",
     };
   }
 
+  const providers = await resolveProvidersList(args.providers, args.hostId);
   const spawn = args.spawnThread ?? sdk.threads.spawn;
 
-  try {
-    const thread = await spawn({
-      projectId: PERSONAL_PROJECT_ID,
-      providerId: BB_HARNESS_PROVIDER_ID,
-      model: args.model,
-      title: OFFICE_BRIEFING_AUTOMATION_NAME,
-      prompt: args.prompt,
-      environment: SERVER_PLACED_THREAD_ENVIRONMENT,
-      origin: "app",
-    });
+  const outcome = await executeWithPreStartFallback({
+    providers,
+    candidates,
+    hostId: args.hostId,
+    projectId: PERSONAL_PROJECT_ID,
+    preferredPermissionMode: "auto",
+    loadModels: args.loadProviderModels,
+    launch: async (candidate) => {
+      const thread = await spawn({
+        projectId: PERSONAL_PROJECT_ID,
+        providerId: candidate.providerId,
+        model: candidate.model,
+        permissionMode: candidate.permissionMode,
+        title: OFFICE_BRIEFING_AUTOMATION_NAME,
+        prompt: args.prompt,
+        environment: candidate.environment,
+        origin: "app",
+      });
+      return thread;
+    },
+  });
 
-    const now = Date.now();
-    const briefing: BentoOfficeBriefing = {
-      summary:
-        args.currentBriefing?.summary ||
-        "Запрос на брифинг отправлен в bb-harness. Откройте тред, чтобы посмотреть разбор штаба.",
-      highlights: args.currentBriefing?.highlights ?? [],
-      updatedAt: now,
-      sourceThreadId: thread.id,
-      ...(args.currentBriefing?.automationId
-        ? { automationId: args.currentBriefing.automationId }
-        : {}),
-      ...(args.currentBriefing?.scheduleLabel
-        ? { scheduleLabel: args.currentBriefing.scheduleLabel }
-        : {}),
-    };
-
+  if (!outcome.ok) {
     return {
-      ok: true,
-      threadId: thread.id,
-      briefing,
+      ok: false,
+      error: outcome.error,
     };
-  } catch (error) {
-    const message =
-      error instanceof Error && error.message.trim().length > 0
-        ? error.message
-        : "Не удалось запустить брифинг на bb-harness";
-    if (
-      message.toLowerCase().includes("provider") ||
-      message.toLowerCase().includes("model") ||
-      message.toLowerCase().includes("bb-harness")
-    ) {
-      return {
-        ok: false,
-        error: "Подключите модель в Настройки → Плагины → bb harness",
-      };
-    }
-    return { ok: false, error: message };
   }
+
+  const { result: thread, candidate } = outcome;
+  const now = Date.now();
+  const defaultSummary = candidate.usedFallback
+    ? `Запрос на брифинг отправлен в ${candidate.providerDisplayName} (${candidate.model}) — резерв (${candidate.fallbackReason ?? "основной недоступен"}).`
+    : `Запрос на брифинг отправлен в ${candidate.providerDisplayName} (${candidate.model}). Откройте тред, чтобы посмотреть разбор штаба.`;
+
+  const briefing: BentoOfficeBriefing = {
+    summary: args.currentBriefing?.summary || defaultSummary,
+    highlights: args.currentBriefing?.highlights ?? [],
+    updatedAt: now,
+    sourceThreadId: thread.id,
+    providerId: candidate.providerId,
+    providerDisplayName: candidate.providerDisplayName,
+    model: candidate.model,
+    ...(candidate.usedFallback && candidate.fallbackFromProviderId
+      ? { fallbackFromProviderId: candidate.fallbackFromProviderId }
+      : {}),
+    ...(candidate.usedFallback && candidate.fallbackReason
+      ? { fallbackReason: candidate.fallbackReason }
+      : {}),
+    ...(args.currentBriefing?.automationId
+      ? { automationId: args.currentBriefing.automationId }
+      : {}),
+    ...(args.currentBriefing?.scheduleLabel
+      ? { scheduleLabel: args.currentBriefing.scheduleLabel }
+      : {}),
+  };
+
+  return {
+    ok: true,
+    threadId: thread.id,
+    providerId: candidate.providerId,
+    providerDisplayName: candidate.providerDisplayName,
+    model: candidate.model,
+    usedFallback: candidate.usedFallback,
+    ...(candidate.fallbackFromProviderId
+      ? { fallbackFromProviderId: candidate.fallbackFromProviderId }
+      : {}),
+    ...(candidate.fallbackReason
+      ? { fallbackReason: candidate.fallbackReason }
+      : {}),
+    briefing,
+  };
+}
+
+export interface BriefingAutomationFallbackSpec {
+  readonly providerId: string;
+  readonly model?: string;
 }
 
 export interface SetupBriefingAutomationArgs {
   readonly prompt: string;
   readonly projectId?: string;
+  readonly providers?: readonly ProviderInfo[];
+  readonly hostId?: string | null;
+  readonly selectionMode?: ProviderSelectionMode;
+  readonly providerId?: string;
   readonly model?: string;
+  readonly fallbackProviders?: readonly BriefingAutomationFallbackSpec[];
+  readonly loadProviderModels?: LoadProviderModelsFn;
   readonly timezone?: string;
   readonly existingAutomation?: OfficeBriefingAutomationItem | null;
   readonly currentBriefing?: BentoOfficeBriefing | null;
@@ -545,6 +618,9 @@ export async function setupDailyBriefingAutomation(
     automationId: string;
     alreadyExists: boolean;
     scheduleLabel: string;
+    providerId: string;
+    model: string;
+    fallbackProviders: readonly BriefingAutomationFallbackSpec[];
     briefing: BentoOfficeBriefing;
   }>
 > {
@@ -556,6 +632,15 @@ export async function setupDailyBriefingAutomation(
       ...(args.currentBriefing?.sourceThreadId
         ? { sourceThreadId: args.currentBriefing.sourceThreadId }
         : {}),
+      ...(args.currentBriefing?.providerId
+        ? { providerId: args.currentBriefing.providerId }
+        : {}),
+      ...(args.currentBriefing?.providerDisplayName
+        ? { providerDisplayName: args.currentBriefing.providerDisplayName }
+        : {}),
+      ...(args.currentBriefing?.model
+        ? { model: args.currentBriefing.model }
+        : {}),
       automationId: args.existingAutomation.id,
       scheduleLabel: OFFICE_BRIEFING_SCHEDULE_LABEL,
     };
@@ -564,6 +649,10 @@ export async function setupDailyBriefingAutomation(
       automationId: args.existingAutomation.id,
       alreadyExists: true,
       scheduleLabel: OFFICE_BRIEFING_SCHEDULE_LABEL,
+      providerId:
+        args.currentBriefing?.providerId ?? DEFAULT_PRIMARY_PROVIDER_ID,
+      model: args.currentBriefing?.model ?? DEFAULT_PRIMARY_MODEL,
+      fallbackProviders: [],
       briefing,
     };
   }
@@ -571,17 +660,108 @@ export async function setupDailyBriefingAutomation(
   const fetchImpl = args.fetchImpl ?? fetch;
   const resolvedTimezone =
     args.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const projectId = args.projectId ?? PERSONAL_PROJECT_ID;
+  const mode: ProviderSelectionMode =
+    args.selectionMode ?? (args.providerId ? "manual" : "auto");
+
+  const primaryProviderId =
+    mode === "manual"
+      ? (args.providerId?.trim() ?? "")
+      : DEFAULT_PRIMARY_PROVIDER_ID;
+  if (!primaryProviderId) {
+    return {
+      ok: false,
+      error: "Не выбран основной провайдер для расписания брифинга",
+    };
+  }
+
+  const primaryPreferredModel =
+    args.model?.trim() ||
+    (primaryProviderId === DEFAULT_PRIMARY_PROVIDER_ID
+      ? DEFAULT_PRIMARY_MODEL
+      : undefined);
+
+  const fallbackProviders: BriefingAutomationFallbackSpec[] =
+    args.fallbackProviders !== undefined
+      ? args.fallbackProviders
+          .filter(
+            (item) =>
+              item.providerId.trim().length > 0 &&
+              item.providerId.trim() !== primaryProviderId,
+          )
+          .map((item) => ({
+            providerId: item.providerId.trim(),
+            ...(item.model?.trim() ? { model: item.model.trim() } : {}),
+          }))
+      : mode === "auto"
+        ? [{ providerId: DEFAULT_FALLBACK_PROVIDER_ID }]
+        : [];
+
+  const providers = await resolveProvidersList(args.providers, args.hostId);
+  const primaryProviderInfo =
+    providers.find((item) => item.id === primaryProviderId) ?? null;
+
+  const primaryCheck =
+    providers.length > 0
+      ? await selectAvailableProviderCandidate({
+          providers,
+          candidates: [
+            {
+              providerId: primaryProviderId,
+              ...(primaryPreferredModel
+                ? { preferredModel: primaryPreferredModel }
+                : {}),
+            },
+          ],
+          hostId: args.hostId,
+          projectId,
+          preferredPermissionMode: "auto",
+          loadModels: args.loadProviderModels,
+        })
+      : null;
+
+  if (
+    mode === "manual" &&
+    primaryCheck !== null &&
+    !primaryCheck.ok &&
+    fallbackProviders.length === 0
+  ) {
+    return { ok: false, error: primaryCheck.error };
+  }
+
+  let resolvedModel = primaryCheck?.ok
+    ? primaryCheck.model
+    : primaryPreferredModel;
+  let resolvedPermissionMode = primaryCheck?.ok
+    ? primaryCheck.permissionMode
+    : primaryProviderInfo
+      ? resolveCompatiblePermissionMode(primaryProviderInfo, "auto")
+      : ("auto" as const);
+  const resolvedEnvironment = primaryCheck?.ok
+    ? primaryCheck.environment
+    : primaryProviderInfo
+      ? resolvePersonalRunEnvironment({
+          provider: primaryProviderInfo,
+          hostId: args.hostId,
+        })
+      : primaryProviderId === "bb-harness"
+        ? SERVER_PLACED_THREAD_ENVIRONMENT
+        : {
+            type: "host" as const,
+            ...(args.hostId ? { hostId: args.hostId } : {}),
+            workspace: { type: "personal" as const },
+          };
 
   try {
-    const projectId = args.projectId ?? PERSONAL_PROJECT_ID;
-    const model =
-      args.model?.trim() ||
-      (
+    if (!resolvedModel) {
+      resolvedModel = (
         await sdk.projects.newThreadExecution({
           projectId,
-          providerId: BB_HARNESS_PROVIDER_ID,
+          providerId: primaryProviderId,
         })
       ).model;
+    }
+
     const created = (await callPluginRpc(
       fetchImpl,
       "automations",
@@ -598,11 +778,12 @@ export async function setupDailyBriefingAutomation(
         execution: {
           mode: "agent",
           prompt: args.prompt,
-          providerId: BB_HARNESS_PROVIDER_ID,
-          model,
+          providerId: primaryProviderId,
+          model: resolvedModel,
           reasoningLevel: "medium",
-          permissionMode: "auto",
-          environment: SERVER_PLACED_THREAD_ENVIRONMENT,
+          permissionMode: resolvedPermissionMode,
+          environment: resolvedEnvironment,
+          ...(fallbackProviders.length > 0 ? { fallbackProviders } : {}),
         },
         origin: "app",
       },
@@ -618,6 +799,10 @@ export async function setupDailyBriefingAutomation(
       ...(args.currentBriefing?.sourceThreadId
         ? { sourceThreadId: args.currentBriefing.sourceThreadId }
         : {}),
+      providerId: primaryProviderId,
+      providerDisplayName:
+        primaryProviderInfo?.displayName ?? primaryProviderId,
+      model: resolvedModel,
       automationId,
       scheduleLabel: OFFICE_BRIEFING_SCHEDULE_LABEL,
     };
@@ -627,6 +812,9 @@ export async function setupDailyBriefingAutomation(
       automationId,
       alreadyExists: false,
       scheduleLabel: OFFICE_BRIEFING_SCHEDULE_LABEL,
+      providerId: primaryProviderId,
+      model: resolvedModel,
+      fallbackProviders,
       briefing,
     };
   } catch (error) {

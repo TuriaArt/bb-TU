@@ -4,7 +4,14 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createReadStream, createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { mkdir, rename, unlink, chmod } from "node:fs/promises";
+import {
+  readFile,
+  writeFile,
+  mkdir,
+  rename,
+  unlink,
+  chmod,
+} from "node:fs/promises";
 import { ApiError } from "./errors.js";
 
 const windows = process.platform === "win32";
@@ -115,6 +122,20 @@ async function install() {
   stage = "Проверяем компоненты озвучки";
   await mkdir(runtime, { recursive: true });
   const explicit = process.env.BB_TTS_PYTHON;
+  if (explicit?.endsWith("/gg-python") && process.platform === "darwin") {
+    stage = "Проверяем локальный GG Voice";
+    if (
+      !(await probe(explicit)) ||
+      !(await verified(
+        model,
+        "2e637606092c9947617004a19c55782e59393a368cff52a2aec5ccdaf9810ada",
+      ))
+    )
+      throw new Error(stage);
+    python = explicit;
+    stage = "GG Voice · локально";
+    return explicit;
+  }
   let path = explicit || managed;
   if (!(await probe(path))) {
     if (explicit) throw new Error("BB_TTS_PYTHON");
@@ -195,6 +216,27 @@ export function ensureSpeech() {
       });
   }
   return pending;
+}
+export async function playbackSetup(start: boolean, claim = false) {
+  let owner: string | undefined;
+  if (
+    process.platform === "darwin" &&
+    process.env.BB_TTS_PYTHON?.endsWith("/gg-python")
+  ) {
+    const dir = join(homedir(), ".bb", "gg-voice");
+    const file = join(dir, "owner");
+    if (claim) {
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      owner = randomUUID();
+      const temp = join(dir, owner);
+      await writeFile(temp, owner, { mode: 0o600, flag: "wx" });
+      await rename(temp, file);
+    } else {
+      const value = await readFile(file, "utf8").catch(() => "");
+      if (/^[a-f0-9-]{36}$/i.test(value)) owner = value;
+    }
+  }
+  return { ...speechSetup(start), ...(owner ? { owner } : {}) };
 }
 export function speechSetup(start: boolean) {
   if (start) void ensureSpeech().catch(() => {});

@@ -4,7 +4,18 @@ import type {
   ExperimentalThreadEnvironment,
 } from "@get-bb/plugin-sdk";
 import { useMemo, type ReactNode, type RefObject } from "react";
+import { useTranslation } from "@bb/i18n/react";
+import { Button } from "@bb/shared-ui/button";
 import { EmptyStatePanel } from "@bb/shared-ui/empty-state";
+import { Icon } from "@bb/shared-ui/icon";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@bb/shared-ui/tooltip";
+import { useFileOpenerRevealTarget } from "@/hooks/useFileOpenerRevealTarget";
+import { getRevealInFileManagerLabels } from "@/lib/reveal-file-manager-label";
 import {
   usePluginFrontendSettled,
   usePluginSlotKind,
@@ -424,6 +435,13 @@ function NewThreadActionTabContent({
   );
 }
 
+const REVEAL_AWARE_FILE_OPENER_PLUGINS = new Set([
+  "monaco-editor",
+  "pdf-preview",
+  "simple-notes",
+  "inline-vis",
+]);
+
 function FileOpenerTabContent({
   openerId,
   original,
@@ -433,6 +451,7 @@ function FileOpenerTabContent({
   original: ReactNode | undefined;
   tab: PluginPanelFixedPanelTab;
 }) {
+  const { t } = useTranslation();
   const fileOpeners = usePluginSlotKind("fileOpeners");
   const replacement = resolveReplacement(
     fileOpeners,
@@ -442,6 +461,11 @@ function FileOpenerTabContent({
   const file = useMemo(
     () => parseFileOpenerParams(tab.paramsJson),
     [tab.paramsJson],
+  );
+  const revealTarget = useFileOpenerRevealTarget(file);
+  const revealLabels = getRevealInFileManagerLabels(
+    t,
+    revealTarget.fileManagerLabel,
   );
   const owner = tab.fileOpenerOwner;
   const lineRange = useMemo(() => {
@@ -462,10 +486,48 @@ function FileOpenerTabContent({
           className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
           data-testid="plugin-file-opener-tab-content"
         >
+          {!REVEAL_AWARE_FILE_OPENER_PLUGINS.has(opener.pluginId) &&
+          revealTarget.canRevealInFileManager ? (
+            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-surface-raised px-4">
+              <span className="min-w-0 truncate font-mono text-xs font-medium text-file-accent">
+                {file.path}
+              </span>
+              <TooltipProvider delayDuration={300}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 shrink-0 gap-1 rounded-md border border-border/70 bg-background/60 px-1.5 text-xs font-medium text-foreground/90 hover:bg-state-hover hover:text-foreground"
+                      onClick={() => revealTarget.revealInFileManager(file.path)}
+                      aria-label={revealLabels.label}
+                    >
+                      <Icon
+                        name="FolderOpen"
+                        className="size-3.5 shrink-0"
+                        aria-hidden
+                      />
+                      <span>{revealLabels.shortLabel}</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {revealLabels.label}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+          ) : null}
           <opener.component
             path={file.path}
             source={file.source}
             experimental_lineRange={lineRange}
+            experimental_revealInFileManager={
+              revealTarget.canRevealInFileManager
+                ? revealTarget.revealInFileManager
+                : undefined
+            }
+            experimental_fileManagerLabel={revealTarget.fileManagerLabel}
             Original={BoundOriginal}
           />
         </div>

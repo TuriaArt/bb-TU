@@ -419,6 +419,7 @@ describe("BottomAnchoredScrollBody", () => {
     );
     above?.setAttribute("data-fake-height", "30");
     act(() => layout.layoutScrollTo(layout.scrollTop - 40));
+    act(() => layout.frame());
 
     expect(topOf(reader)).toBe(before);
     expect(handles.bottomAnchor?.isAtBottom).toBe(false);

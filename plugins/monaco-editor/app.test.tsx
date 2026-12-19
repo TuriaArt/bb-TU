@@ -458,3 +458,58 @@ it("lists a host file's folder and opens tree entries by absolute path", async (
     }),
   );
 });
+
+it("reveals the active file in Finder initially and after switching files in the tree", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const source = {
+    kind: "host" as const,
+    environmentId: null,
+    projectId: null,
+    threadId: null,
+    experimental_hostId: "host_1",
+  };
+  const reveal = vi.fn();
+  const read = vi.fn((_input: unknown) => file);
+  const tree = vi.fn(() => ({
+    root: "/repo/src",
+    entries: [
+      { path: "target.txt", kind: "file" },
+      { path: "other.txt", kind: "file" },
+    ],
+    truncated: false,
+  }));
+  renderSlot(
+    registration,
+    {
+      ...base,
+      path: "/repo/src/target.txt",
+      source,
+      experimental_revealInFileManager: reveal,
+      experimental_fileManagerLabel: "Finder",
+    },
+    {
+      rpc: {
+        assets: () => ({ baseUrl: "/assets", expiresAtMs: 99999 }),
+        read,
+        tree,
+      },
+    },
+  );
+  await waitFor(() => expect(create).toHaveBeenCalledOnce());
+
+  const revealButton = screen.getByRole("button", { name: "Reveal in Finder" });
+  fireEvent.click(revealButton);
+  expect(reveal).toHaveBeenCalledExactlyOnceWith("/repo/src/target.txt");
+
+  fireEvent.click(screen.getByRole("button", { name: "Show in files" }));
+  fireEvent.click(await screen.findByRole("button", { name: "other.txt" }));
+  await waitFor(() =>
+    expect(read).toHaveBeenLastCalledWith({
+      path: "/repo/src/other.txt",
+      source,
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Reveal in Finder" }));
+  expect(reveal).toHaveBeenLastCalledWith("/repo/src/other.txt");
+});

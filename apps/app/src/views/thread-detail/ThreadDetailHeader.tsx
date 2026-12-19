@@ -449,6 +449,26 @@ export function ThreadDetailHeader({
     </>
   );
 
+  if (suppressesBentoDuplicateHeader && !isEditing && !onClosePane) {
+    return (
+      <header
+        ref={headerRef}
+        className="pointer-events-none absolute right-3 top-2 z-20 flex items-center"
+      >
+        <div
+          className={cn(
+            "pointer-events-auto flex items-center gap-0.5 rounded-full",
+            usesDesktopChrome && MACOS_WINDOW_NO_DRAG_CLASS,
+          )}
+          data-thread-header-pane-actions=""
+        >
+          <PaneMaximizeButton />
+          {renderedActionsMenu}
+        </div>
+      </header>
+    );
+  }
+
   return (
     <AppPageHeader
       headerRef={headerRef}

@@ -1636,7 +1636,39 @@ function NoteSwitcher({
   });
 }
 
-function DocsFileOpener({ path: filePath, source }: PluginFileOpenerProps) {
+function getDocsRevealLabels(fileManagerLabel: string | null | undefined): {
+  label: string;
+  shortLabel: string;
+} {
+  const isRu =
+    typeof document !== "undefined" &&
+    document.documentElement.lang.toLowerCase().startsWith("ru");
+  if (fileManagerLabel === "File Explorer") {
+    return {
+      label: isRu ? "Показать в Проводнике" : "Reveal in File Explorer",
+      shortLabel: isRu ? "Проводник" : "Explorer",
+    };
+  }
+  if (fileManagerLabel) {
+    return {
+      label: isRu
+        ? `Показать в ${fileManagerLabel}`
+        : `Reveal in ${fileManagerLabel}`,
+      shortLabel: fileManagerLabel,
+    };
+  }
+  return {
+    label: isRu ? "Показать в папке" : "Reveal in folder",
+    shortLabel: isRu ? "Папка" : "Folder",
+  };
+}
+
+function DocsFileOpener({
+  path: filePath,
+  source,
+  experimental_revealInFileManager,
+  experimental_fileManagerLabel,
+}: PluginFileOpenerProps) {
   const navigate = useBbNavigate();
   const liveFileTarget = useMemo<ExperimentalLiveFileTarget | null>(() => {
     switch (source.kind) {
@@ -1724,30 +1756,65 @@ function DocsFileOpener({ path: filePath, source }: PluginFileOpenerProps) {
       refetch: query.refetch,
     },
   });
+  const revealLabels = getDocsRevealLabels(experimental_fileManagerLabel);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {liveFileTarget === null ? null : (
+      {liveFileTarget !== null || experimental_revealInFileManager !== undefined ? (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs">
-          <FileLink className="min-w-0 flex-1 truncate" target={liveFileTarget}>
-            {filePath}
-          </FileLink>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7 shrink-0"
-            aria-label="Open file externally"
-            onClick={() =>
-              navigate.experimental_openFileExternally({
-                target: liveFileTarget,
-                location: null,
-              })
-            }
-          >
-            <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-4" />
-          </Button>
+          {liveFileTarget !== null ? (
+            <FileLink className="min-w-0 flex-1 truncate" target={liveFileTarget}>
+              {filePath}
+            </FileLink>
+          ) : (
+            <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">
+              {filePath}
+            </span>
+          )}
+          {experimental_revealInFileManager !== undefined ? (
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 shrink-0 gap-1 rounded-md border border-border/70 bg-background/60 px-1.5 text-xs font-medium text-foreground/90 hover:bg-state-hover hover:text-foreground"
+                    aria-label={revealLabels.label}
+                    onClick={() => experimental_revealInFileManager()}
+                  >
+                    <Icon
+                      name="FolderOpen"
+                      className="size-3.5 shrink-0"
+                      aria-hidden
+                    />
+                    <span>{revealLabels.shortLabel}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {revealLabels.label}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : null}
+          {liveFileTarget !== null ? (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 shrink-0"
+              aria-label="Open file externally"
+              onClick={() =>
+                navigate.experimental_openFileExternally({
+                  target: liveFileTarget,
+                  location: null,
+                })
+              }
+            >
+              <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-4" />
+            </Button>
+          ) : null}
         </div>
-      )}
+      ) : null}
       <SavedDocumentEditor
         state={state}
         session={session}

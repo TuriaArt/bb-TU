@@ -30,11 +30,13 @@ import {
   type BbDesktopBrowserControlState,
   type BbDesktopClipboardContent,
   type BbDesktopBrowserRevealRequest,
+  bbDesktopAppIconSchema,
   bbDesktopInfoSchema,
   bbDesktopLocaleSchema,
   bbDesktopPowerStateSchema,
   bbDesktopWindowStateSchema,
   type BbDesktopApi,
+  type BbDesktopAppIcon,
   type BbDesktopAppCommandHandler,
   type BbDesktopBrowserApi,
   type BbDesktopBrowserFindResultHandler,
@@ -68,6 +70,8 @@ import {
   BB_DESKTOP_INSTALL_UPDATE_CHANNEL,
   BB_DESKTOP_OPEN_EXTERNAL_URL_CHANNEL,
   BB_DESKTOP_OPEN_APPLICATION_URL_CHANNEL,
+  BB_DESKTOP_GET_APP_ICON_CHANNEL,
+  BB_DESKTOP_SET_APP_ICON_CHANNEL,
   BB_DESKTOP_SET_LOCALE_CHANNEL,
   BB_DESKTOP_SET_THEME_CHANNEL,
   BB_DESKTOP_ZOOM_CHANGED_CHANNEL,
@@ -632,6 +636,23 @@ const bbDesktopApi: BbDesktopApi = {
       return;
     }
     ipcRenderer.send(BB_DESKTOP_SET_LOCALE_CHANNEL, parsed.data);
+  },
+  async getAppIcon(): Promise<BbDesktopAppIcon | null> {
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_GET_APP_ICON_CHANNEL,
+    );
+    const parsed = bbDesktopAppIconSchema.safeParse(payload);
+    return parsed.success ? parsed.data : null;
+  },
+  async setAppIcon(icon: BbDesktopAppIcon): Promise<boolean> {
+    const parsed = bbDesktopAppIconSchema.safeParse(icon);
+    if (!parsed.success) {
+      return false;
+    }
+    return (await ipcRenderer.invoke(
+      BB_DESKTOP_SET_APP_ICON_CHANNEL,
+      parsed.data,
+    )) === true;
   },
   async writeClipboard(content: BbDesktopClipboardContent): Promise<void> {
     await ipcRenderer.invoke(BB_DESKTOP_WRITE_CLIPBOARD_CHANNEL, content);

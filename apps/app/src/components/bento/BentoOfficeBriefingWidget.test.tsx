@@ -17,7 +17,10 @@ import { BentoOfficeBriefingWidget } from "./BentoOfficeBriefingWidget";
 const callPluginRpcMock = vi.fn();
 const useSidebarNavigationMock = vi.fn();
 const useProviderDirectoryMock = vi.fn();
+const useHostsMock = vi.fn();
+const useSystemConfigMock = vi.fn();
 const spawnThreadMock = vi.fn();
+const providerModelsMock = vi.fn();
 
 vi.mock("@/lib/plugin-sdk-hooks", () => ({
   callPluginRpc: (...args: unknown[]) => callPluginRpcMock(...args),
@@ -27,14 +30,28 @@ vi.mock("@/hooks/queries/sidebar-navigation-query", () => ({
   useSidebarNavigation: () => useSidebarNavigationMock(),
 }));
 
+vi.mock("@/hooks/queries/host-queries", () => ({
+  useHosts: () => useHostsMock(),
+  selectHosts: (hosts: unknown[] | undefined) => hosts ?? [],
+  selectPrimaryHost: (
+    hosts: Array<{ id: string }>,
+    primaryHostId: string | null,
+  ) => hosts.find((host) => host.id === primaryHostId) ?? hosts[0] ?? null,
+}));
+
 vi.mock("@/hooks/queries/system-queries", () => ({
   useProviderDirectory: () => useProviderDirectoryMock(),
+  useSystemConfig: () => useSystemConfigMock(),
 }));
 
 vi.mock("@/lib/sdk", () => ({
   sdk: {
     projects: {
-      newThreadExecution: async () => ({ model: "provider/briefing" }),
+      newThreadExecution: async () => ({ model: "gemini-4-neon" }),
+    },
+    providers: {
+      models: (...args: unknown[]) => providerModelsMock(...args),
+      list: async () => [],
     },
     threads: {
       spawn: (...args: unknown[]) => spawnThreadMock(...args),
@@ -48,7 +65,10 @@ afterEach(() => {
   callPluginRpcMock.mockReset();
   useSidebarNavigationMock.mockReset();
   useProviderDirectoryMock.mockReset();
+  useHostsMock.mockReset();
+  useSystemConfigMock.mockReset();
   spawnThreadMock.mockReset();
+  providerModelsMock.mockReset();
 });
 
 function LocationProbe() {
@@ -84,6 +104,10 @@ function renderWidget() {
 
 describe("BentoOfficeBriefingWidget", () => {
   it("renders KPI chips, attention items, and handles disabled plugins gracefully", async () => {
+    useHostsMock.mockReturnValue({ data: [{ id: "host_local" }] });
+    useSystemConfigMock.mockReturnValue({
+      data: { primaryHostId: "host_local" },
+    });
     useSidebarNavigationMock.mockReturnValue({
       data: {
         projects: [
@@ -158,7 +182,11 @@ describe("BentoOfficeBriefingWidget", () => {
     expect(screen.getByText("BB-42: Confirm API key")).toBeTruthy();
   });
 
-  it("launches bb-harness briefing run when clicking 'Собрать сводку'", async () => {
+  it("launches briefing run via acp-antigravity without bb-harness auth when clicking 'Собрать сводку'", async () => {
+    useHostsMock.mockReturnValue({ data: [{ id: "host_local" }] });
+    useSystemConfigMock.mockReturnValue({
+      data: { primaryHostId: "host_local" },
+    });
     useSidebarNavigationMock.mockReturnValue({
       data: {
         projects: [],
@@ -172,9 +200,33 @@ describe("BentoOfficeBriefingWidget", () => {
           pluginId: "bb-harness",
           displayName: "bb harness",
           placement: "server",
+          capabilities: { permissionModes: ["auto"] },
+        },
+        {
+          id: "acp-antigravity",
+          pluginId: "acp",
+          displayName: "Antigravity",
+          placement: "local",
+          capabilities: { permissionModes: ["full"] },
         },
       ],
     });
+    providerModelsMock.mockImplementation(
+      async ({ providerId }: { providerId: string }) => ({
+        models:
+          providerId === "acp-antigravity"
+            ? [
+                {
+                  model: "gemini-4-neon",
+                  displayName: "Gemini 4 Neon",
+                  isDefault: true,
+                },
+              ]
+            : [],
+        selectedOnlyModels: [],
+        modelLoadError: null,
+      }),
+    );
     callPluginRpcMock.mockRejectedValue(new Error("Offline"));
     spawnThreadMock.mockResolvedValue({ id: "thr_brief_99" });
 
@@ -185,13 +237,23 @@ describe("BentoOfficeBriefingWidget", () => {
 
     await waitFor(() => {
       expect(spawnThreadMock).toHaveBeenCalledTimes(1);
+      expect(spawnThreadMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          providerId: "acp-antigravity",
+          model: "gemini-4-neon",
+        }),
+      );
       expect(screen.getByTestId("location-probe").textContent).toContain(
         "thr_brief_99",
       );
     });
   });
 
-  it("schedules 09:00 automation when clicking 'Авто-брифинг 09:00'", async () => {
+  it("schedules 09:00 automation with acp-antigravity primary and codex fallback", async () => {
+    useHostsMock.mockReturnValue({ data: [{ id: "host_local" }] });
+    useSystemConfigMock.mockReturnValue({
+      data: { primaryHostId: "host_local" },
+    });
     useSidebarNavigationMock.mockReturnValue({
       data: {
         projects: [],
@@ -199,7 +261,26 @@ describe("BentoOfficeBriefingWidget", () => {
       },
     });
     useProviderDirectoryMock.mockReturnValue({
-      data: [],
+      data: [
+        {
+          id: "acp-antigravity",
+          pluginId: "acp",
+          displayName: "Antigravity",
+          placement: "local",
+          capabilities: { permissionModes: ["full"] },
+        },
+      ],
+    });
+    providerModelsMock.mockResolvedValue({
+      models: [
+        {
+          model: "gemini-4-neon",
+          displayName: "Gemini 4 Neon",
+          isDefault: true,
+        },
+      ],
+      selectedOnlyModels: [],
+      modelLoadError: null,
     });
     callPluginRpcMock.mockImplementation(
       async (_fetch: unknown, pluginId: string, method: string) => {
@@ -225,6 +306,11 @@ describe("BentoOfficeBriefingWidget", () => {
           trigger: expect.objectContaining({
             triggerType: "schedule",
             cron: "0 9 * * 1-5",
+          }),
+          execution: expect.objectContaining({
+            providerId: "acp-antigravity",
+            model: "gemini-4-neon",
+            fallbackProviders: [{ providerId: "codex" }],
           }),
         }),
       );

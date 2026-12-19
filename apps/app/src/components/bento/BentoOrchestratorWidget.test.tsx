@@ -692,7 +692,7 @@ describe("BentoOrchestratorWidget", () => {
     expect(request.input[0].text).toContain("bb-harness");
   });
 
-  it("switches provider to bb-harness and role to office-dispatcher when clicking the dispatcher preset", () => {
+  it("selects office-dispatcher role without changing provider engine", () => {
     const store = createStore();
     useThreadCreationOptionsReturnMock.mockReturnValue({
       selectedProviderId: "codex",
@@ -748,12 +748,47 @@ describe("BentoOrchestratorWidget", () => {
     );
     fireEvent.click(presetButton);
 
-    expect(setSelectedProviderIdMock).toHaveBeenCalledWith("bb-harness");
+    expect(setSelectedProviderIdMock).not.toHaveBeenCalled();
     expect(
       screen
         .getByTestId("bento-orchestrator-role-trigger")
         .getAttribute("title"),
     ).toContain("Офисный диспетчер");
+  });
+
+  it("shows explicit warning when bound thread fails after creation instead of silently switching provider", () => {
+    const store = createStore();
+    store.set(bentoOrchestratorThreadsAtom, {
+      office: "thr_errored_1",
+      projects: {},
+    });
+    useThreadMock.mockReturnValue({
+      data: {
+        id: "thr_errored_1",
+        projectId: "__personal__",
+        providerId: "acp-antigravity",
+        title: "Глава офиса",
+        status: "error",
+        deletedAt: null,
+      },
+      isError: false,
+    });
+
+    const { wrapper: QueryWrapper } = createQueryClientTestHarness();
+
+    render(
+      <QueryWrapper>
+        <Provider store={store}>
+          <MemoryRouter>
+            <BentoOrchestratorWidget scope="office" />
+          </MemoryRouter>
+        </Provider>
+      </QueryWrapper>,
+    );
+
+    expect(
+      screen.getByTestId("bento-orchestrator-post-create-error").textContent,
+    ).toContain("Автопереход на резерв отключён");
   });
 
   it("shows Russian sign-in hint and blocks submit when bb-harness has 0 models", () => {

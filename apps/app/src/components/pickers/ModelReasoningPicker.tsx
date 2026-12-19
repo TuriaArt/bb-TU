@@ -1181,7 +1181,7 @@ export function ModelReasoningPicker({
           <div
             role="group"
             aria-label="Providers"
-            className="flex shrink-0 items-center gap-0.5 border-b border-border bg-background px-2.5 pt-1"
+            className="flex shrink-0 items-center gap-0.5 border-b border-border bg-transparent px-2.5 pt-1"
           >
             {providerOptions.map((provider) => {
               const TabIcon = provider.icon;
@@ -1307,7 +1307,7 @@ export function ModelReasoningPicker({
 function HandoffModeHeader({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex shrink-0 items-center gap-1 bg-background px-2 pb-1 pt-1.5">
+    <div className="flex shrink-0 items-center gap-1 bg-transparent px-2 pb-1 pt-1.5">
       <button
         type="button"
         aria-label={t("pickers.model.exitHandoffAriaLabel", "Exit handoff")}

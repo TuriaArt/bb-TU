@@ -64,7 +64,7 @@ import {
 } from "../services/plugins/plugin-machine-provider-registry.js";
 import type { ServerAppDeps, ServerRuntimeConfig } from "../types.js";
 import type { PluginService } from "../services/plugins/plugin-service.js";
-import { speechSetup } from "../speech-setup.js";
+import { playbackSetup } from "../speech-setup.js";
 import { synthesizeSpeech } from "../silero.js";
 import { ApiError } from "../errors.js";
 import { readMultipartFormData } from "./multipart-form-data.js";
@@ -805,8 +805,8 @@ export function registerSystemRoutes(
     ),
   );
 
-  post(routes.speechSetup, async (context, { start }) =>
-    context.json(speechSetup(start)),
+  post(routes.speechSetup, async (context, { start, claim }) =>
+    context.json(await playbackSetup(start, claim)),
   );
 
   post(routes.speech, async (context, { text }) => {

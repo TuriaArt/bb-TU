@@ -62,6 +62,7 @@ import {
   type CodeOverflowModeChangeHandler,
 } from "@/lib/code-overflow-mode";
 import { cn } from "@bb/shared-ui/lib/utils";
+import { getRevealInFileManagerLabels } from "@/lib/reveal-file-manager-label";
 import { SecondaryPanelSelectionActions } from "./SecondaryPanelSelectionActions.js";
 import {
   FILE_PREVIEW_WRAPPER_STYLE,
@@ -805,14 +806,8 @@ function FilePreviewHeader({
   const isNarrow = width > 0 ? width < 560 : isCompactViewport;
   const showHeaderControls = showLineOverflowToggle || toggleKind !== null;
   const copyFileContentsLabel = getFileContentsCopyLabel(toggleKind);
-  const revealLabel =
-    fileManagerLabel === "File Explorer"
-      ? t("panels.filePreview.revealInExplorer", "Reveal in File Explorer")
-      : fileManagerLabel
-        ? t("panels.filePreview.revealInFileManager", "Reveal in {name}", {
-            name: fileManagerLabel,
-          })
-        : t("panels.filePreview.revealInFolder", "Reveal in folder");
+  const { label: revealLabel, shortLabel: revealShortLabel } =
+    getRevealInFileManagerLabels(t, fileManagerLabel);
 
   return (
     <FilePreviewHeaderFrame headerRef={headerRef}>
@@ -932,21 +927,25 @@ function FilePreviewHeader({
               </TooltipContent>
             </Tooltip>
           )}
-          {!isNarrow && onRevealInFileManager ? (
+          {onRevealInFileManager ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  className={cn(
-                    FILE_PREVIEW_HEADER_ICON_BUTTON_CLASS,
-                    "shrink-0 text-muted-foreground hover:bg-state-hover hover:text-foreground",
-                  )}
+                  size="sm"
+                  className="h-6 shrink-0 gap-1 rounded-md border border-border/70 bg-background/60 px-1.5 text-xs font-medium text-foreground/90 hover:bg-state-hover hover:text-foreground max-md:pointer-coarse:h-9 max-md:pointer-coarse:px-2.5"
                   onClick={() => onRevealInFileManager(path)}
                   aria-label={revealLabel}
                 >
-                  <Icon name="FolderOpen" aria-hidden />
+                  <Icon
+                    name="FolderOpen"
+                    className="size-3.5 shrink-0"
+                    aria-hidden
+                  />
+                  <span aria-hidden className="hidden @[360px]/page:inline">
+                    {revealShortLabel}
+                  </span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">{revealLabel}</TooltipContent>
@@ -1538,14 +1537,10 @@ function UnsupportedFilePreview({
   fileManagerLabel,
 }: UnsupportedFilePreviewProps) {
   const { t } = useTranslation();
-  const revealLabel =
-    fileManagerLabel === "File Explorer"
-      ? t("panels.filePreview.revealInExplorer", "Reveal in File Explorer")
-      : fileManagerLabel
-        ? t("panels.filePreview.revealInFileManager", "Reveal in {name}", {
-            name: fileManagerLabel,
-          })
-        : t("panels.filePreview.revealInFolder", "Reveal in folder");
+  const { label: revealLabel } = getRevealInFileManagerLabels(
+    t,
+    fileManagerLabel,
+  );
   return (
     <div className="flex flex-col items-center gap-4 px-6 py-12 text-center">
       <div className="flex size-12 items-center justify-center rounded-lg bg-surface-raised text-muted-foreground">

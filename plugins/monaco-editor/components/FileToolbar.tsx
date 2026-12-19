@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { experimental_copyToClipboard } from "@get-bb/plugin-sdk/app";
 import { ActivityMotion } from "@/components/ui/activity-motion";
 import { cn } from "@/lib/utils";
+import { getRevealLabels } from "../lib/reveal-label.js";
 
 export type SaveIndicator = "clean" | "dirty" | "saving" | "error";
 
@@ -16,6 +17,8 @@ export interface FileToolbarProps {
   onRefresh: () => void;
   isFilesOpen: boolean;
   onToggleFiles: () => void;
+  onRevealInFileManager?: () => void;
+  fileManagerLabel?: string | null;
 }
 
 export function FileToolbar({
@@ -28,7 +31,10 @@ export function FileToolbar({
   onRefresh,
   isFilesOpen,
   onToggleFiles,
+  onRevealInFileManager,
+  fileManagerLabel,
 }: FileToolbarProps) {
+  const revealLabels = getRevealLabels(fileManagerLabel);
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 bg-surface-raised px-4">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -51,6 +57,18 @@ export function FileToolbar({
           </ActivityMotion>
         </ToolbarButton>
       </div>
+      {onRevealInFileManager ? (
+        <button
+          type="button"
+          onClick={onRevealInFileManager}
+          title={revealLabels.label}
+          aria-label={revealLabels.label}
+          className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background/60 px-1.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-state-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <FolderOpenIcon />
+          <span>{revealLabels.shortLabel}</span>
+        </button>
+      ) : null}
       <SaveDot indicator={indicator} />
       <ToolbarButton
         label={indicator === "saving" ? "Saving…" : "Save"}
@@ -183,6 +201,20 @@ function ToolbarButton({
     >
       {children}
     </button>
+  );
+}
+
+function FolderOpenIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="size-3.5" aria-hidden>
+      <path
+        d="M6 14l1.5-2.9A2 2 0 019.24 10H20a2 2 0 011.94 2.5l-1.54 6a2 2 0 01-1.95 1.5H4a2 2 0 01-2-2V5a2 2 0 012-2h3.9a2 2 0 011.69.9l.81 1.2a2 2 0 001.67.9H18a2 2 0 012 2v2"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

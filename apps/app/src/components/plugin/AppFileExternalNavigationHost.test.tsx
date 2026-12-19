@@ -12,12 +12,15 @@ import { useAppNavigationHost } from "@/lib/app-navigation-host";
 import { AppFileExternalNavigationHost } from "./AppFileExternalNavigationHost";
 
 const openPreferred = vi.hoisted(() => vi.fn());
+const revealFileManager = vi.hoisted(() => vi.fn());
 const recordAccepted = vi.fn();
 
 vi.mock("@/hooks/useLiveFileOpenTargets", () => ({
   useLiveFileOpenTargets: () => ({
+    canRevealInFileManager: true,
     isLoading: false,
     openPathInPreferredFileTarget: openPreferred,
+    revealFileInFileManager: revealFileManager,
     root: { status: "available", hostId: "host_1", rootPath: "/workspace" },
   }),
 }));
@@ -65,6 +68,21 @@ function Probe() {
       >
         Open two external
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          navigation.revealFileInFileManager({
+            target: {
+              kind: "workspace",
+              environmentId: "env_1",
+              path: "src/reveal.txt",
+            },
+            location: null,
+          })
+        }
+      >
+        Reveal file
+      </button>
     </>
   );
 }
@@ -73,6 +91,7 @@ afterEach(() => {
   cleanup();
   openPreferred.mockReset();
   openPreferred.mockResolvedValue(true);
+  revealFileManager.mockReset();
   recordAccepted.mockReset();
 });
 
@@ -113,5 +132,19 @@ describe("AppFileExternalNavigationHost", () => {
       lineNumber: 20,
       path: "/workspace/src/second.ts",
     });
+  });
+
+  it("dispatches reveal intents through revealFileInFileManager", async () => {
+    render(
+      <AppFileExternalNavigationHost>
+        <Probe />
+      </AppFileExternalNavigationHost>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reveal file" }));
+    await waitFor(() =>
+      expect(revealFileManager).toHaveBeenCalledExactlyOnceWith(
+        "src/reveal.txt",
+      ),
+    );
   });
 });
