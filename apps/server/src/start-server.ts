@@ -521,11 +521,11 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
   };
   const providerModelCatalogPrewarm =
     pendingServerMove === null
-      ? installProviderModelCatalogPrewarm(sweepDeps)
+      ? installProviderModelCatalogPrewarm(sweepDeps, { initialDelayMs: 2_500 })
       : null;
   const providerCliStatusPrewarm =
     pendingServerMove === null
-      ? installProviderCliStatusPrewarm(sweepDeps)
+      ? installProviderCliStatusPrewarm(sweepDeps, { initialDelayMs: 2_000 })
       : null;
   const hostDerivedStateBaseline =
     pendingServerMove === null

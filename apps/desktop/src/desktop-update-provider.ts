@@ -83,14 +83,20 @@ interface DesktopUpdateSupport {
 interface ResolveDesktopUpdateSupportArgs {
   canReplaceAppImage: (appImagePath: string) => boolean;
   env: NodeJS.ProcessEnv;
+  isMacAppCodeSigned?: () => boolean;
   platform: BbDesktopVersionFeedPlatform;
 }
 
 export function resolveDesktopUpdateSupport(
   args: ResolveDesktopUpdateSupportArgs,
 ): DesktopUpdateSupport {
-  if (args.platform === "macos" || args.platform === "windows") {
+  if (args.platform === "windows") {
     return { autoUpdate: true, versionCheck: true };
+  }
+
+  if (args.platform === "macos") {
+    const signed = args.isMacAppCodeSigned?.() ?? true;
+    return { autoUpdate: signed, versionCheck: true };
   }
 
   const appImagePath = args.env.APPIMAGE?.trim() ?? "";

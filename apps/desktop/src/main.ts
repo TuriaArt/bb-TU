@@ -15,6 +15,7 @@ import { createDesktopLogger } from "./desktop-logger.js";
 import { createDesktopQuitController } from "./desktop-quit.js";
 import { attachServerUpdateControl } from "./server-update-control.js";
 import { registerServerChoiceIpc } from "./server-choice-ipc.js";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   accessSync,
@@ -541,6 +542,45 @@ function resolveDesktopWindowUrl(args: ResolveDesktopWindowUrlArgs): string {
     throw new Error("BB_DESKTOP_APP_URL must be an http(s) URL");
   }
   return rawAppUrl;
+}
+
+let cachedMacAppCodeSigned: boolean | null = null;
+
+function isMacAppCodeSigned(): boolean {
+  if (process.platform !== "darwin" || !app.isPackaged) {
+    return true;
+  }
+  if (cachedMacAppCodeSigned !== null) {
+    return cachedMacAppCodeSigned;
+  }
+  // Squirrel.Mac rejects unsigned or ad-hoc signed builds after downloading
+  // the full archive ("Could not get code signature for running application").
+  try {
+    const exePath = app.getPath("exe");
+    const appBundleMarker = ".app/";
+    const markerIndex = exePath.indexOf(appBundleMarker);
+    const bundlePath =
+      markerIndex === -1
+        ? exePath
+        : exePath.slice(0, markerIndex + appBundleMarker.length - 1);
+    const result = spawnSync(
+      "codesign",
+      ["-dv", "--verbose=1", bundlePath],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 3_000,
+      },
+    );
+    const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+    cachedMacAppCodeSigned =
+      result.status === 0 &&
+      !output.includes("Signature=adhoc") &&
+      /^TeamIdentifier=(?!not set$).+/m.test(output);
+  } catch {
+    cachedMacAppCodeSigned = false;
+  }
+  return cachedMacAppCodeSigned;
 }
 
 function canReplaceAppImage(appImagePath: string): boolean {
@@ -3117,6 +3157,7 @@ async function spawnOwnedRuntime(
           resolveDesktopUpdateSupport({
             canReplaceAppImage,
             env: process.env,
+            isMacAppCodeSigned,
             platform: resolveBbDesktopPlatform(process.platform),
           }).autoUpdate,
       }),
@@ -3844,6 +3885,7 @@ async function runDesktopApp(): Promise<void> {
   const desktopUpdateSupport = resolveDesktopUpdateSupport({
     canReplaceAppImage,
     env: process.env,
+    isMacAppCodeSigned,
     platform: desktopPlatform,
   });
   desktopUpdateService = createDesktopUpdateService({
@@ -4068,7 +4110,9 @@ async function runDesktopApp(): Promise<void> {
     desktopAutoUpdateService.start();
   } else {
     desktopLogger.info(
-      "Desktop auto-install is disabled: only the Linux AppImage build can replace itself. Version checks still report new releases.",
+      process.platform === "darwin"
+        ? "Desktop auto-install is disabled: this macOS build is not Developer ID signed. Version checks still report new releases."
+        : "Desktop auto-install is disabled: only the Linux AppImage build can replace itself. Version checks still report new releases.",
     );
   }
 

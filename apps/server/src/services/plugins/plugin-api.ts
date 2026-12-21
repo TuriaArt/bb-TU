@@ -796,6 +796,7 @@ export function createPluginApi(options: {
       const database = new Database(databasePath);
       database.pragma("auto_vacuum = INCREMENTAL");
       database.pragma("journal_mode = WAL");
+      database.pragma("synchronous = NORMAL");
       database.pragma("busy_timeout = 5000");
       walCheckpointer?.attach(database);
       databaseHandle = database;
