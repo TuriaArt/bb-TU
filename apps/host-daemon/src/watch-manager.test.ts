@@ -1447,4 +1447,150 @@ describe("WatchManager", () => {
 
     expect(watchThreadStorage).not.toHaveBeenCalled();
   });
+
+  it.each([
+    {
+      label: "missing gitdir path",
+      message:
+        "Watched path does not exist yet: /repo/.git/worktrees/orphaned-wt",
+    },
+    {
+      label: "broken git worktree",
+      message:
+        "Workspace root ignore discovery failed: fatal: not a git repository: /repo/.git/worktrees/orphaned-wt",
+    },
+    {
+      label: "ENOENT",
+      message: "ENOENT: no such file or directory, scandir '/tmp/deleted'",
+    },
+  ])(
+    "trips a circuit breaker once for $label and resets on explicit reset or path change",
+    async ({ message }) => {
+      const stopWatching = vi.fn(() => undefined);
+      let latestArgs: WatchWorkspaceArgs | undefined;
+      const { hostWatcher, watchWorkspace } = createFakeHostWatcher({
+        watchWorkspaceImplementation: (args) => {
+          latestArgs = args;
+          return stopWatching;
+        },
+      });
+      const onWorkspaceStatusWatchError = vi.fn();
+      const manager = new WatchManager({
+        hostWatcher,
+        provisionWorkspace: vi.fn(async (args) =>
+          createFakeWorkspace(args.path),
+        ),
+        onWorkspaceStatusWatchError,
+      });
+
+      const target = (workspacePath: string) => ({
+        environmentId: "env_broken",
+        workspaceContext: { workspacePath },
+        mergeBaseBranch: null,
+      });
+
+      await manager.replaceWatchSet({
+        generation: 1,
+        workspaceTargets: [target("/tmp/broken-wt")],
+        threadStorageTargets: [],
+      });
+      expect(watchWorkspace).toHaveBeenCalledTimes(1);
+
+      latestArgs?.onWatchError({
+        environmentId: "env_broken",
+        kind: "workspace-watch-error",
+        message,
+        rootPath: "/tmp/broken-wt",
+      });
+      // Subsequent errors for the same broken workspace are suppressed.
+      latestArgs?.onWatchError({
+        environmentId: "env_broken",
+        kind: "workspace-watch-error",
+        message: "fatal: not a git repository: /repo/.git/worktrees/orphaned-wt",
+        rootPath: "/tmp/broken-wt",
+      });
+
+      expect(onWorkspaceStatusWatchError).toHaveBeenCalledTimes(1);
+      expect(stopWatching).toHaveBeenCalledTimes(1);
+      expect(manager.workspaceWatchCount()).toBe(0);
+
+      // Removing and re-adding the same broken path stays tripped without spawning a new watcher.
+      await manager.replaceWatchSet({
+        generation: 2,
+        workspaceTargets: [],
+        threadStorageTargets: [],
+      });
+      await manager.replaceWatchSet({
+        generation: 3,
+        workspaceTargets: [target("/tmp/broken-wt")],
+        threadStorageTargets: [],
+      });
+      expect(watchWorkspace).toHaveBeenCalledTimes(1);
+      expect(onWorkspaceStatusWatchError).toHaveBeenCalledTimes(1);
+
+      // Explicit reset allows re-subscription for the same path.
+      manager.resetWorkspaceWatchCircuit("env_broken");
+      await manager.replaceAuthoritativeWatchSet({
+        generation: 3,
+        workspaceTargets: [target("/tmp/broken-wt")],
+        threadStorageTargets: [],
+      });
+      expect(watchWorkspace).toHaveBeenCalledTimes(2);
+      expect(manager.workspaceWatchCount()).toBe(1);
+
+      // Trip again and confirm changing workspacePath clears the circuit automatically.
+      latestArgs?.onWatchError({
+        environmentId: "env_broken",
+        kind: "workspace-watch-error",
+        message,
+        rootPath: "/tmp/broken-wt",
+      });
+      expect(onWorkspaceStatusWatchError).toHaveBeenCalledTimes(2);
+
+      await manager.replaceWatchSet({
+        generation: 4,
+        workspaceTargets: [target("/tmp/recreated-wt")],
+        threadStorageTargets: [],
+      });
+      expect(watchWorkspace).toHaveBeenCalledTimes(3);
+      expect(manager.workspaceWatchCount()).toBe(1);
+    },
+  );
+
+  it("stops a watcher that emits a permanent error synchronously during startup", async () => {
+    const stopWatching = vi.fn(() => undefined);
+    const { hostWatcher } = createFakeHostWatcher({
+      watchWorkspaceImplementation: (args) => {
+        args.onWatchError({
+          environmentId: args.environmentId,
+          kind: "workspace-watch-error",
+          message: "ENOENT: missing path",
+          rootPath: args.workspacePath,
+        });
+        return stopWatching;
+      },
+    });
+    const onWorkspaceStatusWatchError = vi.fn();
+    const manager = new WatchManager({
+      hostWatcher,
+      provisionWorkspace: vi.fn(async (args) => createFakeWorkspace(args.path)),
+      onWorkspaceStatusWatchError,
+    });
+
+    await manager.replaceWatchSet({
+      generation: 1,
+      workspaceTargets: [
+        {
+          environmentId: "env_sync_enoent",
+          workspaceContext: { workspacePath: "/tmp/missing" },
+          mergeBaseBranch: null,
+        },
+      ],
+      threadStorageTargets: [],
+    });
+
+    expect(onWorkspaceStatusWatchError).toHaveBeenCalledTimes(1);
+    expect(stopWatching).toHaveBeenCalledTimes(1);
+    expect(manager.workspaceWatchCount()).toBe(0);
+  });
 });

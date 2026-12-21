@@ -95,6 +95,19 @@ function providerStatusCache(deps: WorkSessionDeps) {
   return cache;
 }
 
+export function hasProviderInstallationAvailabilityChanged(
+  previous: ProviderInstallationStatus,
+  next: ProviderInstallationStatus,
+): boolean {
+  return (
+    previous.installed !== next.installed ||
+    previous.currentVersion !== next.currentVersion ||
+    previous.executablePath !== next.executablePath ||
+    previous.installSource !== next.installSource ||
+    previous.versionUnsupported !== next.versionUnsupported
+  );
+}
+
 export function forgetHostDerivedState(
   deps: WorkSessionDeps,
   hostId: string,
@@ -164,12 +177,15 @@ export async function getProviderInstallations(
               refresh: args.mode === "refresh",
               revalidateStale: args.mode !== "prewarm",
               onReplaced: (previous, next) => {
-                if (!isDeepStrictEqual(previous, next)) {
+                if (isDeepStrictEqual(previous, next)) return;
+                if (
+                  hasProviderInstallationAvailabilityChanged(previous, next)
+                ) {
                   forgetHostDerivedState(deps, args.hostId);
-                  deps.hub.notifyHost(args.hostId, [
-                    "provider-cli-status-changed",
-                  ]);
                 }
+                deps.hub.notifyHost(args.hostId, [
+                  "provider-cli-status-changed",
+                ]);
               },
               onRevalidateError: (error) => {
                 deps.logger.warn(
