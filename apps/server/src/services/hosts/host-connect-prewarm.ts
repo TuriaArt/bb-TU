@@ -12,21 +12,43 @@ export function installHostConnectPrewarm(
   deps: LoggedWorkSessionDeps,
   args: {
     failureMessage: string;
+    initialDelayMs?: number;
     runPass(pass: HostConnectPrewarmPass): Promise<void>;
   },
 ): { stop(): void } {
   const pendingHosts = new Set<string>();
   const runningHosts = new Set<string>();
+  const delayedTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const initialDelayMs = Math.max(0, args.initialDelayMs ?? 0);
+  let hasScheduledInitialPass = false;
   let stopped = false;
+
+  function schedulePass(hostId: string): void {
+    if (stopped || runningHosts.has(hostId) || delayedTimers.has(hostId)) {
+      return;
+    }
+    const delayMs = hasScheduledInitialPass ? 0 : initialDelayMs;
+    hasScheduledInitialPass = true;
+    if (delayMs === 0) {
+      void runPasses(hostId);
+      return;
+    }
+    const timer = setTimeout(() => {
+      delayedTimers.delete(hostId);
+      if (!stopped && !runningHosts.has(hostId)) {
+        void runPasses(hostId);
+      }
+    }, delayMs);
+    timer.unref?.();
+    delayedTimers.set(hostId, timer);
+  }
 
   function request(hostId: string): void {
     if (stopped) {
       return;
     }
     pendingHosts.add(hostId);
-    if (!runningHosts.has(hostId)) {
-      void runPasses(hostId);
-    }
+    schedulePass(hostId);
   }
 
   async function runPasses(hostId: string): Promise<void> {
@@ -94,6 +116,10 @@ export function installHostConnectPrewarm(
     stop() {
       stopped = true;
       unsubscribe();
+      for (const timer of delayedTimers.values()) {
+        clearTimeout(timer);
+      }
+      delayedTimers.clear();
       pendingHosts.clear();
     },
   };

@@ -4,9 +4,11 @@ import { getProviderInstallations } from "./provider-installations.js";
 
 export function installProviderCliStatusPrewarm(
   deps: LoggedWorkSessionDeps,
+  options?: { initialDelayMs?: number },
 ): { stop(): void } {
   return installHostConnectPrewarm(deps, {
     failureMessage: "Provider CLI status prewarm pass failed",
+    initialDelayMs: options?.initialDelayMs,
     async runPass({ hostId, isCurrent }) {
       const startedAt = Date.now();
       try {

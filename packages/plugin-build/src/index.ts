@@ -9,7 +9,10 @@ export {
   PLUGIN_SERVER_EXTERNALS,
 } from "./build-plugin-server.js";
 export { buildPluginHost } from "./build-plugin-host.js";
-export { pluginBuildCodeDigest } from "./code-digest.js";
+export {
+  pluginBuildCodeDigest,
+  writePluginBuildCodeDigest,
+} from "./code-digest.js";
 export {
   findPluginSdkInstallImports,
   type PluginSdkInstallImport,

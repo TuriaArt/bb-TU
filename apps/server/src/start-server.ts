@@ -147,6 +147,7 @@ export function startServerPlugins(
 }
 
 export async function runServer(serverConfig: ServerConfig): Promise<void> {
+  const bootStartedAt = performance.now();
   const logger = createLogger({
     component: "server",
     dataDir: serverConfig.BB_DATA_DIR,
@@ -156,6 +157,7 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
     logger,
   });
   let diagnosticsEnabled = () => false;
+  const initDbStartedAt = performance.now();
   const db = initDb(serverConfig.databasePath, {
     slowQueryThresholdMs: () => (diagnosticsEnabled() ? 25 : 100),
     slowQueryDiagnosticsEnabled: () => diagnosticsEnabled(),
@@ -167,6 +169,7 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
     dataDir: serverConfig.BB_DATA_DIR,
     logger,
   });
+  const initDbMs = Math.round(performance.now() - initDbStartedAt);
   const serverImport = await applyServerImportAtBoot({
     dataDir: serverConfig.BB_DATA_DIR,
     db,
@@ -518,21 +521,24 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
   };
   const providerModelCatalogPrewarm =
     pendingServerMove === null
-      ? installProviderModelCatalogPrewarm(sweepDeps)
+      ? installProviderModelCatalogPrewarm(sweepDeps, { initialDelayMs: 2_500 })
       : null;
   const providerCliStatusPrewarm =
     pendingServerMove === null
-      ? installProviderCliStatusPrewarm(sweepDeps)
+      ? installProviderCliStatusPrewarm(sweepDeps, { initialDelayMs: 2_000 })
       : null;
   const hostDerivedStateBaseline =
     pendingServerMove === null
       ? installHostDerivedStateBaseline(sweepDeps)
       : null;
+  let recoverySweepMs = 0;
   if (pendingServerMove === null) {
     releaseSendsHeldAcrossRestart(sweepDeps);
+    const sweepStartedAt = performance.now();
     await runStartupRecoverySweep(sweepDeps).catch((error) => {
       logger.error({ err: error }, "Startup recovery sweep failed");
     });
+    recoverySweepMs = Math.round(performance.now() - sweepStartedAt);
   }
 
   if (
@@ -583,6 +589,9 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
       bindHost: serverConfig.BB_SERVER_BIND_HOST,
       port: serverConfig.BB_SERVER_PORT,
       dataDir: serverConfig.BB_DATA_DIR,
+      initDbMs,
+      recoverySweepMs,
+      totalBootMs: Math.round(performance.now() - bootStartedAt),
     },
     "Server listening",
   );

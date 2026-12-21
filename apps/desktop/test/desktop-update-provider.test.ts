@@ -23,7 +23,7 @@ const alwaysReplaceable = () => true;
 const neverReplaceable = () => false;
 
 describe("desktop update support", () => {
-  it("enables both update paths on macOS", () => {
+  it("enables both update paths on signed macOS and disables auto-install when unsigned", () => {
     expect(
       resolveDesktopUpdateSupport({
         canReplaceAppImage: neverReplaceable,
@@ -31,6 +31,22 @@ describe("desktop update support", () => {
         platform: "macos",
       }),
     ).toEqual({ autoUpdate: true, versionCheck: true });
+    expect(
+      resolveDesktopUpdateSupport({
+        canReplaceAppImage: neverReplaceable,
+        env: {},
+        isMacAppCodeSigned: () => true,
+        platform: "macos",
+      }),
+    ).toEqual({ autoUpdate: true, versionCheck: true });
+    expect(
+      resolveDesktopUpdateSupport({
+        canReplaceAppImage: neverReplaceable,
+        env: {},
+        isMacAppCodeSigned: () => false,
+        platform: "macos",
+      }),
+    ).toEqual({ autoUpdate: false, versionCheck: true });
   });
 
   it("checks for and installs updates on Windows", () => {

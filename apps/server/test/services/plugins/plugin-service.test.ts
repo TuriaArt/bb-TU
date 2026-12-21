@@ -1137,6 +1137,64 @@ describe("plugin service", () => {
     expect(entry?.statusDetail).toContain("timed out");
   });
 
+  it("loads independent plugins concurrently so a blocked plugin does not stall others", async () => {
+    const globals = globalThis as Record<string, unknown>;
+    let releaseAlpha!: () => void;
+    globals.__alphaGate = new Promise<void>((resolve) => {
+      releaseAlpha = resolve;
+    });
+    globals.__releaseAlpha = () => releaseAlpha();
+
+    const db = createMigratedConnection();
+    const localWorkDir = await mkdtemp(
+      join(tmpdir(), "bb-plugin-concurrent-load-test-"),
+    );
+    const fixture = { db, workDir: localWorkDir };
+    let localService = createTelemetryTrackedService([], fixture);
+
+    try {
+      const alphaRoot = await writePlugin(localWorkDir, {
+        name: "bb-plugin-alpha-slow",
+        serverSource: `export default async function plugin() {
+          const g = globalThis as any;
+          await g.__alphaGate;
+        }`,
+      });
+      const betaRoot = await writePlugin(localWorkDir, {
+        name: "bb-plugin-beta-fast",
+        serverSource: `export default async function plugin() {
+          const g = globalThis as any;
+          g.__releaseAlpha?.();
+        }`,
+      });
+      await localService.installPath(betaRoot);
+      // Install alpha with an already-resolved gate so installPath returns immediately.
+      const savedGate = globals.__alphaGate;
+      globals.__alphaGate = Promise.resolve();
+      await localService.installPath(alphaRoot);
+      await localService.stop();
+
+      // Re-arm the gate: on sequential loadAll(), alpha would wait for beta until timeout.
+      globals.__alphaGate = savedGate;
+      localService = createTelemetryTrackedService([], fixture);
+      await localService.start();
+
+      expect(
+        localService.list().find((p) => p.id === "alpha-slow")?.status,
+      ).toBe("running");
+      expect(
+        localService.list().find((p) => p.id === "beta-fast")?.status,
+      ).toBe("running");
+    } finally {
+      releaseAlpha();
+      await localService.stop();
+      delete globals.__alphaGate;
+      delete globals.__releaseAlpha;
+      await rm(localWorkDir, { recursive: true, force: true });
+      db.$client.close();
+    }
+  });
+
   it("holds every plugin a hold names at start without running its factory or starting its services", async () => {
     const globals = globalThis as Record<string, unknown>;
     const db = createMigratedConnection();

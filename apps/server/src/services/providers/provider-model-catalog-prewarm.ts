@@ -9,6 +9,7 @@ const GLOBAL_CONCURRENCY = 4;
 
 export function installProviderModelCatalogPrewarm(
   deps: LoggedWorkSessionDeps,
+  options?: { initialDelayMs?: number },
 ): { stop(): void } {
   const globalWaiters: (() => void)[] = [];
   let globalRunning = 0;
@@ -32,6 +33,7 @@ export function installProviderModelCatalogPrewarm(
 
   return installHostConnectPrewarm(deps, {
     failureMessage: "Provider model catalog prewarm pass failed",
+    initialDelayMs: options?.initialDelayMs,
     async runPass({ hostId, isCurrent }) {
       await runSetupGuideAgentChecks(deps, hostId);
       if (!isCurrent()) return;
