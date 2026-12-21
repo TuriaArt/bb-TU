@@ -1607,8 +1607,11 @@ describe("plugin catalog service", () => {
     expect(meta).toBeDefined();
     expect("manifestJson" in (meta ?? {})).toBe(false);
     expect(meta?.manifestLength).toBe(
-      getPluginMarketplace(db, CURATED_PLUGIN_MARKETPLACE_NAME)?.manifestJson
-        .length,
+      Buffer.byteLength(
+        getPluginMarketplace(db, CURATED_PLUGIN_MARKETPLACE_NAME)
+          ?.manifestJson ?? "",
+        "utf8",
+      ),
     );
     expect(listPluginMarketplaceMetadata(db).length).toBeGreaterThanOrEqual(1);
 
@@ -1624,8 +1627,8 @@ describe("plugin catalog service", () => {
         ([sql]) =>
           typeof sql === "string" &&
           /from\s+"plugin_marketplaces"/i.test(sql) &&
-          /"manifest_json"\s*,|select\s+\*/i.test(sql) &&
-          !/length\("manifest_json"\)/i.test(sql),
+          (/"manifest_json"\s*,|select\s+\*/i.test(sql) ||
+            /(?<!octet_)length\("manifest_json"\)/i.test(sql)),
       );
       expect(selectedManifestQueries).toEqual([]);
     } finally {
