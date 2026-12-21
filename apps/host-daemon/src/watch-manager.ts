@@ -25,12 +25,23 @@ type StopWatching = () => void | Promise<void>;
 
 const STOP_WATCHING: StopWatching = () => undefined;
 const SHARED_GIT_REFS_JOIN_MS = 25;
+const PERMANENT_WATCH_ERROR_PATTERNS: readonly RegExp[] = [
+  /\bENOENT\b/i,
+  /\bfatal:\s+not a git repository\b/i,
+  /\bWatched path does not exist yet:/i,
+];
 const LOCAL_WORKSPACE_WATCH_CHANGE_KINDS: readonly WorkspaceStatusWatchChangeKind[] =
   [
     "workspace-content-changed",
     "workspace-git-changed",
     "workspace-git-repository-created",
   ];
+
+interface BrokenWorkspaceWatchCircuit {
+  workspacePath: string;
+  errorMessage: string;
+  trippedAt: number;
+}
 
 interface WorkspaceWatchState {
   lastBranchName: string | null | undefined;
@@ -89,6 +100,12 @@ function toErrorMessage(error: Error): string {
     : "Unknown folder watch error";
 }
 
+function isPermanentWatchError(message: string): boolean {
+  return PERMANENT_WATCH_ERROR_PATTERNS.some((pattern) =>
+    pattern.test(message),
+  );
+}
+
 function workspaceWatchKindsIncludeLocalState(
   changeKinds: readonly WorkspaceStatusWatchChangeKind[],
 ): boolean {
@@ -117,6 +134,10 @@ export class WatchManager {
     ThreadStorageWatchEntry
   >();
   private readonly workspaceEntries = new Map<string, WorkspaceWatchEntry>();
+  private readonly brokenWorkspaceCircuits = new Map<
+    string,
+    BrokenWorkspaceWatchCircuit
+  >();
   private readonly pendingSharedGitRefsReads = new Map<
     string,
     { reader: HostWorkspace; snapshot: Promise<SharedGitRefsSnapshot> }
@@ -159,12 +180,21 @@ export class WatchManager {
       const entries = [...this.workspaceEntries.values()];
       const threadStorageEntries = [...this.threadStorageEntries.values()];
       this.workspaceEntries.clear();
+      this.brokenWorkspaceCircuits.clear();
       this.threadStorageEntries.clear();
       await Promise.all([
         ...entries.map((entry) => this.stopWorkspaceWatch(entry)),
         ...threadStorageEntries.map((entry) => entry.stopWatching()),
       ]);
     });
+  }
+
+  resetWorkspaceWatchCircuit(environmentId?: string): void {
+    if (environmentId === undefined) {
+      this.brokenWorkspaceCircuits.clear();
+      return;
+    }
+    this.brokenWorkspaceCircuits.delete(environmentId);
   }
 
   workspaceWatchCount(): number {
@@ -203,6 +233,13 @@ export class WatchManager {
     await Promise.all(stops);
 
     for (const target of nextTargets.values()) {
+      const broken = this.brokenWorkspaceCircuits.get(target.environmentId);
+      if (broken) {
+        if (broken.workspacePath === target.workspaceContext.workspacePath) {
+          continue;
+        }
+        this.brokenWorkspaceCircuits.delete(target.environmentId);
+      }
       await this.startWorkspaceWatch(target);
     }
   }
@@ -274,7 +311,7 @@ export class WatchManager {
         workspace,
       };
       this.workspaceEntries.set(target.environmentId, entry);
-      entry.stopWatchingStatus = this.hostWatcher.watchWorkspace({
+      const stopWatchingStatus = this.hostWatcher.watchWorkspace({
         environmentId: target.environmentId,
         workspacePath: workspace.path,
         onChange: (event) => {
@@ -290,19 +327,32 @@ export class WatchManager {
           });
         },
         onWatchError: (error) => {
-          this.options.onWorkspaceStatusWatchError?.({ error });
+          this.handleWorkspaceWatchError({
+            environmentId: target.environmentId,
+            workspacePath: target.workspaceContext.workspacePath,
+            error,
+            entry,
+          });
         },
       });
+      if (this.workspaceEntries.get(target.environmentId) !== entry) {
+        await Promise.resolve(stopWatchingStatus()).catch(() => undefined);
+        return;
+      }
+      entry.stopWatchingStatus = stopWatchingStatus;
     } catch (error) {
       this.workspaceEntries.delete(target.environmentId);
-      this.options.onWorkspaceStatusWatchError?.({
+      const message =
+        error instanceof Error
+          ? toErrorMessage(error)
+          : "Unknown folder watch error";
+      this.handleWorkspaceWatchError({
+        environmentId: target.environmentId,
+        workspacePath: target.workspaceContext.workspacePath,
         error: {
           environmentId: target.environmentId,
           kind: "workspace-watch-error",
-          message:
-            error instanceof Error
-              ? toErrorMessage(error)
-              : "Unknown folder watch error",
+          message,
           rootPath: target.workspaceContext.workspacePath,
         },
       });
@@ -495,11 +545,48 @@ export class WatchManager {
     });
   }
 
+  private handleWorkspaceWatchError(args: {
+    environmentId: string;
+    workspacePath: string;
+    error: WorkspaceWatchError;
+    entry?: WorkspaceWatchEntry;
+  }): void {
+    const existingCircuit = this.brokenWorkspaceCircuits.get(
+      args.environmentId,
+    );
+    if (
+      existingCircuit &&
+      existingCircuit.workspacePath === args.workspacePath
+    ) {
+      return;
+    }
+    if (isPermanentWatchError(args.error.message)) {
+      this.brokenWorkspaceCircuits.set(args.environmentId, {
+        workspacePath: args.workspacePath,
+        errorMessage: args.error.message,
+        trippedAt: Date.now(),
+      });
+      const activeEntry =
+        args.entry ?? this.workspaceEntries.get(args.environmentId);
+      if (
+        activeEntry &&
+        this.workspaceEntries.get(args.environmentId) === activeEntry
+      ) {
+        this.workspaceEntries.delete(args.environmentId);
+        void this.stopWorkspaceWatch(activeEntry).catch(() => undefined);
+      }
+    }
+    this.options.onWorkspaceStatusWatchError?.({ error: args.error });
+  }
+
   private reportWorkspaceWatchError(
     entry: WorkspaceWatchEntry,
     error: unknown,
   ): void {
-    this.options.onWorkspaceStatusWatchError?.({
+    this.handleWorkspaceWatchError({
+      environmentId: entry.target.environmentId,
+      workspacePath: entry.target.workspaceContext.workspacePath,
+      entry,
       error: {
         environmentId: entry.target.environmentId,
         kind: "workspace-watch-error",

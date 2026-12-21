@@ -3,6 +3,7 @@ import type { JsonValue, ProviderFork } from "@bb/domain";
 import type { HostDaemonOnlineRpcRequestMessage } from "@bb/host-daemon-contract";
 import { createDeferredPromise } from "@bb/test-helpers";
 import { describe, expect, it, vi } from "vitest";
+import { PROVIDER_MODEL_CATALOG_FRESH_MS } from "../../src/services/providers/provider-model-catalog-store.js";
 import {
   resolveSystemExecutionOptions,
   resolveSystemProviderModels,
@@ -37,7 +38,6 @@ import { setPluginAgentContributions } from "../../src/services/plugins/plugin-a
 
 const BASE_NOW = 1_800_000_000_000;
 const SECOND = 1_000;
-const MINUTE = 60 * SECOND;
 const SETTLED = "Provider model catalog refresh settled";
 
 type ListModelsCommand = Extract<
@@ -194,7 +194,7 @@ describe("provider model catalog store", () => {
       await host.read("codex");
       const held = createDeferredPromise<HostRpcHandlerResult>();
       host.setAnswer(() => held.promise);
-      host.clock.now += MINUTE;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS;
       await host.read("codex");
       await vi.waitFor(() => expect(host.listRequests()).toHaveLength(2));
       await host.store.remember(harness.deps, {
@@ -322,7 +322,7 @@ describe("provider model catalog store", () => {
       await host.read("codex");
       const discovered = (await host.read("codex", undefined, "a")).models[0];
       expect(discovered?.reasoningDiscovery).toBe("known");
-      host.clock.now += 2 * MINUTE;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS;
       await host.read("codex");
       await vi.waitFor(() => expect(host.listRequests()).toHaveLength(3));
       await settleTimers();
@@ -376,7 +376,7 @@ describe("provider model catalog store", () => {
         command.selectedModel ? probe.promise : catalogAnswer(unknown),
       );
       await host.read("codex");
-      host.clock.now += 2 * MINUTE;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS;
       const pending = host.read("codex", undefined, "a");
       await vi.waitFor(() => expect(host.listRequests()).toHaveLength(3));
       await settleTimers();
@@ -645,7 +645,7 @@ describe("provider model catalog store", () => {
       const pushes = capturePushes(harness);
       const held = createDeferredPromise<HostRpcHandlerResult>();
 
-      host.clock.now += MINUTE - 1;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS - 1;
       await host.read("claude-code");
       expect(host.listRequests()).toHaveLength(1);
 
@@ -667,7 +667,7 @@ describe("provider model catalog store", () => {
       await settleTimers();
       expect(pushes).toEqual([host.hostId]);
 
-      host.clock.now += MINUTE;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS;
       host.setAnswer(() => catalogAnswer(modelList("claude-next")));
       await host.read("claude-code");
       await vi.waitFor(() => {
@@ -750,7 +750,7 @@ describe("provider model catalog store", () => {
           host.setAnswer(() => answer);
         }
 
-        host.clock.now += MINUTE;
+        host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS;
         await host.read("claude-code");
         await vi.waitFor(() => {
           expect(logLines(SETTLED)).toHaveLength(2);
@@ -806,7 +806,7 @@ describe("provider model catalog store", () => {
       expect(host.listRequests("codex")).toHaveLength(2);
       held.resolve(errorAnswer("command_timeout"));
 
-      host.clock.now += MINUTE;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS;
       codexAnswer = () => errorAnswer("auth_required");
       expect(modelIds(await host.read("codex"))).toEqual(["gpt-ready"]);
       await vi.waitFor(() => {
@@ -890,7 +890,7 @@ describe("provider model catalog store", () => {
     });
   });
 
-  it("waits through recorded failures for validation and refreshes a catalog at least a minute old that lacks the override's model", async () => {
+  it("waits through recorded failures for validation and refreshes a stale catalog that lacks the override's model", async () => {
     await withTestHarness(async (harness) => {
       const host = setupCatalogHost(harness, { id: "host-catalog-validation" });
       let codexAnswer = () => catalogAnswer(modelList("gpt-5"));
@@ -932,7 +932,7 @@ describe("provider model catalog store", () => {
       const invalidModel = { status: 400, body: { code: "invalid_request" } };
       await host.read("codex", environment.id);
 
-      host.clock.now += 61 * SECOND;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS + SECOND;
       codexAnswer = () => catalogAnswer(modelList("gpt-5", "gpt-new"));
       await override("gpt-new");
       expect(host.listRequests("codex")).toHaveLength(2);
@@ -942,11 +942,11 @@ describe("provider model catalog store", () => {
       await expect(override("gpt-newer")).rejects.toMatchObject(invalidModel);
       expect(host.listRequests("codex")).toHaveLength(2);
 
-      host.clock.now += 31 * SECOND;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS - 30 * SECOND + SECOND;
       await expect(override("gpt-unknown")).rejects.toMatchObject(invalidModel);
       expect(host.listRequests("codex")).toHaveLength(3);
 
-      host.clock.now += 61 * SECOND;
+      host.clock.now += PROVIDER_MODEL_CATALOG_FRESH_MS + SECOND;
       codexAnswer = () => errorAnswer("command_timeout");
       await expect(override("gpt-other")).rejects.toMatchObject(invalidModel);
       expect(host.listRequests("codex")).toHaveLength(4);

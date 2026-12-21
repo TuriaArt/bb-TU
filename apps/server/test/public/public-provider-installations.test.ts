@@ -248,6 +248,93 @@ describe("public provider installation routes", () => {
     });
   });
 
+  it("marks provider model catalogs stale only when CLI availability or version changes", async () => {
+    await withTestHarness(async (harness) => {
+      const { host, session } = seedHostSession(harness.deps, {
+        id: "catalog-stale-on-cli-change",
+      });
+      const markHostStale = vi.spyOn(
+        harness.deps.lifecycleDedupers.providerModelCatalogs,
+        "markHostStale",
+      );
+      let currentVersion = "1.0.0";
+      let latestVersion = "1.0.0";
+      let needsUpdate = false;
+      let installed = true;
+      const responder = registerHostRpcResponder(harness, {
+        hostId: host.id,
+        sessionId: session.id,
+        handle(request) {
+          if (request.command.type !== "provider.installation.status") {
+            return handleProviderInstallationRpc(request);
+          }
+          return {
+            ok: true,
+            result: {
+              ...installationStatus(request.command.providerId),
+              installed,
+              currentVersion,
+              latestVersion,
+              needsUpdate,
+            },
+          };
+        },
+      });
+      let pushes = 0;
+      harness.deps.hub.onChangedMessage((message) => {
+        if (
+          message.entity === "host" &&
+          message.id === host.id &&
+          message.changes.includes("provider-cli-status-changed")
+        ) {
+          pushes += 1;
+        }
+      });
+      const url = `${API}/hosts/${host.id}/provider-clis/status`;
+      let clock = Date.now();
+      const dateNow = vi.spyOn(Date, "now").mockImplementation(() => clock);
+      try {
+        expect((await harness.app.request(url)).status).toBe(200);
+        markHostStale.mockClear();
+
+        // Identical refresh: neither UI push nor catalog invalidation.
+        expect((await harness.app.request(`${url}?refresh=true`)).status).toBe(
+          200,
+        );
+        expect(pushes).toBe(0);
+        expect(markHostStale).not.toHaveBeenCalled();
+
+        // Metadata-only update (latestVersion/needsUpdate): push UI change, keep catalog fresh.
+        latestVersion = "2.0.0";
+        needsUpdate = true;
+        clock += PROVIDER_INSTALLATION_STATUS_FRESH_MS + 1;
+        expect((await harness.app.request(url)).status).toBe(200);
+        await vi.waitFor(() => expect(pushes).toBe(4));
+        expect(markHostStale).not.toHaveBeenCalled();
+
+        // Installed CLI version changed: push UI change AND mark catalog stale.
+        currentVersion = "2.0.0";
+        needsUpdate = false;
+        clock += PROVIDER_INSTALLATION_STATUS_FRESH_MS + 1;
+        expect((await harness.app.request(url)).status).toBe(200);
+        await vi.waitFor(() => expect(pushes).toBe(8));
+        expect(markHostStale).toHaveBeenCalledWith(host.id);
+        markHostStale.mockClear();
+
+        // Availability changed: mark catalog stale again.
+        installed = false;
+        clock += PROVIDER_INSTALLATION_STATUS_FRESH_MS + 1;
+        expect((await harness.app.request(url)).status).toBe(200);
+        await vi.waitFor(() => expect(pushes).toBe(12));
+        expect(markHostStale).toHaveBeenCalledWith(host.id);
+      } finally {
+        dateNow.mockRestore();
+        markHostStale.mockRestore();
+        responder.unregister();
+      }
+    });
+  });
+
   it("lists installation-capable registered providers in registry order", async () => {
     await withTestHarness(async (harness) => {
       const { host, session } = seedHostSession(harness.deps, {
