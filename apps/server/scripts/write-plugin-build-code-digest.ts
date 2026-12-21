@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { writePluginBuildCodeDigest } from "../../../packages/plugin-build/src/code-digest.ts";
+import { writePluginBuildCodeDigest } from "@bb/plugin-build";
 
 const serverRoot = dirname(fileURLToPath(import.meta.url));
 const distDir = resolve(serverRoot, "../dist");

@@ -16,7 +16,13 @@ import { createDesktopQuitController } from "./desktop-quit.js";
 import { attachServerUpdateControl } from "./server-update-control.js";
 import { registerServerChoiceIpc } from "./server-choice-ipc.js";
 import { randomUUID } from "node:crypto";
-import { accessSync, constants as fsConstants, existsSync } from "node:fs";
+import {
+  accessSync,
+  constants as fsConstants,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { arch, homedir, hostname, release, type as osType } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -3483,6 +3489,7 @@ async function initializeRuntime(args: InitializeRuntimeArgs): Promise<void> {
 }
 
 async function runDesktopApp(): Promise<void> {
+  const desktopBootStartedAt = performance.now();
   const applicationName = app.isPackaged
     ? DESKTOP_RELEASE_INFO.applicationName
     : "bb-dev";
@@ -3596,8 +3603,32 @@ async function runDesktopApp(): Promise<void> {
     quitController.bypassConfirmation();
     app.quit();
   });
-  // Preserve Chromium's HTTP cache across launches. The app shell revalidates
-  // and content-hashed assets are immutable, so a full cache purge is unnecessary.
+  // Preserve Chromium's HTTP cache across launches of the same app version.
+  // Clear once after an app upgrade so stale shell assets cannot survive.
+  if (app.isPackaged) {
+    const cacheVersionFile = join(
+      app.getPath("userData"),
+      "last-chromium-cache-version.txt",
+    );
+    const currentVersion = app.getVersion();
+    let previousVersion: string | null = null;
+    try {
+      previousVersion = readFileSync(cacheVersionFile, "utf8").trim();
+    } catch {
+      previousVersion = null;
+    }
+    if (previousVersion !== currentVersion) {
+      await session.defaultSession.clearCache();
+      try {
+        writeFileSync(cacheVersionFile, `${currentVersion}\n`, "utf8");
+      } catch {
+        // Non-fatal: worst case the cache clears once more on next launch.
+      }
+      desktopLogger.info(
+        `Cleared Chromium HTTP cache after app version change (${previousVersion ?? "none"} -> ${currentVersion}).`,
+      );
+    }
+  }
   const paths = createDesktopPathContext();
   const devIcon = !paths.isPackaged || process.env.BB_DESKTOP_DEV_ICON === "1";
   const persistedAppIcon = await readPersistedDesktopAppIcon({
@@ -4095,6 +4126,9 @@ async function runDesktopApp(): Promise<void> {
   await desktopWindowFactory.restoreSavedWindows({
     initialUrl: currentWindowUrl,
   });
+  desktopLogger.info(
+    `Desktop startup phase windowsRestoredMs=${Math.round(performance.now() - desktopBootStartedAt)}.`,
+  );
   await activateLocalServerMoveIfLocked();
   if (
     serverTargetStore.getTarget().kind === "builtin" &&
@@ -4106,6 +4140,9 @@ async function runDesktopApp(): Promise<void> {
     await applyServerTarget();
     connectServerSync.syncNow().catch(() => {});
   }
+  desktopLogger.info(
+    `Desktop startup phase runtimeReadyMs=${Math.round(performance.now() - desktopBootStartedAt)}.`,
+  );
 }
 
 registerLocaleMessages("ru", ruDesktop);

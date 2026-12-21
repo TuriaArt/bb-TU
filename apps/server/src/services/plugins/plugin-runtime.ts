@@ -351,6 +351,9 @@ const PREVIOUS_INSTANCE_KEPT = "the previous instance is still running";
 
 const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 const DEFAULT_PREPARATION_TIMEOUT_MS = 60_000;
+const PLUGIN_LOAD_CONCURRENCY = 6;
+const PLUGIN_LOAD_SLOW_WARN_MS = 1_000;
+const PLUGIN_LOAD_STALL_WARN_MS = 5_000;
 const EARLIER_LOAD_STILL_WAITING =
   "an earlier load is still waiting on this plugin's files; reload it once they are readable";
 const DEFAULT_SERVICE_STOP_TIMEOUT_MS = 5_000;
@@ -1537,6 +1540,11 @@ export function createPluginRuntime(context: PluginRuntimeContext) {
           bbVersion: deps.appVersion,
         }))
       ) {
+        const hostBuildStartedAt = performance.now();
+        pluginLog.info(
+          row.id,
+          `rebuilding host bundle (stale or built for a different bb version)`,
+        );
         await buildMutablePluginHost({
           dataDir: deps.dataDir,
           pluginId: row.id,
@@ -1544,6 +1552,10 @@ export function createPluginRuntime(context: PluginRuntimeContext) {
           bbVersion: deps.appVersion,
           toolchain: await getPluginBuildToolchain(deps),
         });
+        pluginLog.info(
+          row.id,
+          `rebuilt host bundle in ${Math.round(performance.now() - hostBuildStartedAt)}ms`,
+        );
         setDevBuildProblem(row.id, "host", null);
       }
     }
@@ -2525,60 +2537,104 @@ export function createPluginRuntime(context: PluginRuntimeContext) {
   }
 
   async function loadAll(): Promise<void> {
-    const rows = listInstalledPlugins(deps.db).sort((a, b) =>
-      a.id.localeCompare(b.id),
+    // Load builtin plugins first so slower mutable/path plugins (which may
+    // trigger an artifact rebuild) cannot sit ahead of core plugins in line.
+    const rows = listInstalledPlugins(deps.db).sort((a, b) => {
+      const aBuiltin = a.sourceKind === "builtin" ? 0 : 1;
+      const bBuiltin = b.sourceKind === "builtin" ? 0 : 1;
+      if (aBuiltin !== bBuiltin) return aBuiltin - bBuiltin;
+      return a.id.localeCompare(b.id);
+    });
+    const pendingRows = rows.filter((row) => !loaded.has(row.id));
+    const alreadyLoadedCount = rows.length - pendingRows.length;
+    const concurrency = Math.max(
+      1,
+      Math.min(PLUGIN_LOAD_CONCURRENCY, pendingRows.length || 1),
     );
     const passStartedAt = performance.now();
     const passStartedAtUnixMs = Date.now();
     let attemptedCount = 0;
-    let alreadyLoadedCount = 0;
+    let nextIndex = 0;
+    let slowestPluginId: string | null = null;
+    let slowestDurationMs = 0;
     deps.logger.info(
       {
         event: "plugin-load-pass-start",
         pluginCount: rows.length,
+        pendingCount: pendingRows.length,
+        alreadyLoadedCount,
+        concurrency,
         startedAtUnixMs: passStartedAtUnixMs,
       },
       "Plugin load pass started",
     );
     try {
       await withServerBridgesHeld(async () => {
-        for (const row of rows) {
-          if (loaded.has(row.id)) {
-            alreadyLoadedCount += 1;
-            continue;
-          }
-          const pluginStartedAt = performance.now();
-          const pluginStartedAtUnixMs = Date.now();
-          const sequence = ++attemptedCount;
-          deps.logger.info(
-            {
-              event: "plugin-load-start",
-              pluginId: row.id,
-              sequence,
-              pluginCount: rows.length,
-              startedAtUnixMs: pluginStartedAtUnixMs,
-              elapsedMs: Math.round(pluginStartedAt - passStartedAt),
-            },
-            "Plugin load attempt started",
-          );
-          try {
-            await withLifecycleLock(row.id, () => loadOne(row));
-          } finally {
+        const workers = Array.from({ length: concurrency }, async () => {
+          while (true) {
+            const index = nextIndex++;
+            const row = pendingRows[index];
+            if (row === undefined) return;
+            if (loaded.has(row.id)) continue;
+            const pluginStartedAt = performance.now();
+            const pluginStartedAtUnixMs = Date.now();
+            const sequence = ++attemptedCount;
             deps.logger.info(
               {
-                event: "plugin-load-finished",
+                event: "plugin-load-start",
                 pluginId: row.id,
+                sourceKind: row.sourceKind,
                 sequence,
                 pluginCount: rows.length,
                 startedAtUnixMs: pluginStartedAtUnixMs,
                 elapsedMs: Math.round(pluginStartedAt - passStartedAt),
-                durationMs: Math.round(performance.now() - pluginStartedAt),
-                status: getStatus(row).status,
               },
-              "Plugin load attempt finished",
+              "Plugin load attempt started",
             );
+            const stallTimer = setTimeout(() => {
+              deps.logger.warn(
+                {
+                  event: "plugin-load-slow-inflight",
+                  pluginId: row.id,
+                  sourceKind: row.sourceKind,
+                  sequence,
+                  elapsedMs: Math.round(performance.now() - pluginStartedAt),
+                },
+                "Plugin load is still in progress; other plugins continue loading",
+              );
+            }, PLUGIN_LOAD_STALL_WARN_MS);
+            stallTimer.unref?.();
+            try {
+              await withLifecycleLock(row.id, () => loadOne(row));
+            } finally {
+              clearTimeout(stallTimer);
+              const durationMs = Math.round(
+                performance.now() - pluginStartedAt,
+              );
+              if (durationMs > slowestDurationMs) {
+                slowestDurationMs = durationMs;
+                slowestPluginId = row.id;
+              }
+              const logPayload = {
+                event: "plugin-load-finished",
+                pluginId: row.id,
+                sourceKind: row.sourceKind,
+                sequence,
+                pluginCount: rows.length,
+                startedAtUnixMs: pluginStartedAtUnixMs,
+                elapsedMs: Math.round(pluginStartedAt - passStartedAt),
+                durationMs,
+                status: getStatus(row).status,
+              };
+              if (durationMs >= PLUGIN_LOAD_SLOW_WARN_MS) {
+                deps.logger.warn(logPayload, "Plugin load finished slowly");
+              } else {
+                deps.logger.info(logPayload, "Plugin load attempt finished");
+              }
+            }
           }
-        }
+        });
+        await Promise.all(workers);
       });
     } finally {
       deps.logger.info(
@@ -2587,6 +2643,9 @@ export function createPluginRuntime(context: PluginRuntimeContext) {
           pluginCount: rows.length,
           attemptedCount,
           alreadyLoadedCount,
+          concurrency,
+          slowestPluginId,
+          slowestDurationMs,
           startedAtUnixMs: passStartedAtUnixMs,
           durationMs: Math.round(performance.now() - passStartedAt),
         },
