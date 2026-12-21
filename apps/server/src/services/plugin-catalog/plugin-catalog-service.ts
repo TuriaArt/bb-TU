@@ -9,10 +9,11 @@ import {
   deletePluginMarketplace,
   getPluginMarketplace,
   getPluginMarketplaceIcon,
+  getPluginMarketplaceMetadata,
   listInstalledPlugins,
   listInstalledPluginsFromMarketplace,
   listPluginMarketplaceIconMetadata,
-  listPluginMarketplaces,
+  listPluginMarketplaceMetadata,
   recordPluginMarketplaceRefreshFailure,
   replacePluginMarketplaceIcons,
   setInstalledPluginDirectProvenance,
@@ -21,6 +22,7 @@ import {
   type DbConnection,
   type InstalledPluginRow,
   type PluginMarketplaceIconRow,
+  type PluginMarketplaceMetadataRow,
   type PluginMarketplaceRow,
 } from "@bb/db";
 import {
@@ -89,6 +91,7 @@ import {
   isBundledMarketplaceEntry,
   marketplaceCategories,
   marketplaceCollections,
+  marketplaceMetadataSignature,
   marketplaceRowIconBase,
   parseMarketplaceManifestJson,
   parseStoredMarketplaceManifest,
@@ -170,7 +173,7 @@ export interface PluginCatalogService {
 }
 
 type ResolvedCatalogEntry = {
-  row: PluginMarketplaceRow;
+  row: PluginMarketplaceMetadataRow;
   entry: MarketplaceEntry;
 };
 
@@ -204,6 +207,10 @@ export function createPluginCatalogService(deps: {
     deps.marketplaceUrl,
   );
   const fetchMarketplace = deps.fetch ?? publicMarketplaceFetch;
+  const marketplaceCatalogCache = new Map<
+    string,
+    { signature: string; catalog: MarketplaceManifest | null }
+  >();
   const stagingDir = join(deps.dataDir, "marketplaces", "staging");
   let stagingReady: Promise<void> | null = null;
 
@@ -312,29 +319,56 @@ export function createPluginCatalogService(deps: {
     return row;
   }
 
-  function catalogOf(row: PluginMarketplaceRow): MarketplaceManifest | null {
-    try {
-      return parseStoredMarketplaceManifest(row, deps.warn);
-    } catch (error) {
-      deps.warn?.(marketplaceErrorMessage(error));
-      return null;
-    }
+  function requireMetadataRow(name: string): PluginMarketplaceMetadataRow {
+    const row = getPluginMarketplaceMetadata(deps.db, name);
+    if (row === undefined) throw new Error(`unknown marketplace "${name}"`);
+    return row;
   }
 
-  function orderedMarketplaces(): PluginMarketplaceRow[] {
-    return listPluginMarketplaces(deps.db).sort((left, right) => {
+  function catalogOf(
+    meta: PluginMarketplaceMetadataRow,
+  ): MarketplaceManifest | null {
+    const signature = marketplaceMetadataSignature(meta);
+    const cached = marketplaceCatalogCache.get(meta.name);
+    if (cached?.signature === signature) {
+      return cached.catalog;
+    }
+    const row = getPluginMarketplace(deps.db, meta.name);
+    if (row === undefined) {
+      marketplaceCatalogCache.delete(meta.name);
+      return null;
+    }
+    let catalog: MarketplaceManifest | null = null;
+    try {
+      catalog = parseStoredMarketplaceManifest(row, deps.warn);
+    } catch (error) {
+      deps.warn?.(marketplaceErrorMessage(error));
+    }
+    marketplaceCatalogCache.set(meta.name, { signature, catalog });
+    return catalog;
+  }
+
+  function orderedMarketplaces(): PluginMarketplaceMetadataRow[] {
+    const rows = listPluginMarketplaceMetadata(deps.db).sort((left, right) => {
       const rankDifference =
         marketplaceRank(left.name) - marketplaceRank(right.name);
       return rankDifference || left.name.localeCompare(right.name);
     });
+    const presentNames = new Set(rows.map((row) => row.name));
+    for (const name of marketplaceCatalogCache.keys()) {
+      if (!presentNames.has(name)) {
+        marketplaceCatalogCache.delete(name);
+      }
+    }
+    return rows;
   }
 
-  function enabledMarketplaces(): PluginMarketplaceRow[] {
+  function enabledMarketplaces(): PluginMarketplaceMetadataRow[] {
     return orderedMarketplaces().filter((row) => row.enabled);
   }
 
-  function requireEnabledRow(name: string): PluginMarketplaceRow {
-    const row = requireRow(name);
+  function requireEnabledRow(name: string): PluginMarketplaceMetadataRow {
+    const row = requireMetadataRow(name);
     if (!row.enabled) {
       throw new Error(
         `marketplace "${name}" is disabled; enable it with \`bb marketplace enable ${name}\``,
@@ -343,7 +377,9 @@ export function createPluginCatalogService(deps: {
     return row;
   }
 
-  function marketplaceView(row: PluginMarketplaceRow): PluginMarketplace {
+  function marketplaceView(
+    row: PluginMarketplaceMetadataRow,
+  ): PluginMarketplace {
     const catalog = catalogOf(row);
     return {
       name: row.name,
@@ -487,7 +523,7 @@ export function createPluginCatalogService(deps: {
 
   async function catalogSearchResult(args: {
     entry: MarketplaceEntry;
-    row: PluginMarketplaceRow;
+    row: PluginMarketplaceMetadataRow;
     catalog: MarketplaceManifest;
     installedPlugin: InstalledPluginRow | undefined;
     installedEntryIds: ReadonlySet<string>;
@@ -778,7 +814,7 @@ export function createPluginCatalogService(deps: {
           name,
           ok: false,
           error: `marketplace "${name}" is disabled`,
-          marketplace: marketplaceView(row),
+          marketplace: marketplaceView(requireMetadataRow(name)),
         };
       }
       try {
@@ -787,7 +823,7 @@ export function createPluginCatalogService(deps: {
           name,
           ok: true,
           error: null,
-          marketplace: marketplaceView(requireRow(name)),
+          marketplace: marketplaceView(requireMetadataRow(name)),
         };
       } catch (error) {
         const message = marketplaceErrorMessage(error);
@@ -801,7 +837,7 @@ export function createPluginCatalogService(deps: {
           name,
           ok: false,
           error: message,
-          marketplace: marketplaceView(requireRow(name)),
+          marketplace: marketplaceView(requireMetadataRow(name)),
         };
       }
     });
@@ -892,8 +928,10 @@ export function createPluginCatalogService(deps: {
         `unknown marketplace entry "${entryId}@${selector.marketplace}"`,
       );
     }
-    const matches: { row: PluginMarketplaceRow; entry: MarketplaceEntry }[] =
-      [];
+    const matches: {
+      row: PluginMarketplaceMetadataRow;
+      entry: MarketplaceEntry;
+    }[] = [];
     for (const row of enabledMarketplaces()) {
       const entry = catalogOf(row)?.plugins.find((candidate) =>
         entryMatchesSelector(candidate, entryId),
@@ -1004,7 +1042,7 @@ export function createPluginCatalogService(deps: {
     | { kind: "npm"; version: string; integrity: string | undefined };
 
   async function installMarketplaceEntry(
-    row: PluginMarketplaceRow,
+    row: PluginMarketplaceMetadataRow,
     entry: MarketplaceEntry,
     binding: ConfirmedEntryBinding,
   ): Promise<InstalledPlugin> {
@@ -1095,7 +1133,7 @@ export function createPluginCatalogService(deps: {
         };
       }
       if (marketplace !== BUNDLED_MARKETPLACE_NAME) return undefined;
-      const catalog = catalogOf(requireRow(BUNDLED_MARKETPLACE_NAME));
+      const catalog = catalogOf(requireMetadataRow(BUNDLED_MARKETPLACE_NAME));
       const entry = catalog?.plugins.find((candidate) =>
         entryMatchesSelector(candidate, entryId),
       );
@@ -1152,7 +1190,7 @@ export function createPluginCatalogService(deps: {
               `marketplace name "${name}" is reserved for a marketplace that ships with bb`,
             );
           }
-          if (getPluginMarketplace(deps.db, name) !== undefined) {
+          if (getPluginMarketplaceMetadata(deps.db, name) !== undefined) {
             throw new Error(`marketplace "${name}" is already added`);
           }
           const icons = await fetchMarketplaceIcons({
@@ -1193,7 +1231,7 @@ export function createPluginCatalogService(deps: {
             await storeScreenshots(name, materialized.commit, screenshots);
           }
           deps.notifyCatalogChanged?.();
-          return marketplaceView(requireRow(name));
+          return marketplaceView(requireMetadataRow(name));
         } finally {
           await materialized.dispose();
         }
@@ -1254,7 +1292,7 @@ export function createPluginCatalogService(deps: {
           }
         });
       }
-      return marketplaceView(requireRow(name));
+      return marketplaceView(requireMetadataRow(name));
     },
 
     async search(rawQuery) {
@@ -1266,7 +1304,7 @@ export function createPluginCatalogService(deps: {
           index,
         ]),
       );
-      const curatedRow = getPluginMarketplace(
+      const curatedRow = getPluginMarketplaceMetadata(
         deps.db,
         CURATED_PLUGIN_MARKETPLACE_NAME,
       );

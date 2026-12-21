@@ -4,7 +4,9 @@ import { join } from "node:path";
 import {
   deleteInstalledPlugin,
   getPluginMarketplace,
+  getPluginMarketplaceMetadata,
   listPluginMarketplaceIcons,
+  listPluginMarketplaceMetadata,
   upsertPluginMarketplace,
   upsertInstalledPlugin,
   type DbConnection,
@@ -1593,5 +1595,67 @@ describe("plugin catalog service", () => {
       setServerMoveFrozen(db, false);
       vi.useRealTimers();
     }
+  });
+
+  it("reads marketplace metadata without selecting manifest_json on cache hits and refreshes on change", () => {
+    const catalog = service();
+
+    const meta = getPluginMarketplaceMetadata(
+      db,
+      CURATED_PLUGIN_MARKETPLACE_NAME,
+    );
+    expect(meta).toBeDefined();
+    expect("manifestJson" in (meta ?? {})).toBe(false);
+    expect(meta?.manifestLength).toBe(
+      getPluginMarketplace(db, CURATED_PLUGIN_MARKETPLACE_NAME)?.manifestJson
+        .length,
+    );
+    expect(listPluginMarketplaceMetadata(db).length).toBeGreaterThanOrEqual(1);
+
+    // Warm the parsed catalog cache.
+    const initialCount = catalog.status().pluginCount;
+    expect(initialCount).toBeGreaterThanOrEqual(0);
+
+    const prepareSpy = vi.spyOn(db.$client, "prepare");
+    try {
+      expect(catalog.status().pluginCount).toBe(initialCount);
+      catalog.listMarketplaces();
+      const selectedManifestQueries = prepareSpy.mock.calls.filter(
+        ([sql]) =>
+          typeof sql === "string" &&
+          /from\s+"plugin_marketplaces"/i.test(sql) &&
+          /"manifest_json"\s*,|select\s+\*/i.test(sql) &&
+          !/length\("manifest_json"\)/i.test(sql),
+      );
+      expect(selectedManifestQueries).toEqual([]);
+    } finally {
+      prepareSpy.mockRestore();
+    }
+
+    const updatedManifest = JSON.stringify({
+      ...BUNDLED_CURATED_MARKETPLACE,
+      displayName: "Updated Curated Name",
+    });
+    const existing = getPluginMarketplace(db, CURATED_PLUGIN_MARKETPLACE_NAME)!;
+    upsertPluginMarketplace(db, {
+      name: existing.name,
+      sourceKind: existing.sourceKind,
+      manifestUrl: existing.manifestUrl,
+      sourceGitRef: existing.sourceGitRef,
+      sourceGitSubdirectory: existing.sourceGitSubdirectory,
+      sourceGitCommit: existing.sourceGitCommit,
+      manifestJson: updatedManifest,
+      statsJson: existing.statsJson,
+      etag: "etag-updated",
+      lastModified: existing.lastModified,
+      lastSuccessfulRefreshAt: existing.lastSuccessfulRefreshAt,
+      lastAttemptedRefreshAt: existing.lastAttemptedRefreshAt,
+      lastError: existing.lastError,
+    });
+
+    const refreshedMarketplace = catalog
+      .listMarketplaces()
+      .find((entry) => entry.name === CURATED_PLUGIN_MARKETPLACE_NAME);
+    expect(refreshedMarketplace?.displayName).toBe("Updated Curated Name");
   });
 });

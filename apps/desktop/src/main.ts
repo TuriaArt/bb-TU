@@ -15,7 +15,7 @@ import { createDesktopLogger } from "./desktop-logger.js";
 import { createDesktopQuitController } from "./desktop-quit.js";
 import { attachServerUpdateControl } from "./server-update-control.js";
 import { registerServerChoiceIpc } from "./server-choice-ipc.js";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   accessSync,
@@ -235,6 +235,7 @@ import {
   createDesktopUpdateFeedUrl,
   DESKTOP_RELEASE_CHANNEL,
   DESKTOP_RELEASE_INFO,
+  isMacCodesignOutputSigned,
   resolveDesktopUpdateSupport,
 } from "./desktop-update-provider.js";
 import type { DesktopUpdateService } from "./desktop-update-scheduler.js";
@@ -480,6 +481,14 @@ let currentAppKeybindings: AppKeybindings = STARTUP_RELOAD_KEYBINDINGS;
 let currentApplicationMenuAccelerators = DEFAULT_APPLICATION_MENU_ACCELERATORS;
 let desktopUpdateService: DesktopUpdateService | null = null;
 let desktopAutoUpdateService: DesktopAutoUpdateService | null = null;
+let desktopAutoUpdateUnsubscribe: (() => void) | null = null;
+const desktopUpdateControlListeners = new Set<() => void>();
+
+function notifyDesktopUpdateControl(): void {
+  for (const listener of desktopUpdateControlListeners) {
+    listener();
+  }
+}
 let currentRuntime: DesktopRuntime | null = null;
 let currentWindowUrl: string | null = null;
 let logViewerLineBuffer: LogLineBuffer | null = null;
@@ -545,42 +554,54 @@ function resolveDesktopWindowUrl(args: ResolveDesktopWindowUrlArgs): string {
 }
 
 let cachedMacAppCodeSigned: boolean | null = null;
+let macAppCodeSignCheckPromise: Promise<boolean> | null = null;
+
+function resolveMacAppBundlePath(exePath: string): string {
+  const appBundleMarker = ".app/";
+  const markerIndex = exePath.indexOf(appBundleMarker);
+  return markerIndex === -1
+    ? exePath
+    : exePath.slice(0, markerIndex + appBundleMarker.length - 1);
+}
 
 function isMacAppCodeSigned(): boolean {
   if (process.platform !== "darwin" || !app.isPackaged) {
     return true;
   }
+  // Safe default while async codesign verification is still running.
+  return cachedMacAppCodeSigned ?? false;
+}
+
+function checkMacAppCodeSigned(): Promise<boolean> {
+  if (process.platform !== "darwin" || !app.isPackaged) {
+    return Promise.resolve(true);
+  }
   if (cachedMacAppCodeSigned !== null) {
-    return cachedMacAppCodeSigned;
+    return Promise.resolve(cachedMacAppCodeSigned);
+  }
+  if (macAppCodeSignCheckPromise !== null) {
+    return macAppCodeSignCheckPromise;
   }
   // Squirrel.Mac rejects unsigned or ad-hoc signed builds after downloading
   // the full archive ("Could not get code signature for running application").
-  try {
-    const exePath = app.getPath("exe");
-    const appBundleMarker = ".app/";
-    const markerIndex = exePath.indexOf(appBundleMarker);
-    const bundlePath =
-      markerIndex === -1
-        ? exePath
-        : exePath.slice(0, markerIndex + appBundleMarker.length - 1);
-    const result = spawnSync(
+  const bundlePath = resolveMacAppBundlePath(app.getPath("exe"));
+  macAppCodeSignCheckPromise = new Promise<boolean>((resolveCheck) => {
+    execFile(
       "codesign",
       ["-dv", "--verbose=1", bundlePath],
       {
         encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
         timeout: 3_000,
       },
+      (error, stdout, stderr) => {
+        const output = `${stdout ?? ""}\n${stderr ?? ""}`;
+        cachedMacAppCodeSigned =
+          error === null && isMacCodesignOutputSigned(output);
+        resolveCheck(cachedMacAppCodeSigned);
+      },
     );
-    const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-    cachedMacAppCodeSigned =
-      result.status === 0 &&
-      !output.includes("Signature=adhoc") &&
-      /^TeamIdentifier=(?!not set$).+/m.test(output);
-  } catch {
-    cachedMacAppCodeSigned = false;
-  }
-  return cachedMacAppCodeSigned;
+  });
+  return macAppCodeSignCheckPromise;
 }
 
 function canReplaceAppImage(appImagePath: string): boolean {
@@ -3146,24 +3167,32 @@ async function spawnOwnedRuntime(
   if (updater !== null) {
     attachServerUpdateControl({
       child: bbProcess.childProcess,
-      getInfo: () => ({
-        ...updater.getInfo(),
-        downloadState: updater.getInfo().downloadState ?? "idle",
-        supported:
-          shouldEnableDesktopAutoUpdate({
-            env: process.env,
-            isPackaged: app.isPackaged,
-          }) &&
-          resolveDesktopUpdateSupport({
-            canReplaceAppImage,
-            env: process.env,
-            isMacAppCodeSigned,
-            platform: resolveBbDesktopPlatform(process.platform),
-          }).autoUpdate,
-      }),
+      getInfo: () => {
+        const info = desktopAutoUpdateService?.getInfo() ?? updater.getInfo();
+        return {
+          ...info,
+          downloadState: info.downloadState ?? "idle",
+          supported:
+            shouldEnableDesktopAutoUpdate({
+              env: process.env,
+              isPackaged: app.isPackaged,
+            }) &&
+            resolveDesktopUpdateSupport({
+              canReplaceAppImage,
+              env: process.env,
+              isMacAppCodeSigned,
+              platform: resolveBbDesktopPlatform(process.platform),
+            }).autoUpdate,
+        };
+      },
       check: checkDesktopUpdates,
       install: installDesktopUpdate,
-      subscribe: (listener) => updater.subscribe(listener),
+      subscribe: (listener) => {
+        desktopUpdateControlListeners.add(listener);
+        return () => {
+          desktopUpdateControlListeners.delete(listener);
+        };
+      },
     });
   }
   const runtime: DesktopRuntime = {
@@ -3898,36 +3927,46 @@ async function runDesktopApp(): Promise<void> {
     logger: desktopLogger,
     platform: desktopPlatform,
   });
-  desktopAutoUpdateService = createDesktopAutoUpdateService({
-    currentVersion: desktopVersion,
-    enabled:
-      desktopUpdateSupport.autoUpdate &&
+  const createConfiguredDesktopAutoUpdateService = (
+    enabled: boolean,
+  ): DesktopAutoUpdateService => {
+    const service = createDesktopAutoUpdateService({
+      currentVersion: desktopVersion,
+      enabled,
+      forceDevUpdateConfig:
+        !app.isPackaged && process.env.BB_DESKTOP_AUTO_UPDATE === "1",
+      logger: desktopLogger,
+      platform: desktopPlatform,
+      updater: createElectronAutoUpdaterAdapter(
+        autoUpdater,
+        nativeAutoUpdater,
+        process.platform === "linux" && process.env.APPIMAGE
+          ? {
+              path: process.env.APPIMAGE,
+              relaunch: (execPath) => {
+                appImageRelaunchPath = execPath;
+              },
+            }
+          : null,
+      ),
+    });
+    desktopAutoUpdateUnsubscribe?.();
+    desktopAutoUpdateUnsubscribe = service.subscribe(() => {
+      sendDesktopInfoChanged();
+      notifyDesktopUpdateControl();
+    });
+    return service;
+  };
+  desktopAutoUpdateService = createConfiguredDesktopAutoUpdateService(
+    desktopUpdateSupport.autoUpdate &&
       shouldEnableDesktopAutoUpdate({
         env: process.env,
         isPackaged: app.isPackaged,
       }),
-    forceDevUpdateConfig:
-      !app.isPackaged && process.env.BB_DESKTOP_AUTO_UPDATE === "1",
-    logger: desktopLogger,
-    platform: desktopPlatform,
-    updater: createElectronAutoUpdaterAdapter(
-      autoUpdater,
-      nativeAutoUpdater,
-      process.platform === "linux" && process.env.APPIMAGE
-        ? {
-            path: process.env.APPIMAGE,
-            relaunch: (execPath) => {
-              appImageRelaunchPath = execPath;
-            },
-          }
-        : null,
-    ),
-  });
+  );
   desktopUpdateService.subscribe(() => {
     sendDesktopInfoChanged();
-  });
-  desktopAutoUpdateService.subscribe(() => {
-    sendDesktopInfoChanged();
+    notifyDesktopUpdateControl();
   });
   registerDesktopUpdateIpc();
   desktopFindViewManager = createDesktopFindViewManager({
@@ -4106,9 +4145,13 @@ async function runDesktopApp(): Promise<void> {
   if (desktopUpdateSupport.versionCheck) {
     desktopUpdateService.start();
   }
+  const pendingMacCodeSignCheck =
+    process.platform === "darwin" &&
+    app.isPackaged &&
+    cachedMacAppCodeSigned === null;
   if (desktopUpdateSupport.autoUpdate) {
     desktopAutoUpdateService.start();
-  } else {
+  } else if (!pendingMacCodeSignCheck) {
     desktopLogger.info(
       process.platform === "darwin"
         ? "Desktop auto-install is disabled: this macOS build is not Developer ID signed. Version checks still report new releases."
@@ -4173,6 +4216,35 @@ async function runDesktopApp(): Promise<void> {
   desktopLogger.info(
     `Desktop startup phase windowsRestoredMs=${Math.round(performance.now() - desktopBootStartedAt)}.`,
   );
+  if (pendingMacCodeSignCheck) {
+    void checkMacAppCodeSigned().then((signed) => {
+      if (quitting) return;
+      const resolvedSupport = resolveDesktopUpdateSupport({
+        canReplaceAppImage,
+        env: process.env,
+        isMacAppCodeSigned: () => signed,
+        platform: desktopPlatform,
+      });
+      if (resolvedSupport.autoUpdate) {
+        const autoUpdateEnabled = shouldEnableDesktopAutoUpdate({
+          env: process.env,
+          isPackaged: app.isPackaged,
+        });
+        desktopAutoUpdateUnsubscribe?.();
+        desktopAutoUpdateUnsubscribe = null;
+        desktopAutoUpdateService?.stop();
+        desktopAutoUpdateService =
+          createConfiguredDesktopAutoUpdateService(autoUpdateEnabled);
+        desktopAutoUpdateService.start();
+      } else {
+        desktopLogger.info(
+          "Desktop auto-install is disabled: this macOS build is not Developer ID signed. Version checks still report new releases.",
+        );
+      }
+      sendDesktopInfoChanged();
+      notifyDesktopUpdateControl();
+    });
+  }
   await activateLocalServerMoveIfLocked();
   if (
     serverTargetStore.getTarget().kind === "builtin" &&

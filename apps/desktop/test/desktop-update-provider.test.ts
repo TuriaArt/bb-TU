@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createDesktopUpdateFeedUrl,
+  isMacCodesignOutputSigned,
   resolveDesktopUpdateSupport,
 } from "../src/desktop-update-provider.js";
 
@@ -97,5 +98,34 @@ describe("desktop update support", () => {
       }),
     ).toEqual({ autoUpdate: false, versionCheck: true });
     expect(checked).toEqual([APP_IMAGE_PATH]);
+  });
+});
+
+describe("isMacCodesignOutputSigned", () => {
+  it("accepts Developer ID signed bundles and rejects ad-hoc or unset team IDs", () => {
+    expect(
+      isMacCodesignOutputSigned(
+        [
+          "Identifier=dev.bb.desktop",
+          "Format=app bundle with Mach-O universal (x86_64 arm64)",
+          "TeamIdentifier=ABCD1234EF",
+        ].join("\n"),
+      ),
+    ).toBe(true);
+    expect(
+      isMacCodesignOutputSigned(
+        [
+          "Identifier=dev.bb.desktop",
+          "Signature=adhoc",
+          "TeamIdentifier=ABCD1234EF",
+        ].join("\n"),
+      ),
+    ).toBe(false);
+    expect(
+      isMacCodesignOutputSigned(
+        ["Identifier=dev.bb.desktop", "TeamIdentifier=not set"].join("\n"),
+      ),
+    ).toBe(false);
+    expect(isMacCodesignOutputSigned("Identifier=dev.bb.desktop")).toBe(false);
   });
 });

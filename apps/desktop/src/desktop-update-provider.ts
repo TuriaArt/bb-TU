@@ -80,6 +80,13 @@ interface DesktopUpdateSupport {
   versionCheck: boolean;
 }
 
+export function isMacCodesignOutputSigned(output: string): boolean {
+  return (
+    !output.includes("Signature=adhoc") &&
+    /^TeamIdentifier=(?!not set$).+/m.test(output)
+  );
+}
+
 interface ResolveDesktopUpdateSupportArgs {
   canReplaceAppImage: (appImagePath: string) => boolean;
   env: NodeJS.ProcessEnv;

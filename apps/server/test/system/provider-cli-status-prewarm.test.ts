@@ -4,6 +4,7 @@ import type {
 } from "@bb/host-daemon-contract";
 import { createDeferredPromise } from "@bb/test-helpers";
 import { describe, expect, it, vi } from "vitest";
+import { installHostConnectPrewarm } from "../../src/services/hosts/host-connect-prewarm.js";
 import { installProviderCliStatusPrewarm } from "../../src/services/system/provider-cli-status-prewarm.js";
 import { PROVIDER_INSTALLATION_STATUS_FRESH_MS } from "../../src/services/system/provider-installations.js";
 import {
@@ -157,5 +158,71 @@ describe("provider CLI status prewarm", () => {
         dateNow.mockRestore();
       }
     });
+  });
+
+  it("applies initialDelayMs independently per host instead of once globally", async () => {
+    vi.useFakeTimers();
+    try {
+      await withTestHarness(async (harness) => {
+        const hostA = seedHostSession(harness.deps, { id: "prewarm-host-a" });
+        const hostB = seedHostSession(harness.deps, { id: "prewarm-host-b" });
+        vi.spyOn(harness.deps.hub, "listConnectedHostIds").mockReturnValue([
+          hostA.host.id,
+        ]);
+        vi.spyOn(
+          harness.deps.hub,
+          "getDaemonSessionIdForHost",
+        ).mockImplementation((hostId) => {
+          if (hostId === hostA.host.id) return hostA.session.id;
+          if (hostId === hostB.host.id) return hostB.session.id;
+          return null;
+        });
+
+        const runs: Array<{ hostId: string; at: number }> = [];
+        const prewarm = installHostConnectPrewarm(harness.deps, {
+          failureMessage: "test prewarm failed",
+          initialDelayMs: 500,
+          async runPass({ hostId }) {
+            runs.push({ hostId, at: Date.now() });
+          },
+        });
+        try {
+          await vi.advanceTimersByTimeAsync(200);
+          expect(runs).toEqual([]);
+
+          harness.hub.notifyHost(hostB.host.id, ["host-connected"]);
+          await vi.advanceTimersByTimeAsync(299);
+          expect(runs).toEqual([]);
+
+          await vi.advanceTimersByTimeAsync(1);
+          await Promise.resolve();
+          expect(runs.map((run) => run.hostId)).toEqual([hostA.host.id]);
+
+          await vi.advanceTimersByTimeAsync(199);
+          expect(runs.map((run) => run.hostId)).toEqual([hostA.host.id]);
+
+          await vi.advanceTimersByTimeAsync(1);
+          await Promise.resolve();
+          expect(runs.map((run) => run.hostId)).toEqual([
+            hostA.host.id,
+            hostB.host.id,
+          ]);
+
+          // Subsequent connects for an already-delayed host run immediately.
+          harness.hub.notifyHost(hostA.host.id, ["host-connected"]);
+          await vi.advanceTimersByTimeAsync(0);
+          await Promise.resolve();
+          expect(runs.map((run) => run.hostId)).toEqual([
+            hostA.host.id,
+            hostB.host.id,
+            hostA.host.id,
+          ]);
+        } finally {
+          prewarm.stop();
+        }
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
