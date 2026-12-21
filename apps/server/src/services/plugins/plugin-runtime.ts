@@ -2528,12 +2528,71 @@ export function createPluginRuntime(context: PluginRuntimeContext) {
     const rows = listInstalledPlugins(deps.db).sort((a, b) =>
       a.id.localeCompare(b.id),
     );
-    await withServerBridgesHeld(async () => {
-      for (const row of rows) {
-        if (loaded.has(row.id)) continue;
-        await withLifecycleLock(row.id, () => loadOne(row));
-      }
-    });
+    const passStartedAt = performance.now();
+    const passStartedAtUnixMs = Date.now();
+    let attemptedCount = 0;
+    let alreadyLoadedCount = 0;
+    deps.logger.info(
+      {
+        event: "plugin-load-pass-start",
+        pluginCount: rows.length,
+        startedAtUnixMs: passStartedAtUnixMs,
+      },
+      "Plugin load pass started",
+    );
+    try {
+      await withServerBridgesHeld(async () => {
+        for (const row of rows) {
+          if (loaded.has(row.id)) {
+            alreadyLoadedCount += 1;
+            continue;
+          }
+          const pluginStartedAt = performance.now();
+          const pluginStartedAtUnixMs = Date.now();
+          const sequence = ++attemptedCount;
+          deps.logger.info(
+            {
+              event: "plugin-load-start",
+              pluginId: row.id,
+              sequence,
+              pluginCount: rows.length,
+              startedAtUnixMs: pluginStartedAtUnixMs,
+              elapsedMs: Math.round(pluginStartedAt - passStartedAt),
+            },
+            "Plugin load attempt started",
+          );
+          try {
+            await withLifecycleLock(row.id, () => loadOne(row));
+          } finally {
+            deps.logger.info(
+              {
+                event: "plugin-load-finished",
+                pluginId: row.id,
+                sequence,
+                pluginCount: rows.length,
+                startedAtUnixMs: pluginStartedAtUnixMs,
+                elapsedMs: Math.round(pluginStartedAt - passStartedAt),
+                durationMs: Math.round(performance.now() - pluginStartedAt),
+                status: getStatus(row).status,
+              },
+              "Plugin load attempt finished",
+            );
+          }
+        }
+      });
+    } finally {
+      deps.logger.info(
+        {
+          event: "plugin-load-pass-finished",
+          pluginCount: rows.length,
+          attemptedCount,
+          alreadyLoadedCount,
+          startedAtUnixMs: passStartedAtUnixMs,
+          durationMs: Math.round(performance.now() - passStartedAt),
+        },
+        "Plugin load pass finished",
+      );
+    }
   }
 
   async function withServerBridgesHeld<T>(pass: () => Promise<T>): Promise<T> {
