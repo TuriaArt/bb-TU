@@ -1195,6 +1195,87 @@ describe("plugin service", () => {
     }
   });
 
+  it("prevents concurrent plugins from double-registering the same tool name and keeps canonical order", async () => {
+    const globals = globalThis as Record<string, unknown>;
+    let releaseAlpha!: () => void;
+    globals.__collisionAlphaGate = new Promise<void>((resolve) => {
+      releaseAlpha = resolve;
+    });
+
+    const db = createMigratedConnection();
+    const localWorkDir = await mkdtemp(
+      join(tmpdir(), "bb-plugin-collision-load-test-"),
+    );
+    const fixture = { db, workDir: localWorkDir };
+    let localService = createTelemetryTrackedService([], fixture);
+
+    try {
+      const alphaRoot = await writePlugin(localWorkDir, {
+        name: "bb-plugin-alpha-collide",
+        serverSource: `
+          export default async function plugin(bb: any) {
+            bb.agents.registerTool({
+              name: "shared_tool",
+              description: "shared tool",
+              parameters: { type: "object", properties: {} },
+              execute: () => "ok",
+            });
+            bb.experimental_hooks.on("thread.delete_finalize", () => ({ action: "proceed" }));
+            await (globalThis as any).__collisionAlphaGate;
+          }
+        `,
+      });
+      const betaRoot = await writePlugin(localWorkDir, {
+        name: "bb-plugin-beta-collide",
+        serverSource: `
+          export default async function plugin(bb: any) {
+            bb.agents.registerTool({
+              name: "shared_tool",
+              description: "shared tool",
+              parameters: { type: "object", properties: {} },
+              execute: () => "ok",
+            });
+            bb.experimental_hooks.on("thread.delete_finalize", () => ({ action: "proceed" }));
+            (globalThis as any).__releaseCollisionAlpha?.();
+          }
+        `,
+      });
+      const savedGate = globals.__collisionAlphaGate;
+      globals.__collisionAlphaGate = Promise.resolve();
+      await localService.installPath(betaRoot);
+      await localService.installPath(alphaRoot);
+      await localService.stop();
+
+      globals.__collisionAlphaGate = savedGate;
+      globals.__releaseCollisionAlpha = () => {
+        setTimeout(() => releaseAlpha(), 50);
+      };
+      localService = createTelemetryTrackedService([], fixture);
+      await localService.start();
+
+      const alpha = localService.list().find((p) => p.id === "alpha-collide");
+      const beta = localService.list().find((p) => p.id === "beta-collide");
+      expect(alpha?.status).toBe("running");
+      expect(beta?.status).toBe("running");
+      const problemPlugin = [alpha, beta].find((p) =>
+        p?.statusDetail?.includes('tool "shared_tool" is already registered'),
+      );
+      expect(problemPlugin).toBeDefined();
+      const hookIds = localService.hooks
+        .listHooks("thread.delete_finalize")
+        .map((entry) => entry.pluginId)
+        .filter((id) => id.endsWith("-collide"));
+      expect(hookIds).toEqual(["alpha-collide", "beta-collide"]);
+    } finally {
+      releaseAlpha();
+      await localService.stop();
+      delete globals.__collisionAlphaGate;
+      delete globals.__releaseCollisionAlpha;
+      await rm(localWorkDir, { recursive: true, force: true });
+      db.$client.close();
+    }
+  });
+
   it("holds every plugin a hold names at start without running its factory or starting its services", async () => {
     const globals = globalThis as Record<string, unknown>;
     const db = createMigratedConnection();

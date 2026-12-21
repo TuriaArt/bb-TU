@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DbConnection, DbQueryConnection } from "../connection.js";
 import { pluginMarketplaceIcons, pluginMarketplaces } from "../schema.js";
 
@@ -23,6 +23,13 @@ export interface PluginMarketplaceRow {
   updatedAt: number;
 }
 
+export type PluginMarketplaceMetadataRow = Omit<
+  PluginMarketplaceRow,
+  "manifestJson"
+> & {
+  manifestLength: number;
+};
+
 export type UpsertPluginMarketplaceInput = Omit<
   PluginMarketplaceRow,
   "enabled" | "createdAt" | "updatedAt"
@@ -44,6 +51,25 @@ export type UpsertPluginMarketplaceIconInput = Omit<
   "updatedAt"
 >;
 
+const pluginMarketplaceMetadataColumns = {
+  name: pluginMarketplaces.name,
+  sourceKind: pluginMarketplaces.sourceKind,
+  manifestUrl: pluginMarketplaces.manifestUrl,
+  sourceGitRef: pluginMarketplaces.sourceGitRef,
+  sourceGitSubdirectory: pluginMarketplaces.sourceGitSubdirectory,
+  sourceGitCommit: pluginMarketplaces.sourceGitCommit,
+  statsJson: pluginMarketplaces.statsJson,
+  etag: pluginMarketplaces.etag,
+  lastModified: pluginMarketplaces.lastModified,
+  lastSuccessfulRefreshAt: pluginMarketplaces.lastSuccessfulRefreshAt,
+  lastAttemptedRefreshAt: pluginMarketplaces.lastAttemptedRefreshAt,
+  lastError: pluginMarketplaces.lastError,
+  enabled: pluginMarketplaces.enabled,
+  createdAt: pluginMarketplaces.createdAt,
+  updatedAt: pluginMarketplaces.updatedAt,
+  manifestLength: sql<number>`length(${pluginMarketplaces.manifestJson})`,
+};
+
 export function getPluginMarketplace(
   db: DbQueryConnection,
   name: string,
@@ -55,11 +81,32 @@ export function getPluginMarketplace(
     .get();
 }
 
+export function getPluginMarketplaceMetadata(
+  db: DbQueryConnection,
+  name: string,
+): PluginMarketplaceMetadataRow | undefined {
+  return db
+    .select(pluginMarketplaceMetadataColumns)
+    .from(pluginMarketplaces)
+    .where(eq(pluginMarketplaces.name, name))
+    .get();
+}
+
 export function listPluginMarketplaces(
   db: DbQueryConnection,
 ): PluginMarketplaceRow[] {
   return db
     .select()
+    .from(pluginMarketplaces)
+    .orderBy(asc(pluginMarketplaces.name))
+    .all();
+}
+
+export function listPluginMarketplaceMetadata(
+  db: DbQueryConnection,
+): PluginMarketplaceMetadataRow[] {
+  return db
+    .select(pluginMarketplaceMetadataColumns)
     .from(pluginMarketplaces)
     .orderBy(asc(pluginMarketplaces.name))
     .all();

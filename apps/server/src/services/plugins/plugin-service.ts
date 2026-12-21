@@ -89,7 +89,9 @@ import {
   listInstalledPlugins,
   listPendingGitPluginArtifacts,
   getPluginMarketplace,
-  listPluginMarketplaces,
+  getPluginMarketplaceMetadata,
+  listPluginMarketplaceMetadata,
+  type PluginMarketplaceMetadataRow,
   listPluginSchedules,
   listThreadPluginMetadataRows,
   getPluginSourceInstall,
@@ -102,13 +104,13 @@ import {
   setInstalledPluginEnabled,
   setPluginSafeMode,
   type InstalledPluginRow,
-  type PluginMarketplaceRow,
 } from "@bb/db";
 import { toHostRecord } from "../lib/entity-lookup.js";
 import {
   catalogEntryMetadata,
   isBundledMarketplaceEntry,
   marketplaceEntryCollections,
+  marketplaceMetadataSignature,
   marketplaceRowIconBase,
   catalogRangeForInstalledSource,
   parseStoredMarketplaceManifest,
@@ -730,7 +732,7 @@ export function createPluginService(deps: PluginServiceDeps): PluginService {
   const now = deps.now ?? Date.now;
   const marketplaceManifestCache = new Map<
     string,
-    { manifestJson: string; manifest: MarketplaceManifest | null }
+    { signature: string; manifest: MarketplaceManifest | null }
   >();
   let lastNotifiedProviderRegistrationRevision =
     deps.providerRegistry?.getRegistrationRevision() ?? 0;
@@ -1301,7 +1303,7 @@ export function createPluginService(deps: PluginServiceDeps): PluginService {
     if (row.provenance !== "catalog" || row.catalogEntryId === null) {
       return { kind: "release" };
     }
-    const marketplace = getPluginMarketplace(
+    const marketplace = getPluginMarketplaceMetadata(
       deps.db,
       row.catalogMarketplaceName ?? CURATED_PLUGIN_MARKETPLACE_NAME,
     );
@@ -1319,11 +1321,17 @@ export function createPluginService(deps: PluginServiceDeps): PluginService {
   }
 
   function cachedMarketplaceManifest(
-    marketplace: PluginMarketplaceRow,
+    meta: PluginMarketplaceMetadataRow,
   ): MarketplaceManifest | null {
-    const cached = marketplaceManifestCache.get(marketplace.name);
-    if (cached?.manifestJson === marketplace.manifestJson) {
+    const signature = marketplaceMetadataSignature(meta);
+    const cached = marketplaceManifestCache.get(meta.name);
+    if (cached?.signature === signature) {
       return cached.manifest;
+    }
+    const marketplace = getPluginMarketplace(deps.db, meta.name);
+    if (marketplace === undefined) {
+      marketplaceManifestCache.delete(meta.name);
+      return null;
     }
     let manifest: MarketplaceManifest | null = null;
     try {
@@ -1335,8 +1343,8 @@ export function createPluginService(deps: PluginServiceDeps): PluginService {
         `failed to read the stored "${marketplace.name}" marketplace catalog: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    marketplaceManifestCache.set(marketplace.name, {
-      manifestJson: marketplace.manifestJson,
+    marketplaceManifestCache.set(meta.name, {
+      signature,
       manifest,
     });
     return manifest;
@@ -1364,7 +1372,7 @@ export function createPluginService(deps: PluginServiceDeps): PluginService {
       marketplaceManifestCache.clear();
       return { metadataByPluginId, publisherLabels };
     }
-    const marketplaces = listPluginMarketplaces(deps.db);
+    const marketplaces = listPluginMarketplaceMetadata(deps.db);
     const marketplaceByName = new Map(
       marketplaces.map((marketplace) => [marketplace.name, marketplace]),
     );

@@ -19,16 +19,16 @@ export function installHostConnectPrewarm(
   const pendingHosts = new Set<string>();
   const runningHosts = new Set<string>();
   const delayedTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const scheduledInitialHosts = new Set<string>();
   const initialDelayMs = Math.max(0, args.initialDelayMs ?? 0);
-  let hasScheduledInitialPass = false;
   let stopped = false;
 
   function schedulePass(hostId: string): void {
     if (stopped || runningHosts.has(hostId) || delayedTimers.has(hostId)) {
       return;
     }
-    const delayMs = hasScheduledInitialPass ? 0 : initialDelayMs;
-    hasScheduledInitialPass = true;
+    const delayMs = scheduledInitialHosts.has(hostId) ? 0 : initialDelayMs;
+    scheduledInitialHosts.add(hostId);
     if (delayMs === 0) {
       void runPasses(hostId);
       return;
@@ -121,6 +121,7 @@ export function installHostConnectPrewarm(
       }
       delayedTimers.clear();
       pendingHosts.clear();
+      scheduledInitialHosts.clear();
     },
   };
 }

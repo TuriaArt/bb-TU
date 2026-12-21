@@ -653,6 +653,34 @@ export type MarketplaceIconBase =
   | { kind: "url"; manifestUrl: string }
   | { kind: "dir"; root: string; marketplaceName: string };
 
+export function marketplaceMetadataSignature(meta: {
+  sourceKind: string;
+  manifestUrl: string;
+  sourceGitRef: string | null;
+  sourceGitSubdirectory: string | null;
+  sourceGitCommit: string | null;
+  etag: string | null;
+  lastModified: string | null;
+  lastSuccessfulRefreshAt: number | null;
+  lastAttemptedRefreshAt: number | null;
+  updatedAt: number;
+  manifestLength: number;
+}): string {
+  return JSON.stringify([
+    meta.sourceKind,
+    meta.manifestUrl,
+    meta.sourceGitRef,
+    meta.sourceGitSubdirectory,
+    meta.sourceGitCommit,
+    meta.etag,
+    meta.lastModified,
+    meta.lastSuccessfulRefreshAt,
+    meta.lastAttemptedRefreshAt,
+    meta.updatedAt,
+    meta.manifestLength,
+  ]);
+}
+
 export function marketplaceRowIconBase(row: {
   name: string;
   sourceKind: string;
