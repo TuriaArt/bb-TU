@@ -190,7 +190,17 @@ function player(key: string, rowId: string, signal: AbortSignal) {
       clock(elapsed()) + " / " + clock(total) + (done ? "" : " …");
   }
   layout();
-  const timer = setInterval(layout, 250);
+  const resizeObserver =
+    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(layout);
+  resizeObserver?.observe(bar);
+  const currentRow = row();
+  if (currentRow) resizeObserver?.observe(currentRow);
+  const composerEl = document.querySelector("[data-composer-box]");
+  if (composerEl) resizeObserver?.observe(composerEl);
+  const scrollOptions: AddEventListenerOptions = { capture: true, passive: true };
+  window.addEventListener("resize", layout);
+  window.addEventListener("scroll", layout, scrollOptions);
+  audio.ontimeupdate = layout;
   function finish() {
     localStorage.removeItem(bookmark);
     resume = -1;
@@ -225,7 +235,10 @@ function player(key: string, rowId: string, signal: AbortSignal) {
     dispose() {
       if (resume === 0 && elapsed() > 0)
         localStorage.setItem(bookmark, String(elapsed()));
-      clearInterval(timer);
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", layout);
+      window.removeEventListener("scroll", layout, scrollOptions);
+      audio.ontimeupdate = null;
       bar.remove();
       audio.pause();
       audio.removeAttribute("src");

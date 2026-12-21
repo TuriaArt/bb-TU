@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  CONFLICT_RADAR_REFETCH_INTERVAL_MS,
   detectProjectConflicts,
   normalizeConflictPath,
   selectMonitoredEnvironmentIds,
@@ -167,5 +168,9 @@ describe("conflict-radar", () => {
     expect(selected[0]).toBe("env-9");
     expect(selected).not.toContain("env-0");
     expect(selected).not.toContain("env-1");
+  });
+
+  it("uses a 60s foreground polling interval", () => {
+    expect(CONFLICT_RADAR_REFETCH_INTERVAL_MS).toBe(60_000);
   });
 });

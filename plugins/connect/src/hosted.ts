@@ -249,7 +249,7 @@ export class HostedConnectApi {
     request: AccountFetchRequest,
     signal?: AbortSignal,
   ): Promise<AccountFetchResult> {
-    const result = await abortable(this.account.fetch(request), signal);
+    const result = await abortable(this.account.fetch(request, signal), signal);
     if (
       result.status === 401 &&
       signedOutBodySchema.safeParse(result.body).success

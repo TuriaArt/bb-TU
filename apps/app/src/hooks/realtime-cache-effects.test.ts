@@ -23,6 +23,7 @@ import {
   systemConfigQueryKey,
   systemExecutionOptionsQueryKey,
   systemProvidersQueryKey,
+  systemProviderStatesQueryKey,
   threadDefaultExecutionOptionsQueryKey,
   threadConversationOutlineQueryKey,
   threadQueuedMessagesQueryKey,
@@ -635,7 +636,12 @@ describe("createRealtimeCacheEffects", () => {
   it("invalidates provider pickers on provider registration changes", () => {
     const { effects, queryClient } = createRealtimeEffectsTestContext();
     const providersKey = systemProvidersQueryKey({ hostId: "host-1" });
+    const providerStatesKey = systemProviderStatesQueryKey({
+      environmentId: null,
+      hostId: "host-1",
+    });
     queryClient.setQueryData(providersKey, []);
+    queryClient.setQueryData(providerStatesKey, { providers: [] });
     const executionOptionsKey = systemExecutionOptionsQueryKey({
       environmentId: "environment-1",
       hostId: "host-1",
@@ -650,6 +656,9 @@ describe("createRealtimeCacheEffects", () => {
     });
 
     expect(queryClient.getQueryState(providersKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(providerStatesKey)?.isInvalidated).toBe(
+      true,
+    );
     expect(queryClient.getQueryState(executionOptionsKey)?.isInvalidated).toBe(
       true,
     );
@@ -774,9 +783,14 @@ describe("createRealtimeCacheEffects", () => {
       const hostAKey = hostProviderCliStatusQueryKey("host-a");
       const hostBKey = hostProviderCliStatusQueryKey("host-b");
       const providersKey = systemProvidersQueryKey({ hostId: "host-a" });
+      const providerStatesKey = systemProviderStatesQueryKey({
+        environmentId: null,
+        hostId: "host-a",
+      });
       queryClient.setQueryData(hostAKey, {});
       queryClient.setQueryData(hostBKey, {});
       queryClient.setQueryData(providersKey, []);
+      queryClient.setQueryData(providerStatesKey, { providers: [] });
 
       effects.handleChanged({
         type: "changed",
@@ -788,6 +802,9 @@ describe("createRealtimeCacheEffects", () => {
       expect(queryClient.getQueryState(hostAKey)?.isInvalidated).toBe(true);
       expect(queryClient.getQueryState(hostBKey)?.isInvalidated).toBe(false);
       expect(queryClient.getQueryState(providersKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(providerStatesKey)?.isInvalidated).toBe(
+        true,
+      );
       expect(invalidatedCatalogs()).toEqual([
         "envHostA",
         "envUnknown",

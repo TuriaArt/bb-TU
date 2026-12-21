@@ -70,6 +70,15 @@ it("keeps a single player, docks offscreen, restores position and clears on end"
       static revokeObjectURL() {}
     },
   );
+  const disconnect = vi.fn();
+  const observe = vi.fn();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = observe;
+      disconnect = disconnect;
+    },
+  );
   const row = document.createElement("div");
   row.dataset.timelineRowId = "row";
   document.body.append(row);
@@ -84,8 +93,9 @@ it("keeps a single player, docks offscreen, restores position and clears on end"
     expect(groups()).toHaveLength(1);
     const jump = groups()[0]?.querySelector("button");
     expect(jump?.hidden).toBe(true);
+    expect(observe).toHaveBeenCalled();
     y = -100;
-    vi.advanceTimersByTime(300);
+    window.dispatchEvent(new Event("scroll"));
     expect(jump?.hidden).toBe(false);
     jump?.click();
     expect(row.scrollIntoView).toHaveBeenCalledOnce();
@@ -97,6 +107,7 @@ it("keeps a single player, docks offscreen, restores position and clears on end"
     expect(instance.currentTime).toBe(4);
     instance.onended?.(new Event("ended"));
     expect(groups()).toHaveLength(0);
+    expect(disconnect).toHaveBeenCalled();
     expect(localStorage.getItem("gg.voice.thread:1")).toBeNull();
   } finally {
     reading.stop();

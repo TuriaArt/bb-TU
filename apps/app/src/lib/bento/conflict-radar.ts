@@ -48,7 +48,7 @@ export interface UseProjectConflictRadarResult extends ProjectConflictReport {
 
 const MAX_MONITORED_ENVIRONMENTS = 8;
 const CONFLICT_RADAR_STALE_TIME_MS = 15_000;
-const CONFLICT_RADAR_REFETCH_INTERVAL_MS = 30_000;
+export const CONFLICT_RADAR_REFETCH_INTERVAL_MS = 60_000;
 
 interface GitStatusFileEntry {
   readonly path?: unknown;
@@ -313,11 +313,12 @@ export function useProjectConflictRadar(
     enabled: shouldQueryGit,
     staleTime: CONFLICT_RADAR_STALE_TIME_MS,
     refetchOnWindowFocus: false,
+    refetchIntervalInBackground: false,
     refetchInterval: () => {
       if (!hasActiveThreads) return false;
       if (
         typeof document !== "undefined" &&
-        document.visibilityState === "hidden"
+        document.visibilityState !== "visible"
       ) {
         return false;
       }
