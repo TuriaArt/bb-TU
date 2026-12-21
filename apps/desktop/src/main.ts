@@ -3596,8 +3596,10 @@ async function runDesktopApp(): Promise<void> {
     quitController.bypassConfirmation();
     app.quit();
   });
-  // Preserve Chromium's HTTP cache across launches. The app shell revalidates
-  // and content-hashed assets are immutable, so a full cache purge is unnecessary.
+  if (app.isPackaged) {
+    await session.defaultSession.clearCache();
+  }
+
   const paths = createDesktopPathContext();
   const devIcon = !paths.isPackaged || process.env.BB_DESKTOP_DEV_ICON === "1";
   const persistedAppIcon = await readPersistedDesktopAppIcon({

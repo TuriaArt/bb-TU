@@ -7,7 +7,6 @@ import {
   buildNodeEsmEntry,
   copyDirectory,
 } from "../../../scripts/build-utils.mjs";
-import { writePluginBuildCodeDigest } from "../../plugin-build/src/code-digest.ts";
 
 const execFileAsync = promisify(execFile);
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
@@ -102,12 +101,4 @@ const pruneRun = await execFileAsync(
 );
 process.stderr.write(pruneRun.stderr);
 
-// Recompute after bundled plugins are copied so the sidecar describes the
-// exact server/dist tree scanned by pluginBuildCodeDigest at runtime.
-const pluginBuildCodeDigest = await writePluginBuildCodeDigest(
-  resolve(packageRoot, "server/dist"),
-);
-process.stdout.write(
-  `bb-app: wrote plugin build code digest ${pluginBuildCodeDigest}\n`,
-);
 process.stdout.write("bb-app: built package assets\n");
