@@ -60,6 +60,7 @@ import {
   systemConfigQueryKey,
   uiPreferencesQueryKey,
   allSystemProvidersQueryKeyPrefix,
+  allSystemProviderStatesQueryKeyPrefix,
   threadDefaultExecutionOptionsQueryKey,
   threadTimelineTurnSummaryDetailsQueryKeyPrefix,
   threadQueryKey,
@@ -544,6 +545,7 @@ export const REALTIME_HOST_CHANGE_REGISTRY = {
     dirty: [
       dirtyHostProviderCliStatusQueries,
       dirtySystemProviderQueries,
+      dirtySystemProviderStatesQueries,
       dirtyHostSystemExecutionOptionQueries,
     ],
   },
@@ -580,7 +582,11 @@ export const REALTIME_SYSTEM_CHANGE_REGISTRY = {
     dirty: [dirtyPluginInstallJobQueries],
   },
   "provider-registrations-changed": {
-    dirty: [dirtySystemProviderQueries, dirtySystemExecutionOptionQueries],
+    dirty: [
+      dirtySystemProviderQueries,
+      dirtySystemProviderStatesQueries,
+      dirtySystemExecutionOptionQueries,
+    ],
   },
   "environment-availability-changed": {
     dirty: [dirtyEnvironmentProviderQueries],
@@ -1184,6 +1190,10 @@ function dirtyAllThreadTimelineQueries(): QueryKey[] {
 
 function dirtySystemProviderQueries(): QueryKey[] {
   return [allSystemProvidersQueryKeyPrefix()];
+}
+
+function dirtySystemProviderStatesQueries(): QueryKey[] {
+  return [allSystemProviderStatesQueryKeyPrefix()];
 }
 
 function dirtySystemExecutionOptionQueries(): QueryKey[] {

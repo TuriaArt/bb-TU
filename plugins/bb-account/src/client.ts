@@ -13,6 +13,7 @@ import {
   connectCredentialOutputSchema,
   FETCH_METHOD,
   fetchOutputSchema,
+  LONG_POLL_TIMEOUT_MS,
   STATUS_METHOD,
   WAIT_FOR_STATUS_CHANGE_METHOD,
   type AccountFetchResult,
@@ -52,7 +53,10 @@ export interface AccountClient {
     afterRevision: number,
     signal?: AbortSignal,
   ): Promise<AccountStatus>;
-  fetch(request: AccountFetchRequest): Promise<AccountFetchResult>;
+  fetch(
+    request: AccountFetchRequest,
+    signal?: AbortSignal,
+  ): Promise<AccountFetchResult>;
   adoptConnectCredential(input: {
     credential: string;
     baseUrl: string;
@@ -66,22 +70,50 @@ export interface AccountClient {
   }): Promise<AccountStatus>;
 }
 
+export interface CreateAccountClientOptions {
+  /** Per-call timeout for non-long-poll bb-account RPCs. */
+  timeoutMs?: number;
+  /** Per-call timeout for bb-account.v1.waitForStatusChange (defaults to >= LONG_POLL_TIMEOUT_MS + 10s when timeoutMs is set). */
+  longPollTimeoutMs?: number;
+}
+
+function withTimeoutSignal(
+  signal: AbortSignal | undefined,
+  timeoutMs: number | undefined,
+): AbortSignal | undefined {
+  if (timeoutMs === undefined) return signal;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  return signal === undefined
+    ? timeoutSignal
+    : AbortSignal.any([signal, timeoutSignal]);
+}
+
 export function createAccountClient(
   getSdk: () => BbPluginApi["sdk"],
+  options: CreateAccountClientOptions = {},
 ): AccountClient {
+  const defaultTimeoutMs = options.timeoutMs;
+  const longPollTimeoutMs =
+    options.longPollTimeoutMs ??
+    (defaultTimeoutMs === undefined
+      ? undefined
+      : Math.max(defaultTimeoutMs, LONG_POLL_TIMEOUT_MS + 10_000));
+
   async function call<T>(
     method: string,
     input: { [key: string]: JsonValue },
     outputSchema: z.ZodType<T>,
     signal?: AbortSignal,
+    timeoutMs: number | undefined = defaultTimeoutMs,
   ): Promise<T> {
+    const requestSignal = withTimeoutSignal(signal, timeoutMs);
     try {
       return await getSdk().plugins.callRpc({
         pluginId: ACCOUNT_PLUGIN_ID,
         method,
         input,
         outputSchema,
-        ...(signal === undefined ? {} : { signal }),
+        ...(requestSignal === undefined ? {} : { signal: requestSignal }),
       });
     } catch (error) {
       if (
@@ -103,8 +135,9 @@ export function createAccountClient(
         { afterRevision },
         accountStatusSchema,
         signal,
+        longPollTimeoutMs,
       ),
-    fetch: (request) =>
+    fetch: (request, signal) =>
       call(
         FETCH_METHOD,
         {
@@ -114,6 +147,7 @@ export function createAccountClient(
           body: request.body,
         },
         fetchOutputSchema,
+        signal,
       ),
     adoptConnectCredential: (input) =>
       call(ADOPT_CONNECT_CREDENTIAL_METHOD, input, adoptOutputSchema),

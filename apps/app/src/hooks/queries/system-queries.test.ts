@@ -833,4 +833,17 @@ describe("useSystemProviderStates", () => {
     expect(queryClient.getQueryState(hostAKey)).toBeDefined();
     expect(queryClient.getQueryState(hostBKey)).toBeDefined();
   });
+
+  it("uses 60s foreground-only fallback polling when poll is enabled", () => {
+    const polling = systemProviderStatesQueryOptions({ hostId: "host-a" });
+    expect(polling.refetchInterval).toBe(60_000);
+    expect(polling.refetchIntervalInBackground).toBe(false);
+
+    const disabled = systemProviderStatesQueryOptions({
+      hostId: "host-a",
+      poll: false,
+    });
+    expect(disabled.refetchInterval).toBeUndefined();
+    expect(disabled.staleTime).toBe(60_000);
+  });
 });

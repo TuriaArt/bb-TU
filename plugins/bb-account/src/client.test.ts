@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { experimental_BbHttpError, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { createAccountClient, watchAccount } from "./client.js";
 import type { AccountStatus } from "./schemas.js";
@@ -167,4 +167,65 @@ it.each(cases)("watchAccount $name", async (row) => {
   if (syncResults !== undefined) {
     expect(new Set(synced).size).toBe(synced.length);
   }
+});
+
+it("createAccountClient applies timeoutMs to non-long-poll calls while preserving waitForStatusChange window", async () => {
+  const signals: Array<{ method: string; signal: AbortSignal | undefined }> =
+    [];
+  const sdk = {
+    plugins: {
+      callRpc: async (args: {
+        method: string;
+        signal?: AbortSignal;
+        outputSchema: { parse(value: unknown): unknown };
+      }) => {
+        signals.push({ method: args.method, signal: args.signal });
+        if (args.method === "bb-account.v1.fetch") {
+          return args.outputSchema.parse({ status: 200, body: {} });
+        }
+        if (args.method === "bb-account.v1.connectCredential") {
+          return args.outputSchema.parse({ credential: null });
+        }
+        return args.outputSchema.parse({
+          state: "signed-out",
+          revision: 1,
+          account: null,
+        });
+      },
+    },
+  } as unknown as BbPluginApi["sdk"];
+
+  const account = createAccountClient(() => sdk, { timeoutMs: 40 });
+  await account.status();
+  await account.fetch({ target: "gate", method: "GET", path: "/x", body: null });
+  await account.connectCredential();
+  await account.waitForStatusChange(1);
+
+  const statusSignal = signals[0]?.signal;
+  const fetchSignal = signals[1]?.signal;
+  const credSignal = signals[2]?.signal;
+  const waitSignal = signals[3]?.signal;
+  expect(statusSignal?.aborted).toBe(false);
+  expect(fetchSignal?.aborted).toBe(false);
+  expect(credSignal?.aborted).toBe(false);
+  expect(waitSignal?.aborted).toBe(false);
+
+  await vi.waitFor(() => {
+    expect(statusSignal?.aborted).toBe(true);
+    expect(fetchSignal?.aborted).toBe(true);
+    expect(credSignal?.aborted).toBe(true);
+  });
+  // Long poll must stay alive past timeoutMs (defaults to >= LONG_POLL_TIMEOUT_MS + 10s).
+  expect(waitSignal?.aborted).toBe(false);
+
+  // Caller abort still wins immediately before timeoutMs elapses.
+  const external = new AbortController();
+  await account.fetch(
+    { target: "gate", method: "GET", path: "/y", body: null },
+    external.signal,
+  );
+  const forwardedSignal = signals[4]?.signal;
+  expect(forwardedSignal?.aborted).toBe(false);
+  external.abort(new Error("cancelled"));
+  expect(forwardedSignal?.aborted).toBe(true);
 });

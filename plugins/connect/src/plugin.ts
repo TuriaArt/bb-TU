@@ -29,6 +29,8 @@ import {
   REMOTE_ACTIVITY_INSTRUCTIONS_MS,
 } from "./types.js";
 
+export const CONNECT_ACCOUNT_RPC_TIMEOUT_MS = 20_000;
+
 export interface ConnectPluginOptions {
   accountRetryMinMs?: number;
 }
@@ -52,7 +54,9 @@ export function createConnectPlugin(options: ConnectPluginOptions = {}) {
       },
     });
     let currentSettings = await settings.get();
-    const account = createAccountClient(() => bb.sdk);
+    const account = createAccountClient(() => bb.sdk, {
+      timeoutMs: CONNECT_ACCOUNT_RPC_TIMEOUT_MS,
+    });
     const hosted = new HostedConnectApi(account);
     let tunnel!: ConnectTunnel;
     const hostResolver = new ShareHostResolver(() => bb.sdk);

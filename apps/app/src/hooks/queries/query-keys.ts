@@ -468,6 +468,9 @@ type SystemProviderStatesQueryKey = readonly [
   string | null,
   string | null,
 ];
+type AllSystemProviderStatesQueryKeyPrefix = readonly [
+  typeof SYSTEM_PROVIDER_STATES_QUERY_KEY,
+];
 type SystemExecutionOptionsQueryKey = readonly [
   typeof SYSTEM_EXECUTION_OPTIONS_QUERY_KEY,
   string | null,
@@ -1127,6 +1130,10 @@ export function systemProviderStatesQueryKey(
   args: Pick<SystemExecutionOptionsQueryKeyArgs, "environmentId" | "hostId">,
 ): SystemProviderStatesQueryKey {
   return [SYSTEM_PROVIDER_STATES_QUERY_KEY, args.environmentId, args.hostId];
+}
+
+export function allSystemProviderStatesQueryKeyPrefix(): AllSystemProviderStatesQueryKeyPrefix {
+  return [SYSTEM_PROVIDER_STATES_QUERY_KEY];
 }
 
 interface SystemExecutionOptionsQueryKeyArgs {
