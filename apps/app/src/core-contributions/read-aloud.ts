@@ -131,11 +131,13 @@ function player(key: string, rowId: string, signal: AbortSignal) {
         audio.currentTime = left;
         audio.playbackRate = Number(rate.value);
         if (!paused) play();
+        layout();
         return;
       }
       left -= track.duration;
       index++;
     }
+    layout();
   }
   button("−10", () => seek(elapsed() - 10));
   const slider = document.createElement("input");
@@ -227,10 +229,12 @@ function player(key: string, rowId: string, signal: AbortSignal) {
       tracks.push({ url, duration });
       total += duration;
       if (waiting && resume < total) seek(resume || elapsed());
+      else layout();
     },
     complete() {
       done = true;
       if (waiting) finish();
+      else layout();
     },
     dispose() {
       if (resume === 0 && elapsed() > 0)

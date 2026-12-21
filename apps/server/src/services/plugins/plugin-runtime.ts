@@ -1447,6 +1447,7 @@ export function createPluginRuntime(context: PluginRuntimeContext) {
             pluginVersion: manifest.version,
           },
           toolchain: () => getPluginBuildToolchain(deps),
+          withBuildSlot: withPluginBuildSlot,
           runtimeImports: {
             [PLUGIN_SDK_SPECIFIER]: {
               path: pluginSdkRuntimeEntry,

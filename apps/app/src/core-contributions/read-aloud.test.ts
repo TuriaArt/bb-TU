@@ -91,6 +91,20 @@ it("keeps a single player, docks offscreen, restores position and clears on end"
     const groups = () =>
       document.querySelectorAll('[aria-label="Озвучка ответа"]');
     expect(groups()).toHaveLength(1);
+    const bar = groups()[0];
+    const time = bar?.querySelector("span");
+    const slider = bar?.querySelector<HTMLInputElement>('input[type="range"]');
+    const buttons = Array.from(bar?.querySelectorAll("button") ?? []);
+    const pauseButton = buttons.find((btn) => btn.textContent === "Пауза");
+    const plusTenButton = buttons.find((btn) => btn.textContent === "+10");
+    // Completion immediately clears the streaming ellipsis and reflects total duration.
+    expect(time?.textContent).toBe("0:00 / 0:10");
+    expect(slider?.max).toBe("10");
+    // Seeking while paused immediately updates displayed time without waiting for ontimeupdate.
+    pauseButton?.click();
+    plusTenButton?.click();
+    expect(time?.textContent).toBe("0:09 / 0:10");
+    pauseButton?.click();
     const jump = groups()[0]?.querySelector("button");
     expect(jump?.hidden).toBe(true);
     expect(observe).toHaveBeenCalled();

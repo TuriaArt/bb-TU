@@ -67,7 +67,9 @@ const pluginMarketplaceMetadataColumns = {
   enabled: pluginMarketplaces.enabled,
   createdAt: pluginMarketplaces.createdAt,
   updatedAt: pluginMarketplaces.updatedAt,
-  manifestLength: sql<number>`length(${pluginMarketplaces.manifestJson})`,
+  // octet_length() reads the SQLite record serial-type header without scanning
+  // multi-megabyte TEXT overflow pages (unlike length(), which counts UTF-8 chars).
+  manifestLength: sql<number>`octet_length(${pluginMarketplaces.manifestJson})`,
 };
 
 export function getPluginMarketplace(

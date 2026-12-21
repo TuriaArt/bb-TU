@@ -86,6 +86,7 @@ interface CachedPluginServerArgs {
     pluginVersion: string;
   };
   toolchain: () => Promise<PluginBuildToolchain>;
+  withBuildSlot?: <T>(fn: () => Promise<T>) => Promise<T>;
   runtimeImports: Record<string, { path: string; external?: boolean }>;
   fallbackResolve: (specifier: string) => string | undefined;
 }
@@ -431,11 +432,9 @@ export async function buildCachedPluginServer(
   const stageDir = await mkdtemp(join(pluginCacheDir, ".stage-"));
   try {
     const builtSinceMs = (await stat(stageDir)).mtimeMs;
-    const built = await buildPluginServer(
-      args.rootDir,
-      args.bbVersion,
-      await args.toolchain(),
-      {
+    const toolchain = await args.toolchain();
+    const runBuild = () =>
+      buildPluginServer(args.rootDir, args.bbVersion, toolchain, {
         outDir: stageDir,
         format: "cjs",
         validatedConfig: args.validatedConfig,
@@ -443,8 +442,10 @@ export async function buildCachedPluginServer(
         fallbackResolve: args.fallbackResolve,
         preserveSourceModuleLocation: true,
         externalizeSourceOutsideRoot: true,
-      },
-    );
+      });
+    const built = await (args.withBuildSlot
+      ? args.withBuildSlot(runBuild)
+      : runBuild());
     const tracked = await snapshotBuildInputs(
       args.rootDir,
       built.inputs,
