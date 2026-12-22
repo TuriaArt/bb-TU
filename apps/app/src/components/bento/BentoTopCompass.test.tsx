@@ -95,6 +95,9 @@ vi.mock("./BentoPulsePopover", () => ({
 }));
 
 vi.mock("@/components/ui/sidebar.js", () => ({
+  SidebarTrigger: (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button type="button" {...props} />
+  ),
   useIsSidebarFramed: () => false,
   useIsSidebarShowing: () => true,
   useSidebarKeepsCollapsedRail: () => false,

@@ -255,7 +255,7 @@ function SidebarStateBridge({
     <SidebarProvider
       width={`${sidebarLiveWidth ?? sidebarWidth}px`}
       collapsedRailWidth={
-        hasRail ? NAV_RAIL_COLLAPSED_SIDEBAR_WIDTH : undefined
+        hasRail && !isBentoFrame ? NAV_RAIL_COLLAPSED_SIDEBAR_WIDTH : undefined
       }
       framed={usesDesktopChrome}
       data-testid="app-layout-root"
@@ -621,14 +621,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
   const isBentoCanvas =
     bentoEnabled &&
     ((isRootView && !isBentoComposeRoute) || isProjectBentoRoute);
-  const isBentoSidebarHidden =
-    bentoEnabled &&
-    (isBentoCanvas ||
-      isThreadView ||
-      isBentoComposeRoute ||
-      isProjectsIndexRoute ||
-      isAnyPluginRoute ||
-      isAnySkillsRoute);
+  const isBentoSidebarHidden = false;
   const showBentoCompass =
     bentoEnabled &&
     (isBentoCanvas ||
@@ -1094,7 +1087,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                   </div>
                 </BentoCompassActiveContext.Provider>
               </SidebarInset>
-              {!isBentoSidebarHidden ? (
+              {!showBentoCompass && !isBentoSidebarHidden ? (
                 <SidebarTriggerOverlay
                   reserveMacosTrafficLights={reserveMacosTrafficLights}
                   usesDesktopChrome={usesDesktopChrome}

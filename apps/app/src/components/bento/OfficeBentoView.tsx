@@ -93,11 +93,11 @@ function OfficeProjectsWidget() {
 
   const visibleEntries = useMemo(() => {
     if (entries.length === 0) return [];
-    const matchedFavorites = entries.filter((project) =>
-      favoriteSet.has(project.id),
-    );
-    const source = matchedFavorites.length > 0 ? matchedFavorites : entries;
-    return source.slice(0, 5);
+    return [...entries].sort((left, right) => {
+      const leftFav = favoriteSet.has(left.id) ? 0 : 1;
+      const rightFav = favoriteSet.has(right.id) ? 0 : 1;
+      return leftFav - rightFav;
+    });
   }, [entries, favoriteSet]);
 
   const totalThreads = useMemo(
