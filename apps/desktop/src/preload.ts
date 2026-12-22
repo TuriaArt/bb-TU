@@ -33,6 +33,7 @@ import {
   bbDesktopAppIconSchema,
   bbDesktopInfoSchema,
   bbDesktopLocaleSchema,
+  bbDesktopPipBoundsSchema,
   bbDesktopPipOpenOptionsSchema,
   bbDesktopPipStateSchema,
   bbDesktopPowerStateSchema,
@@ -40,6 +41,7 @@ import {
   type BbDesktopApi,
   type BbDesktopAppIcon,
   type BbDesktopAppCommandHandler,
+  type BbDesktopPipBounds,
   type BbDesktopPipOpenOptions,
   type BbDesktopPipNavigateHandler,
   type BbDesktopPipState,
@@ -148,6 +150,8 @@ import {
   BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL,
   BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL,
   BB_DESKTOP_PIP_NAVIGATE_CHANNEL,
+  BB_DESKTOP_PIP_GET_BOUNDS_CHANNEL,
+  BB_DESKTOP_PIP_SET_BOUNDS_CHANNEL,
 } from "./desktop-window-command-ipc.js";
 import {
   getDesktopVersion,
@@ -737,6 +741,18 @@ const bbDesktopApi: BbDesktopApi = {
       Boolean(alwaysOnTop),
     );
     return applyDesktopPipStatePayload(payload) ?? currentPipState;
+  },
+  async getPipBounds(): Promise<BbDesktopPipBounds | null> {
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_GET_BOUNDS_CHANNEL,
+    );
+    const parsed = bbDesktopPipBoundsSchema.safeParse(payload);
+    return parsed.success ? parsed.data : null;
+  },
+  setPipBounds(bounds: BbDesktopPipBounds): void {
+    const parsed = bbDesktopPipBoundsSchema.safeParse(bounds);
+    if (!parsed.success) return;
+    ipcRenderer.send(BB_DESKTOP_PIP_SET_BOUNDS_CHANNEL, parsed.data);
   },
   async expandPipToMainWindow(path?: string): Promise<void> {
     await ipcRenderer.invoke(

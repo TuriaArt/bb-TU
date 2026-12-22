@@ -1256,3 +1256,7 @@ body[data-pip-surface="true"],
 [data-pip-surface="true"] .chat-prompt-box {
   padding-bottom: 0 !important;
 }
+
+[data-pip-collapsed="true"] [aria-label="Озвучка ответа"] {
+  display: none !important;
+}

@@ -1,6 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { BbDesktopPipState } from "@bb/desktop-contract";
+import type {
+  BbDesktopPipBounds,
+  BbDesktopPipState,
+} from "@bb/desktop-contract";
 import { PERSONAL_PROJECT_ID, type ThreadListEntry } from "@bb/domain";
 import { Icon } from "@bb/shared-ui/icon";
 import "@bb/shared-ui/icon-extended";
@@ -93,6 +103,176 @@ const DEFAULT_PIP_STATE: BbDesktopPipState = {
   open: true,
   shortcut: null,
 };
+
+const PIP_RESIZE_MIN_WIDTH = 320;
+const PIP_RESIZE_MIN_HEIGHT = 420;
+
+type PipResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+
+interface PipResizeSession {
+  edge: PipResizeEdge;
+  pointerId: number;
+  startBounds: BbDesktopPipBounds;
+  startX: number;
+  startY: number;
+}
+
+function computeResizedPipBounds(
+  session: PipResizeSession,
+  screenX: number,
+  screenY: number,
+): BbDesktopPipBounds {
+  const dx = screenX - session.startX;
+  const dy = screenY - session.startY;
+  const { startBounds, edge } = session;
+  let { x, y, width, height } = startBounds;
+
+  if (edge.includes("e")) {
+    width = Math.max(PIP_RESIZE_MIN_WIDTH, startBounds.width + dx);
+  }
+  if (edge.includes("w")) {
+    const nextWidth = Math.max(PIP_RESIZE_MIN_WIDTH, startBounds.width - dx);
+    x = startBounds.x + (startBounds.width - nextWidth);
+    width = nextWidth;
+  }
+  if (edge.includes("s")) {
+    height = Math.max(PIP_RESIZE_MIN_HEIGHT, startBounds.height + dy);
+  }
+  if (edge.includes("n")) {
+    const nextHeight = Math.max(PIP_RESIZE_MIN_HEIGHT, startBounds.height - dy);
+    y = startBounds.y + (startBounds.height - nextHeight);
+    height = nextHeight;
+  }
+
+  return {
+    height: Math.round(height),
+    width: Math.round(width),
+    x: Math.round(x),
+    y: Math.round(y),
+  };
+}
+
+const RESIZE_HANDLE_CONFIGS: readonly {
+  className: string;
+  edge: PipResizeEdge;
+}[] = [
+  { className: "top-0 right-3 left-3 h-1.5 cursor-ns-resize", edge: "n" },
+  { className: "right-3 bottom-0 left-3 h-1.5 cursor-ns-resize", edge: "s" },
+  { className: "top-3 right-0 bottom-3 w-1.5 cursor-ew-resize", edge: "e" },
+  { className: "top-3 bottom-3 left-0 w-1.5 cursor-ew-resize", edge: "w" },
+  { className: "top-0 left-0 size-3 cursor-nwse-resize", edge: "nw" },
+  { className: "top-0 right-0 size-3 cursor-nesw-resize", edge: "ne" },
+  { className: "bottom-0 left-0 size-3 cursor-nesw-resize", edge: "sw" },
+  { className: "right-0 bottom-0 size-3 cursor-nwse-resize", edge: "se" },
+];
+
+function PipResizeHandles() {
+  const sessionRef = useRef<PipResizeSession | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const latestPointRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      sessionRef.current = null;
+    };
+  }, []);
+
+  const handlePointerDown = (
+    edge: PipResizeEdge,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (event.button !== 0) return;
+    const desktop = getBbDesktopInfo();
+    if (!desktop?.getPipBounds || !desktop.setPipBounds) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget;
+    const pointerId = event.pointerId;
+    const startX = event.screenX;
+    const startY = event.screenY;
+    target.setPointerCapture(pointerId);
+    void desktop.getPipBounds().then((bounds) => {
+      if (!bounds) return;
+      if (!target.hasPointerCapture(pointerId)) return;
+      sessionRef.current = {
+        edge,
+        pointerId,
+        startBounds: bounds,
+        startX,
+        startY,
+      };
+    });
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const session = sessionRef.current;
+    if (!session || session.pointerId !== event.pointerId) return;
+    latestPointRef.current = { x: event.screenX, y: event.screenY };
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      const activeSession = sessionRef.current;
+      const point = latestPointRef.current;
+      if (!activeSession || !point) return;
+      getBbDesktopInfo()?.setPipBounds?.(
+        computeResizedPipBounds(activeSession, point.x, point.y),
+      );
+    });
+  };
+
+  const finishResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (sessionRef.current?.pointerId === event.pointerId) {
+      sessionRef.current = null;
+    }
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  return (
+    <>
+      {RESIZE_HANDLE_CONFIGS.map(({ edge, className }) => (
+        <div
+          key={edge}
+          data-testid={`pip-resize-${edge}`}
+          onPointerDown={(event) => handlePointerDown(edge, event)}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishResize}
+          onPointerCancel={finishResize}
+          className={cn(
+            "fixed z-50 touch-none select-none",
+            MACOS_WINDOW_NO_DRAG_CLASS,
+            className,
+          )}
+        />
+      ))}
+    </>
+  );
+}
+
+function ExpandPillIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M9.5 2.5h4v4" />
+      <path d="M6.5 13.5h-4v-4" />
+      <path d="M13.5 2.5 8.8 7.2" />
+      <path d="M2.5 13.5 7.2 8.8" />
+    </svg>
+  );
+}
 
 interface PipShellLayoutProps {
   children: ReactNode;
@@ -207,6 +387,16 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
       ? "pending"
       : currentTone;
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.dataset.pipCollapsed = pipState.collapsed
+      ? "true"
+      : "false";
+    return () => {
+      delete document.documentElement.dataset.pipCollapsed;
+    };
+  }, [pipState.collapsed]);
+
   const isMac = getBbDesktopInfo()?.platform === "macos";
 
   if (pipState.collapsed) {
@@ -214,23 +404,12 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
       <div
         data-testid="pip-pill-shell"
         className={cn(
-          "flex h-screen w-screen items-center justify-between gap-2 overflow-hidden border border-border/80 bg-background px-2.5 text-foreground shadow-xl",
+          "flex h-screen w-screen items-center justify-between gap-1.5 overflow-hidden border border-border/80 bg-background px-2.5 text-foreground shadow-xl",
           isMac ? "rounded-full" : "rounded-xl",
           MACOS_WINDOW_DRAG_CLASS,
         )}
       >
-        <button
-          type="button"
-          data-testid="pip-pill-expand"
-          onClick={() => {
-            void setDesktopPipCollapsed(false);
-          }}
-          className={cn(
-            "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full py-1 text-left transition-opacity hover:opacity-90",
-            MACOS_WINDOW_NO_DRAG_CLASS,
-          )}
-          title="Развернуть GG Mini"
-        >
+        <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
           <span
             className={cn("size-2.5 shrink-0 rounded-full", getToneDotClass(pillTone))}
             aria-hidden="true"
@@ -245,21 +424,36 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
                 : getToneStatusLabel(currentTone)}
             </span>
           </div>
-        </button>
-        <button
-          type="button"
-          data-testid="pip-pill-close"
-          onClick={() => {
-            void closeDesktopPipWindow();
-          }}
-          aria-label="Закрыть GG Mini"
+        </div>
+        <div
           className={cn(
-            "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground",
+            "flex shrink-0 items-center gap-0.5",
             MACOS_WINDOW_NO_DRAG_CLASS,
           )}
         >
-          <Icon name="X" className="size-3.5" aria-hidden="true" />
-        </button>
+          <button
+            type="button"
+            data-testid="pip-pill-expand"
+            onClick={() => {
+              void setDesktopPipCollapsed(false);
+            }}
+            aria-label="Развернуть GG Mini"
+            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
+          >
+            <ExpandPillIcon className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            data-testid="pip-pill-close"
+            onClick={() => {
+              void closeDesktopPipWindow();
+            }}
+            aria-label="Закрыть GG Mini"
+            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+          >
+            <Icon name="X" className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     );
   }
@@ -268,10 +462,11 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
     <div
       data-testid="pip-window-shell"
       className={cn(
-        "flex h-screen w-screen flex-col overflow-hidden border border-border/80 bg-background text-foreground shadow-2xl",
+        "relative flex h-screen w-screen flex-col overflow-hidden border border-border/80 bg-background text-foreground shadow-2xl",
         isMac ? "rounded-2xl" : "rounded-lg",
       )}
     >
+      <PipResizeHandles />
       <header
         data-testid="pip-header"
         className={cn(

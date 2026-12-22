@@ -80,6 +80,16 @@ export const bbDesktopPipStateSchema = z
   .strict();
 export type BbDesktopPipState = z.infer<typeof bbDesktopPipStateSchema>;
 
+export const bbDesktopPipBoundsSchema = z
+  .object({
+    height: z.number().int().positive(),
+    width: z.number().int().positive(),
+    x: z.number().int(),
+    y: z.number().int(),
+  })
+  .strict();
+export type BbDesktopPipBounds = z.infer<typeof bbDesktopPipBoundsSchema>;
+
 export const bbDesktopClipboardContentSchema = z
   .object({
     text: z.string(),
@@ -200,6 +210,8 @@ export interface BbDesktopApi extends BbDesktopInfo {
   getPipState?(): Promise<BbDesktopPipState>;
   setPipCollapsed?(collapsed: boolean): Promise<BbDesktopPipState>;
   setPipAlwaysOnTop?(alwaysOnTop: boolean): Promise<BbDesktopPipState>;
+  getPipBounds?(): Promise<BbDesktopPipBounds | null>;
+  setPipBounds?(bounds: BbDesktopPipBounds): void;
   expandPipToMainWindow?(path?: string): Promise<void>;
   onPipStateChange?(
     listener: BbDesktopPipStateChangeHandler,

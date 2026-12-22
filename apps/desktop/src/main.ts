@@ -72,6 +72,7 @@ import {
   bbDesktopBrowserImportCookiesRequestSchema,
   bbDesktopLocaleSchema,
   bbDesktopPairServerRequestSchema,
+  bbDesktopPipBoundsSchema,
   bbDesktopPipOpenOptionsSchema,
   bbDesktopThemeSchema,
   type BbDesktopAppIcon,
@@ -296,6 +297,8 @@ import {
   BB_DESKTOP_PIP_SET_ALWAYS_ON_TOP_CHANNEL,
   BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL,
   BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL,
+  BB_DESKTOP_PIP_GET_BOUNDS_CHANNEL,
+  BB_DESKTOP_PIP_SET_BOUNDS_CHANNEL,
   CLOSE_WINDOW_REQUEST_TIMEOUT_MS,
 } from "./desktop-window-command-ipc.js";
 import { createDesktopPowerStateMonitor } from "./desktop-power-state.js";
@@ -2997,6 +3000,16 @@ function registerDesktopUpdateIpc(): void {
       );
     },
   );
+  ipcMain.handle(BB_DESKTOP_PIP_GET_BOUNDS_CHANNEL, (event) => {
+    if (!isAuthorizedPipSender(event.sender.id)) return null;
+    return desktopPipWindowController?.getBounds() ?? null;
+  });
+  ipcMain.on(BB_DESKTOP_PIP_SET_BOUNDS_CHANNEL, (event, payload: unknown) => {
+    if (!isAuthorizedPipSender(event.sender.id)) return;
+    const parsed = bbDesktopPipBoundsSchema.safeParse(payload);
+    if (!parsed.success) return;
+    desktopPipWindowController?.setBounds(parsed.data);
+  });
   ipcMain.handle(
     BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL,
     async (event, path: unknown) => {

@@ -119,25 +119,32 @@ function player(key: string, rowId: string, signal: AbortSignal) {
     else if (!waiting) play();
     toggle.textContent = paused ? "Продолжить" : "Пауза";
   });
+  function playTrack(trackIndex: number, offset: number) {
+    const track = tracks[trackIndex];
+    if (!track) return;
+    index = trackIndex;
+    waiting = false;
+    resume = 0;
+    if (audio.src !== track.url) audio.src = track.url;
+    const maxOffset = Math.max(0, track.duration - 0.05);
+    audio.currentTime = Math.max(0, Math.min(offset, maxOffset));
+    audio.playbackRate = Number(rate.value);
+    if (!paused) play();
+    layout();
+  }
   function seek(t: number) {
     if (!tracks.length) return;
     let left = Math.max(0, Math.min(t, total - 0.01));
-    index = 0;
-    resume = 0;
+    let targetIndex = 0;
     for (const track of tracks) {
       if (left < track.duration) {
-        waiting = false;
-        if (audio.src !== track.url) audio.src = track.url;
-        audio.currentTime = left;
-        audio.playbackRate = Number(rate.value);
-        if (!paused) play();
-        layout();
+        playTrack(targetIndex, left);
         return;
       }
       left -= track.duration;
-      index++;
+      targetIndex++;
     }
-    layout();
+    playTrack(tracks.length - 1, Math.max(0, tracks[tracks.length - 1]!.duration - 0.05));
   }
   button("−10", () => seek(elapsed() - 10));
   const slider = document.createElement("input");
@@ -211,7 +218,7 @@ function player(key: string, rowId: string, signal: AbortSignal) {
   audio.onended = () => {
     index++;
     waiting = true;
-    if (index < tracks.length) seek(elapsed());
+    if (index < tracks.length) playTrack(index, 0);
     else if (done) finish();
   };
   return {
@@ -228,8 +235,18 @@ function player(key: string, rowId: string, signal: AbortSignal) {
       const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
       tracks.push({ url, duration });
       total += duration;
-      if (waiting && resume < total) seek(resume || elapsed());
-      else layout();
+      if (waiting) {
+        if (resume > 0) {
+          if (resume < total) seek(resume);
+          else layout();
+        } else if (index < tracks.length) {
+          playTrack(index, 0);
+        } else {
+          layout();
+        }
+      } else {
+        layout();
+      }
     },
     complete() {
       done = true;

@@ -51,3 +51,5 @@ export const BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL =
 export const BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL =
   "bb-desktop:pip-state-changed";
 export const BB_DESKTOP_PIP_NAVIGATE_CHANNEL = "bb-desktop:pip-navigate";
+export const BB_DESKTOP_PIP_GET_BOUNDS_CHANNEL = "bb-desktop:pip-get-bounds";
+export const BB_DESKTOP_PIP_SET_BOUNDS_CHANNEL = "bb-desktop:pip-set-bounds";

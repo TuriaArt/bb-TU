@@ -10,6 +10,7 @@ import {
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
+  BbDesktopPipBounds,
   BbDesktopPipOpenOptions,
   BbDesktopPipState,
 } from "@bb/desktop-contract";
@@ -156,12 +157,14 @@ export interface DesktopPipWindowController {
   close(): void;
   dispose(): void;
   expandToMainWindow(path?: string): Promise<void>;
+  getBounds(): BbDesktopPipBounds | null;
   getState(): BbDesktopPipState;
   getWindow(): BrowserWindow | null;
   isPipWebContents(webContentsId: number): boolean;
   open(options?: BbDesktopPipOpenOptions): Promise<BbDesktopPipState>;
   registerGlobalShortcut(): void;
   setAlwaysOnTop(alwaysOnTop: boolean): BbDesktopPipState;
+  setBounds(bounds: BbDesktopPipBounds): void;
   setCollapsed(collapsed: boolean): BbDesktopPipState;
   toggle(options?: BbDesktopPipOpenOptions): Promise<BbDesktopPipState>;
 }
@@ -544,6 +547,34 @@ export function createDesktopPipWindowController(
     return getState();
   }
 
+  function getBounds(): BbDesktopPipBounds | null {
+    if (pipWindow === null || pipWindow.isDestroyed()) return null;
+    const current = pipWindow.getBounds();
+    return {
+      height: Math.round(current.height),
+      width: Math.round(current.width),
+      x: Math.round(current.x),
+      y: Math.round(current.y),
+    };
+  }
+
+  function setBounds(next: BbDesktopPipBounds): void {
+    if (pipWindow === null || pipWindow.isDestroyed() || collapsed) return;
+    const workArea = screen.getDisplayMatching(next).workArea;
+    const clamped = clampRectangleToWorkArea(
+      {
+        height: Math.max(PIP_MIN_HEIGHT, next.height),
+        width: Math.max(PIP_MIN_WIDTH, next.width),
+        x: next.x,
+        y: next.y,
+      },
+      workArea,
+    );
+    pipWindow.setBounds(clamped, false);
+    expandedBounds = clamped;
+    schedulePersist();
+  }
+
   function setAlwaysOnTop(nextAlwaysOnTop: boolean): BbDesktopPipState {
     alwaysOnTop = nextAlwaysOnTop;
     if (pipWindow !== null && !pipWindow.isDestroyed()) {
@@ -611,6 +642,7 @@ export function createDesktopPipWindowController(
     close,
     dispose,
     expandToMainWindow,
+    getBounds,
     getState,
     getWindow: () => pipWindow,
     isPipWebContents: (webContentsId: number) =>
@@ -620,6 +652,7 @@ export function createDesktopPipWindowController(
     open,
     registerGlobalShortcut,
     setAlwaysOnTop,
+    setBounds,
     setCollapsed,
     toggle,
   };
