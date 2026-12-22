@@ -37,3 +37,17 @@ export const BB_DESKTOP_SIGN_IN_TO_CONNECT_CHANNEL =
 
 export const BB_DESKTOP_SET_ATTENTION_THREADS_CHANNEL =
   "bb-desktop:set-attention-threads";
+
+export const BB_DESKTOP_PIP_OPEN_CHANNEL = "bb-desktop:pip-open";
+export const BB_DESKTOP_PIP_CLOSE_CHANNEL = "bb-desktop:pip-close";
+export const BB_DESKTOP_PIP_TOGGLE_CHANNEL = "bb-desktop:pip-toggle";
+export const BB_DESKTOP_PIP_GET_STATE_CHANNEL = "bb-desktop:pip-get-state";
+export const BB_DESKTOP_PIP_SET_COLLAPSED_CHANNEL =
+  "bb-desktop:pip-set-collapsed";
+export const BB_DESKTOP_PIP_SET_ALWAYS_ON_TOP_CHANNEL =
+  "bb-desktop:pip-set-always-on-top";
+export const BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL =
+  "bb-desktop:pip-expand-to-main";
+export const BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL =
+  "bb-desktop:pip-state-changed";
+export const BB_DESKTOP_PIP_NAVIGATE_CHANNEL = "bb-desktop:pip-navigate";

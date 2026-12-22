@@ -1233,3 +1233,10 @@
 [data-bento-hide-sidebar="true"] [data-sidebar="gap"] {
   transition: none !important;
 }
+
+html[data-pip-surface="true"],
+body[data-pip-surface="true"],
+[data-pip-surface="true"] #root {
+  background: transparent !important;
+  overflow: hidden;
+}

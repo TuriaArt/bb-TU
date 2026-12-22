@@ -54,6 +54,9 @@ import {
   focusedPageTitleAtom,
 } from "./page-title";
 import { AppPageHeader, HEADER_ICON_BUTTON_CLASS } from "./AppPageHeader";
+import { PipLaunchButton } from "./PipLaunchButton";
+import { PipShellLayout } from "./PipShellLayout";
+import { isPipSurface } from "@/lib/pip-surface";
 import { stripProjectThreads } from "@/hooks/queries/project-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import {
@@ -526,6 +529,11 @@ function AppHeader({
       ) : (
         <PageHeaderActionsTarget />
       )}
+      <PipLaunchButton
+        className={cn(
+          usesDesktopChrome && MACOS_CHROME_CONTROL_NO_DRAG_CLASS,
+        )}
+      />
       {bentoEnabled ? (
         <Link
           to="/"
@@ -978,6 +986,23 @@ function AppLayoutContent({ children }: AppLayoutProps) {
     if (typeof document === "undefined") return;
     document.title = documentTitle;
   }, [documentTitle]);
+
+  if (isPipSurface()) {
+    return (
+      <TooltipProvider delayDuration={300} disableHoverableContent>
+        <ProjectActionsProvider>
+          <ThreadTitleMentionResourcesProvider {...titleMentionResources}>
+            <ThreadActionsProvider>
+              <BentoCompassActiveContext.Provider value={true}>
+                <PipShellLayout>{children}</PipShellLayout>
+              </BentoCompassActiveContext.Provider>
+              <PluginAppOverlays />
+            </ThreadActionsProvider>
+          </ThreadTitleMentionResourcesProvider>
+        </ProjectActionsProvider>
+      </TooltipProvider>
+    );
+  }
 
   return (
     <TooltipProvider delayDuration={300} disableHoverableContent>

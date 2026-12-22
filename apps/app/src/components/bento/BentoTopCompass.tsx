@@ -88,6 +88,7 @@ import {
 } from "@/lib/route-paths";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
 import { BentoAttentionModePicker } from "./BentoAttentionModePicker";
+import { PipLaunchButton } from "@/components/layout/PipLaunchButton";
 import { BentoPulsePopover } from "./BentoPulsePopover";
 import { BentoQuickInboxPopover } from "./BentoQuickInboxPopover";
 import { BentoThreadSplitControls } from "./BentoThreadSplitControls";
@@ -1141,6 +1142,8 @@ export function BentoTopCompass() {
             activeProjectId={effectiveProjectId ?? null}
           />
         </div>
+
+        <PipLaunchButton className="bb-bento-pressable" />
 
         <Popover>
           <PopoverTrigger asChild>

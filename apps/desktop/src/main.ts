@@ -72,9 +72,11 @@ import {
   bbDesktopBrowserImportCookiesRequestSchema,
   bbDesktopLocaleSchema,
   bbDesktopPairServerRequestSchema,
+  bbDesktopPipOpenOptionsSchema,
   bbDesktopThemeSchema,
   type BbDesktopAppIcon,
   type BbDesktopInfo,
+  type BbDesktopPipState,
   type BbDesktopServerList,
   type BbDesktopPairServerResult,
   type BbDesktopWindowState,
@@ -286,9 +288,21 @@ import {
   BB_DESKTOP_OPEN_SERVER_DAEMON_LOGS_CHANNEL,
   BB_DESKTOP_WINDOW_STATE_CHANGED_CHANNEL,
   BB_DESKTOP_POWER_STATE_CHANGED_CHANNEL,
+  BB_DESKTOP_PIP_OPEN_CHANNEL,
+  BB_DESKTOP_PIP_CLOSE_CHANNEL,
+  BB_DESKTOP_PIP_TOGGLE_CHANNEL,
+  BB_DESKTOP_PIP_GET_STATE_CHANNEL,
+  BB_DESKTOP_PIP_SET_COLLAPSED_CHANNEL,
+  BB_DESKTOP_PIP_SET_ALWAYS_ON_TOP_CHANNEL,
+  BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL,
+  BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL,
   CLOSE_WINDOW_REQUEST_TIMEOUT_MS,
 } from "./desktop-window-command-ipc.js";
 import { createDesktopPowerStateMonitor } from "./desktop-power-state.js";
+import {
+  createDesktopPipWindowController,
+  type DesktopPipWindowController,
+} from "./desktop-pip-window.js";
 import {
   BB_BROWSER_PARTITION,
   createDesktopBrowserViewManager,
@@ -471,6 +485,7 @@ const logViewerCopyRequestSchema = z
   .strict();
 
 let desktopWindowFactory: DesktopWindowFactory | null = null;
+let desktopPipWindowController: DesktopPipWindowController | null = null;
 let desktopBrowserViewManager: DesktopBrowserViewManager | null = null;
 let desktopFindViewManager: DesktopFindViewManager | null = null;
 let desktopBrowserBroker: DesktopBrowserBroker | null = null;
@@ -2917,6 +2932,79 @@ function registerDesktopUpdateIpc(): void {
   ipcMain.handle(BB_DESKTOP_GET_POWER_STATE_CHANNEL, () => {
     return desktopPowerStateMonitor.getState();
   });
+  const isAuthorizedPipSender = (webContentsId: number): boolean =>
+    applicationWindowWebContentsIds.has(webContentsId) ||
+    (desktopPipWindowController?.isPipWebContents(webContentsId) ?? false);
+  const emptyPipState = (): BbDesktopPipState => ({
+    alwaysOnTop: true,
+    collapsed: false,
+    open: false,
+    shortcut: null,
+  });
+  ipcMain.handle(BB_DESKTOP_PIP_GET_STATE_CHANNEL, (event) => {
+    if (!isAuthorizedPipSender(event.sender.id)) return emptyPipState();
+    return desktopPipWindowController?.getState() ?? emptyPipState();
+  });
+  ipcMain.handle(
+    BB_DESKTOP_PIP_OPEN_CHANNEL,
+    async (event, payload: unknown) => {
+      if (!isAuthorizedPipSender(event.sender.id)) return emptyPipState();
+      const parsed =
+        payload === undefined
+          ? { data: undefined, success: true as const }
+          : bbDesktopPipOpenOptionsSchema.safeParse(payload);
+      if (!parsed.success || desktopPipWindowController === null) {
+        return desktopPipWindowController?.getState() ?? emptyPipState();
+      }
+      return desktopPipWindowController.open(parsed.data);
+    },
+  );
+  ipcMain.handle(BB_DESKTOP_PIP_CLOSE_CHANNEL, (event) => {
+    if (!isAuthorizedPipSender(event.sender.id)) return;
+    desktopPipWindowController?.close();
+  });
+  ipcMain.handle(
+    BB_DESKTOP_PIP_TOGGLE_CHANNEL,
+    async (event, payload: unknown) => {
+      if (!isAuthorizedPipSender(event.sender.id)) return emptyPipState();
+      const parsed =
+        payload === undefined
+          ? { data: undefined, success: true as const }
+          : bbDesktopPipOpenOptionsSchema.safeParse(payload);
+      if (!parsed.success || desktopPipWindowController === null) {
+        return desktopPipWindowController?.getState() ?? emptyPipState();
+      }
+      return desktopPipWindowController.toggle(parsed.data);
+    },
+  );
+  ipcMain.handle(
+    BB_DESKTOP_PIP_SET_COLLAPSED_CHANNEL,
+    (event, collapsed: unknown) => {
+      if (!isAuthorizedPipSender(event.sender.id) || typeof collapsed !== "boolean") {
+        return desktopPipWindowController?.getState() ?? emptyPipState();
+      }
+      return desktopPipWindowController?.setCollapsed(collapsed) ?? emptyPipState();
+    },
+  );
+  ipcMain.handle(
+    BB_DESKTOP_PIP_SET_ALWAYS_ON_TOP_CHANNEL,
+    (event, alwaysOnTop: unknown) => {
+      if (!isAuthorizedPipSender(event.sender.id) || typeof alwaysOnTop !== "boolean") {
+        return desktopPipWindowController?.getState() ?? emptyPipState();
+      }
+      return (
+        desktopPipWindowController?.setAlwaysOnTop(alwaysOnTop) ?? emptyPipState()
+      );
+    },
+  );
+  ipcMain.handle(
+    BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL,
+    async (event, path: unknown) => {
+      if (!isAuthorizedPipSender(event.sender.id)) return;
+      const safePath = typeof path === "string" ? path : undefined;
+      await desktopPipWindowController?.expandToMainWindow(safePath);
+    },
+  );
   ipcMain.handle(BB_DESKTOP_OPEN_SERVER_DAEMON_LOGS_CHANNEL, async () => {
     await openLocalLogs();
   });
@@ -3666,6 +3754,7 @@ async function runDesktopApp(): Promise<void> {
   await app.whenReady();
   desktopPowerStateMonitor.start();
   app.on("will-quit", () => {
+    desktopPipWindowController?.dispose();
     desktopPowerStateMonitor.stop();
   });
   powerMonitor.on("shutdown", () => {
@@ -4198,14 +4287,90 @@ async function runDesktopApp(): Promise<void> {
       void shell.openExternal(openArgs.url);
     },
     onWindowCreated: registerApplicationWindow,
-    shouldCloseWindow: () =>
-      quitController.shouldCloseWindow(
+    shouldCloseWindow: () => {
+      const pipWin = desktopPipWindowController?.getWindow() ?? null;
+      const mainWindowCount = BrowserWindow.getAllWindows().filter(
+        (win) => !win.isDestroyed() && win !== pipWin,
+      ).length;
+      return quitController.shouldCloseWindow(
         process.platform,
-        BrowserWindow.getAllWindows().length === 1,
-      ),
+        mainWindowCount === 1,
+      );
+    },
     preloadPath,
     userDataPath,
   });
+  const resolveActiveServerBaseUrl = (): string | null => {
+    const target = serverTargetStore?.getTarget();
+    if (target?.kind === "connect") return target.server.url;
+    if (target?.kind === "custom") return target.url;
+    return currentRuntime?.serverUrl ?? builtinServerUrl ?? null;
+  };
+  desktopPipWindowController = createDesktopPipWindowController({
+    getBackgroundColor: () =>
+      nativeTheme.shouldUseDarkColors ? "#111214" : "#ffffff",
+    getIcon: () =>
+      currentDesktopWindowIcon ?? nativeImage.createFromPath(iconPath),
+    getServerUrl: resolveActiveServerBaseUrl,
+    async onExpandToMainWindow(targetPath) {
+      const pipWin = desktopPipWindowController?.getWindow() ?? null;
+      const mainWin = BrowserWindow.getAllWindows().find(
+        (win) =>
+          !win.isDestroyed() &&
+          win !== pipWin &&
+          applicationWindowWebContentsIds.has(win.webContents.id),
+      );
+      const baseUrl = resolveActiveServerBaseUrl();
+      const normalizedPath =
+        targetPath && targetPath.startsWith("/") && !targetPath.startsWith("//")
+          ? targetPath
+          : null;
+      if (mainWin) {
+        if (mainWin.isMinimized()) mainWin.restore();
+        mainWin.show();
+        if (process.platform === "darwin") app.focus({ steal: true });
+        mainWin.focus();
+        if (normalizedPath && baseUrl) {
+          try {
+            const currentUrl = new URL(mainWin.webContents.getURL());
+            const nextUrl = new URL(normalizedPath, baseUrl);
+            if (
+              nextUrl.origin === currentUrl.origin &&
+              nextUrl.pathname !== currentUrl.pathname
+            ) {
+              await mainWin.loadURL(nextUrl.toString());
+            }
+          } catch {}
+        }
+        return;
+      }
+      if (desktopWindowFactory && baseUrl) {
+        const initialUrl = normalizedPath
+          ? new URL(normalizedPath, baseUrl).toString()
+          : baseUrl;
+        await desktopWindowFactory.createWindow({
+          initialUrl,
+          stateKey: `window-${randomUUID()}`,
+        });
+      }
+    },
+    onStateChanged(state) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (win.isDestroyed()) continue;
+        const wcId = win.webContents.id;
+        if (
+          applicationWindowWebContentsIds.has(wcId) ||
+          desktopPipWindowController?.isPipWebContents(wcId)
+        ) {
+          win.webContents.send(BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL, state);
+        }
+      }
+    },
+    preloadPath,
+    userDataPath,
+    warn: (message) => desktopLogger.warn(message),
+  });
+  desktopPipWindowController.registerGlobalShortcut();
   installLogViewerIpcHandlers();
 
   refreshApplicationMenu();
