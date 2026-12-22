@@ -61,6 +61,35 @@ export type BbDesktopLocale = z.infer<typeof bbDesktopLocaleSchema>;
 export const bbDesktopAppIconSchema = z.enum(["classic", "prism", "diamond"]);
 export type BbDesktopAppIcon = z.infer<typeof bbDesktopAppIconSchema>;
 
+export const bbDesktopPipOpenOptionsSchema = z
+  .object({
+    path: z.string().min(1).max(2048).optional(),
+  })
+  .strict();
+export type BbDesktopPipOpenOptions = z.infer<
+  typeof bbDesktopPipOpenOptionsSchema
+>;
+
+export const bbDesktopPipStateSchema = z
+  .object({
+    alwaysOnTop: z.boolean(),
+    collapsed: z.boolean(),
+    open: z.boolean(),
+    shortcut: z.string().nullable(),
+  })
+  .strict();
+export type BbDesktopPipState = z.infer<typeof bbDesktopPipStateSchema>;
+
+export const bbDesktopPipBoundsSchema = z
+  .object({
+    height: z.number().int().positive(),
+    width: z.number().int().positive(),
+    x: z.number().int(),
+    y: z.number().int(),
+  })
+  .strict();
+export type BbDesktopPipBounds = z.infer<typeof bbDesktopPipBoundsSchema>;
+
 export const bbDesktopClipboardContentSchema = z
   .object({
     text: z.string(),
@@ -107,6 +136,8 @@ export type BbDesktopWindowStateChangeHandler = (
 export type BbDesktopPowerStateChangeHandler = (
   state: BbDesktopPowerState,
 ) => void;
+export type BbDesktopPipStateChangeHandler = (state: BbDesktopPipState) => void;
+export type BbDesktopPipNavigateHandler = (path: string) => void;
 export type BbDesktopZoomChangeHandler = (zoomFactor: number) => void;
 export type BbDesktopOpenNewTabHandler = () => void;
 export type BbDesktopAppCommandHandler = (command: AppCommandId) => void;
@@ -171,5 +202,22 @@ export interface BbDesktopApi extends BbDesktopInfo {
   setLocale?(locale: BbDesktopLocale): void;
   getAppIcon?(): Promise<BbDesktopAppIcon | null>;
   setAppIcon?(icon: BbDesktopAppIcon): Promise<boolean>;
+  openPipWindow?(options?: BbDesktopPipOpenOptions): Promise<BbDesktopPipState>;
+  closePipWindow?(): Promise<void>;
+  togglePipWindow?(
+    options?: BbDesktopPipOpenOptions,
+  ): Promise<BbDesktopPipState>;
+  getPipState?(): Promise<BbDesktopPipState>;
+  setPipCollapsed?(collapsed: boolean): Promise<BbDesktopPipState>;
+  setPipAlwaysOnTop?(alwaysOnTop: boolean): Promise<BbDesktopPipState>;
+  getPipBounds?(): Promise<BbDesktopPipBounds | null>;
+  setPipBounds?(bounds: BbDesktopPipBounds): void;
+  expandPipToMainWindow?(path?: string): Promise<void>;
+  onPipStateChange?(
+    listener: BbDesktopPipStateChangeHandler,
+  ): BbDesktopInfoUnsubscribe;
+  onPipNavigate?(
+    listener: BbDesktopPipNavigateHandler,
+  ): BbDesktopInfoUnsubscribe;
   writeClipboard?(content: BbDesktopClipboardContent): Promise<void>;
 }

@@ -1233,3 +1233,18 @@
 [data-bento-hide-sidebar="true"] [data-sidebar="gap"] {
   transition: none !important;
 }
+
+html[data-pip-surface="true"],
+body[data-pip-surface="true"],
+[data-pip-surface="true"] #root {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+[data-pip-surface="true"] [data-scroll-footer] {
+  padding: 4px 10px 10px !important;
+}
+
+[data-pip-collapsed="true"] [aria-label="Озвучка ответа"] {
+  display: none !important;
+}

@@ -142,3 +142,84 @@ it("removes technical values before splitting but retains prose and labels", () 
     ),
   ).toEqual([]);
 });
+
+it("advances cleanly across multi-chunk tracks without IEEE-754 looping", async () => {
+  const { default: reading } = await import("./read-aloud");
+  const { toggleReading } = reading;
+  const urls: string[] = [];
+  let urlCounter = 0;
+  vi.stubGlobal("CSS", { escape: (text: string) => text });
+  vi.stubGlobal("URL", {
+    createObjectURL: () => {
+      const next = `blob:chunk-${++urlCounter}`;
+      urls.push(next);
+      return next;
+    },
+    revokeObjectURL: vi.fn(),
+  });
+  let instance:
+    | {
+        src: string;
+        currentTime: number;
+        playbackRate: number;
+        preservesPitch: boolean;
+        onended: ((ev: Event) => void) | null;
+        ontimeupdate: ((ev: Event) => void) | null;
+        play: ReturnType<typeof vi.fn>;
+        pause: ReturnType<typeof vi.fn>;
+        removeAttribute: ReturnType<typeof vi.fn>;
+      }
+    | undefined;
+  vi.stubGlobal(
+    "Audio",
+    class {
+      src = "";
+      currentTime = 0;
+      playbackRate = 1;
+      preservesPitch = true;
+      onended: ((ev: Event) => void) | null = null;
+      ontimeupdate: ((ev: Event) => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      removeAttribute = vi.fn();
+      constructor() {
+        instance = this;
+      }
+    },
+  );
+  // Choose chunk byte sizes whose durations (bytes / 48000) suffer IEEE-754 sum/subtract drift:
+  // (14400 + 28800 + 48000*7 + ...) -> 0.3 + 0.6 + 0.7 etc.
+  const sizes = [14400, 28800, 33600, 480000];
+  let callIndex = 0;
+  const load = async () => {
+    const size = sizes[callIndex++] ?? 48000;
+    return { audio: btoa("a".repeat(size + 44)) };
+  };
+  try {
+    await toggleReading(
+      "thread:loop-check",
+      "Первое предложение. Второе предложение. Третье предложение. Четвертое предложение.",
+      load,
+      "row-loop",
+    );
+    if (!instance) throw new Error("Missing audio instance");
+    const playedSrcs: string[] = [instance.src];
+    for (let i = 0; i < 3; i++) {
+      instance.onended?.(new Event("ended"));
+      playedSrcs.push(instance.src);
+    }
+    expect(playedSrcs).toEqual([
+      "blob:chunk-1",
+      "blob:chunk-2",
+      "blob:chunk-3",
+      "blob:chunk-4",
+    ]);
+    instance.onended?.(new Event("ended"));
+    expect(
+      document.querySelectorAll('[aria-label="Озвучка ответа"]'),
+    ).toHaveLength(0);
+  } finally {
+    reading.stop();
+    vi.unstubAllGlobals();
+  }
+});

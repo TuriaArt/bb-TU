@@ -33,11 +33,19 @@ import {
   bbDesktopAppIconSchema,
   bbDesktopInfoSchema,
   bbDesktopLocaleSchema,
+  bbDesktopPipBoundsSchema,
+  bbDesktopPipOpenOptionsSchema,
+  bbDesktopPipStateSchema,
   bbDesktopPowerStateSchema,
   bbDesktopWindowStateSchema,
   type BbDesktopApi,
   type BbDesktopAppIcon,
   type BbDesktopAppCommandHandler,
+  type BbDesktopPipBounds,
+  type BbDesktopPipOpenOptions,
+  type BbDesktopPipNavigateHandler,
+  type BbDesktopPipState,
+  type BbDesktopPipStateChangeHandler,
   type BbDesktopBrowserApi,
   type BbDesktopBrowserFindResultHandler,
   type BbDesktopWindowFindRequest,
@@ -133,6 +141,17 @@ import {
   BB_DESKTOP_WINDOW_STATE_CHANGED_CHANNEL,
   BB_DESKTOP_POWER_STATE_CHANGED_CHANNEL,
   BB_DESKTOP_WRITE_CLIPBOARD_CHANNEL,
+  BB_DESKTOP_PIP_OPEN_CHANNEL,
+  BB_DESKTOP_PIP_CLOSE_CHANNEL,
+  BB_DESKTOP_PIP_TOGGLE_CHANNEL,
+  BB_DESKTOP_PIP_GET_STATE_CHANNEL,
+  BB_DESKTOP_PIP_SET_COLLAPSED_CHANNEL,
+  BB_DESKTOP_PIP_SET_ALWAYS_ON_TOP_CHANNEL,
+  BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL,
+  BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL,
+  BB_DESKTOP_PIP_NAVIGATE_CHANNEL,
+  BB_DESKTOP_PIP_GET_BOUNDS_CHANNEL,
+  BB_DESKTOP_PIP_SET_BOUNDS_CHANNEL,
 } from "./desktop-window-command-ipc.js";
 import {
   getDesktopVersion,
@@ -172,9 +191,29 @@ const listeners = new Set<BbDesktopInfoChangeHandler>();
 const appCommandListeners = new Set<BbDesktopAppCommandHandler>();
 const windowStateListeners = new Set<BbDesktopWindowStateChangeHandler>();
 const powerStateListeners = new Set<BbDesktopPowerStateChangeHandler>();
+const pipStateListeners = new Set<BbDesktopPipStateChangeHandler>();
+const pipNavigateListeners = new Set<BbDesktopPipNavigateHandler>();
 let currentInfo = createInitialDesktopInfo();
 let currentWindowState = createInitialDesktopWindowState();
 let currentPowerState = createInitialDesktopPowerState();
+let currentPipState: BbDesktopPipState = {
+  alwaysOnTop: true,
+  collapsed: false,
+  open: false,
+  shortcut: null,
+};
+
+function applyDesktopPipStatePayload(payload: unknown): BbDesktopPipState | null {
+  const parsed = bbDesktopPipStateSchema.safeParse(payload);
+  if (!parsed.success) {
+    return null;
+  }
+  currentPipState = parsed.data;
+  for (const listener of pipStateListeners) {
+    listener(currentPipState);
+  }
+  return currentPipState;
+}
 
 function notifyListeners(): void {
   for (const listener of listeners) {
@@ -654,6 +693,84 @@ const bbDesktopApi: BbDesktopApi = {
       parsed.data,
     )) === true;
   },
+  async openPipWindow(
+    options?: BbDesktopPipOpenOptions,
+  ): Promise<BbDesktopPipState> {
+    const parsed =
+      options === undefined
+        ? { data: undefined, success: true as const }
+        : bbDesktopPipOpenOptionsSchema.safeParse(options);
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_OPEN_CHANNEL,
+      parsed.success ? parsed.data : undefined,
+    );
+    return applyDesktopPipStatePayload(payload) ?? currentPipState;
+  },
+  async closePipWindow(): Promise<void> {
+    await ipcRenderer.invoke(BB_DESKTOP_PIP_CLOSE_CHANNEL);
+  },
+  async togglePipWindow(
+    options?: BbDesktopPipOpenOptions,
+  ): Promise<BbDesktopPipState> {
+    const parsed =
+      options === undefined
+        ? { data: undefined, success: true as const }
+        : bbDesktopPipOpenOptionsSchema.safeParse(options);
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_TOGGLE_CHANNEL,
+      parsed.success ? parsed.data : undefined,
+    );
+    return applyDesktopPipStatePayload(payload) ?? currentPipState;
+  },
+  async getPipState(): Promise<BbDesktopPipState> {
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_GET_STATE_CHANNEL,
+    );
+    return applyDesktopPipStatePayload(payload) ?? currentPipState;
+  },
+  async setPipCollapsed(collapsed: boolean): Promise<BbDesktopPipState> {
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_SET_COLLAPSED_CHANNEL,
+      Boolean(collapsed),
+    );
+    return applyDesktopPipStatePayload(payload) ?? currentPipState;
+  },
+  async setPipAlwaysOnTop(alwaysOnTop: boolean): Promise<BbDesktopPipState> {
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_SET_ALWAYS_ON_TOP_CHANNEL,
+      Boolean(alwaysOnTop),
+    );
+    return applyDesktopPipStatePayload(payload) ?? currentPipState;
+  },
+  async getPipBounds(): Promise<BbDesktopPipBounds | null> {
+    const payload: unknown = await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_GET_BOUNDS_CHANNEL,
+    );
+    const parsed = bbDesktopPipBoundsSchema.safeParse(payload);
+    return parsed.success ? parsed.data : null;
+  },
+  setPipBounds(bounds: BbDesktopPipBounds): void {
+    const parsed = bbDesktopPipBoundsSchema.safeParse(bounds);
+    if (!parsed.success) return;
+    ipcRenderer.send(BB_DESKTOP_PIP_SET_BOUNDS_CHANNEL, parsed.data);
+  },
+  async expandPipToMainWindow(path?: string): Promise<void> {
+    await ipcRenderer.invoke(
+      BB_DESKTOP_PIP_EXPAND_TO_MAIN_CHANNEL,
+      typeof path === "string" ? path : undefined,
+    );
+  },
+  onPipStateChange(
+    listener: BbDesktopPipStateChangeHandler,
+  ): BbDesktopInfoUnsubscribe {
+    listener(currentPipState);
+    return addListener(pipStateListeners, listener);
+  },
+  onPipNavigate(
+    listener: BbDesktopPipNavigateHandler,
+  ): BbDesktopInfoUnsubscribe {
+    return addListener(pipNavigateListeners, listener);
+  },
   async writeClipboard(content: BbDesktopClipboardContent): Promise<void> {
     await ipcRenderer.invoke(BB_DESKTOP_WRITE_CLIPBOARD_CHANNEL, content);
   },
@@ -673,6 +790,25 @@ ipcRenderer.on(
   BB_DESKTOP_WINDOW_STATE_CHANGED_CHANNEL,
   (_event, payload: unknown) => {
     applyDesktopWindowStatePayload(payload);
+  },
+);
+
+ipcRenderer.on(
+  BB_DESKTOP_PIP_STATE_CHANGED_CHANNEL,
+  (_event, payload: unknown) => {
+    applyDesktopPipStatePayload(payload);
+  },
+);
+
+ipcRenderer.on(
+  BB_DESKTOP_PIP_NAVIGATE_CHANNEL,
+  (_event, payload: unknown) => {
+    if (typeof payload !== "string" || !payload.startsWith("/") || payload.startsWith("//")) {
+      return;
+    }
+    for (const listener of pipNavigateListeners) {
+      listener(payload);
+    }
   },
 );
 
@@ -781,5 +917,6 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 void invokeDesktopInfo(BB_DESKTOP_GET_INFO_CHANNEL);
 void invokeDesktopWindowState();
 void invokeDesktopPowerState();
+void bbDesktopApi.getPipState?.();
 
 contextBridge.exposeInMainWorld("bbDesktop", bbDesktopApi);

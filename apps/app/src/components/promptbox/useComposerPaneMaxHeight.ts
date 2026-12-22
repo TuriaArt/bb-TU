@@ -29,12 +29,15 @@ export function useComposerPaneMaxHeight(
     const pane = shell?.parentElement;
     const viewport = getScrollElement?.();
     if (!shell || !pane || !viewport) return;
+    const container =
+      pane.closest<HTMLElement>("[data-bottom-anchored-scroll-shell]") ??
+      viewport;
 
     const measure = () => {
       const composerRoot = composerRootWithin(shell);
       if (!composerRoot) return;
       const nextMaxHeight = getComposerPaneMaxHeight({
-        viewportHeight: viewport.clientHeight,
+        viewportHeight: container.clientHeight,
         paneHeight: pane.getBoundingClientRect().height,
         composerHeight: composerRoot.getBoundingClientRect().height,
       });
@@ -43,7 +46,7 @@ export function useComposerPaneMaxHeight(
       );
     };
     measure();
-    const unobserve = observeSharedResize([viewport, pane, shell], {
+    const unobserve = observeSharedResize([container, pane, shell], {
       read: () => undefined,
       write: measure,
     });

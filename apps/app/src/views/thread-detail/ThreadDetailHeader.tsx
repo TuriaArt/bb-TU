@@ -35,6 +35,7 @@ import {
   MACOS_WINDOW_NO_DRAG_CLASS,
   shouldUseMacosDesktopChrome,
 } from "@/lib/bb-desktop";
+import { isPipSurface } from "@/lib/pip-surface";
 import { useIsSidebarFramed } from "@/components/ui/sidebar.js";
 import { cn } from "@bb/shared-ui/lib/utils";
 import {
@@ -450,6 +451,9 @@ export function ThreadDetailHeader({
   );
 
   if (suppressesBentoDuplicateHeader && !isEditing && !onClosePane) {
+    if (isPipSurface()) {
+      return null;
+    }
     return (
       <header
         ref={headerRef}

@@ -19,6 +19,7 @@ import {
   useParams,
 } from "react-router-dom";
 import { AppLayout } from "./components/layout/AppLayout";
+import { isPipSurface } from "./lib/pip-surface";
 import { AuthCallbackView } from "./views/AuthCallbackView";
 import { ThemeBackdrop } from "./components/ThemeBackdrop";
 import { QuickCreateProjectProvider } from "./hooks/useQuickCreateProject";
@@ -348,7 +349,8 @@ function preloadMarkdownHtml() {
 export function AppRoutes() {
   const location = useLocation();
   const { isThreadView } = useRouteState();
-  const bentoEnabled = useAtomValue(bentoWorkspaceEnabledAtom);
+  const rawBentoEnabled = useAtomValue(bentoWorkspaceEnabledAtom);
+  const bentoEnabled = rawBentoEnabled && !isPipSurface();
   const isBentoComposeView = bentoEnabled && isBentoComposeLocation(location);
   const isRootComposeView =
     location.pathname === APP_ROOT_ROUTE_PATH &&

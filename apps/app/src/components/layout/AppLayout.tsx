@@ -54,6 +54,9 @@ import {
   focusedPageTitleAtom,
 } from "./page-title";
 import { AppPageHeader, HEADER_ICON_BUTTON_CLASS } from "./AppPageHeader";
+import { PipLaunchButton } from "./PipLaunchButton";
+import { PipShellLayout } from "./PipShellLayout";
+import { isPipSurface } from "@/lib/pip-surface";
 import { stripProjectThreads } from "@/hooks/queries/project-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import {
@@ -252,7 +255,7 @@ function SidebarStateBridge({
     <SidebarProvider
       width={`${sidebarLiveWidth ?? sidebarWidth}px`}
       collapsedRailWidth={
-        hasRail ? NAV_RAIL_COLLAPSED_SIDEBAR_WIDTH : undefined
+        hasRail && !isBentoFrame ? NAV_RAIL_COLLAPSED_SIDEBAR_WIDTH : undefined
       }
       framed={usesDesktopChrome}
       data-testid="app-layout-root"
@@ -526,6 +529,11 @@ function AppHeader({
       ) : (
         <PageHeaderActionsTarget />
       )}
+      <PipLaunchButton
+        className={cn(
+          usesDesktopChrome && MACOS_CHROME_CONTROL_NO_DRAG_CLASS,
+        )}
+      />
       {bentoEnabled ? (
         <Link
           to="/"
@@ -613,14 +621,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
   const isBentoCanvas =
     bentoEnabled &&
     ((isRootView && !isBentoComposeRoute) || isProjectBentoRoute);
-  const isBentoSidebarHidden =
-    bentoEnabled &&
-    (isBentoCanvas ||
-      isThreadView ||
-      isBentoComposeRoute ||
-      isProjectsIndexRoute ||
-      isAnyPluginRoute ||
-      isAnySkillsRoute);
+  const isBentoSidebarHidden = false;
   const showBentoCompass =
     bentoEnabled &&
     (isBentoCanvas ||
@@ -979,6 +980,23 @@ function AppLayoutContent({ children }: AppLayoutProps) {
     document.title = documentTitle;
   }, [documentTitle]);
 
+  if (isPipSurface()) {
+    return (
+      <TooltipProvider delayDuration={300} disableHoverableContent>
+        <ProjectActionsProvider>
+          <ThreadTitleMentionResourcesProvider {...titleMentionResources}>
+            <ThreadActionsProvider>
+              <BentoCompassActiveContext.Provider value={true}>
+                <PipShellLayout>{children}</PipShellLayout>
+              </BentoCompassActiveContext.Provider>
+              <PluginAppOverlays />
+            </ThreadActionsProvider>
+          </ThreadTitleMentionResourcesProvider>
+        </ProjectActionsProvider>
+      </TooltipProvider>
+    );
+  }
+
   return (
     <TooltipProvider delayDuration={300} disableHoverableContent>
       {isGlobalSettingsView ? (
@@ -1069,7 +1087,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                   </div>
                 </BentoCompassActiveContext.Provider>
               </SidebarInset>
-              {!isBentoSidebarHidden ? (
+              {!showBentoCompass && !isBentoSidebarHidden ? (
                 <SidebarTriggerOverlay
                   reserveMacosTrafficLights={reserveMacosTrafficLights}
                   usesDesktopChrome={usesDesktopChrome}

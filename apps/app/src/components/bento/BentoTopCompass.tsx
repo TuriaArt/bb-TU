@@ -14,6 +14,7 @@ import { useAppCommandRunner } from "@/components/commands/AppCommandProvider";
 import { preloadThreadSecondaryPanel } from "@/components/secondary-panel/lazySecondaryPanelComponents";
 import { RIGHT_PANEL_TOGGLE_ICON_NAME } from "@/components/secondary-panel/panelToggleControlState";
 import {
+  SidebarTrigger,
   useIsSidebarFramed,
   useIsSidebarShowing,
   useSidebarKeepsCollapsedRail,
@@ -88,6 +89,7 @@ import {
 } from "@/lib/route-paths";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
 import { BentoAttentionModePicker } from "./BentoAttentionModePicker";
+import { PipLaunchButton } from "@/components/layout/PipLaunchButton";
 import { BentoPulsePopover } from "./BentoPulsePopover";
 import { BentoQuickInboxPopover } from "./BentoQuickInboxPopover";
 import { BentoThreadSplitControls } from "./BentoThreadSplitControls";
@@ -169,14 +171,7 @@ export function BentoTopCompass() {
   const isBentoCanvas =
     bentoEnabled &&
     ((isRootView && !isBentoComposeRoute) || isProjectBentoRoute);
-  const isBentoSidebarHidden =
-    bentoEnabled &&
-    (isBentoCanvas ||
-      isThreadView ||
-      isBentoComposeRoute ||
-      isProjectsIndexRoute ||
-      isAnyPluginRoute ||
-      isAnySkillsRoute);
+  const isBentoSidebarHidden = false;
   const composeSearchProjectId = isBentoComposeRoute
     ? new URLSearchParams(location.search).get("projectId")?.trim() || null
     : null;
@@ -592,6 +587,24 @@ export function BentoTopCompass() {
         )}
       >
         <div className="mr-0.5 flex shrink-0 items-center gap-0.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <SidebarTrigger
+                data-testid="bento-sidebar-toggle"
+                aria-label={
+                  isSidebarShowing
+                    ? "Скрыть боковую панель"
+                    : "Показать боковую панель"
+                }
+                className="bb-bento-pressable inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
+              />
+            </TooltipTrigger>
+            <TooltipContent>
+              {isSidebarShowing
+                ? "Скрыть боковую панель"
+                : "Показать боковую панель"}
+            </TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -1141,6 +1154,8 @@ export function BentoTopCompass() {
             activeProjectId={effectiveProjectId ?? null}
           />
         </div>
+
+        <PipLaunchButton className="bb-bento-pressable" />
 
         <Popover>
           <PopoverTrigger asChild>
