@@ -23,6 +23,7 @@ import { useThread } from "@/hooks/queries/thread-queries";
 import { useRouteState } from "@/hooks/useRouteState";
 import {
   getBbDesktopInfo,
+  MACOS_APP_REGION_NO_DRAG_CLASS,
   MACOS_WINDOW_DRAG_CLASS,
   MACOS_WINDOW_NO_DRAG_CLASS,
 } from "@/lib/bb-desktop";
@@ -245,7 +246,7 @@ function PipResizeHandles() {
           onPointerCancel={finishResize}
           className={cn(
             "fixed z-50 touch-none select-none",
-            MACOS_WINDOW_NO_DRAG_CLASS,
+            MACOS_APP_REGION_NO_DRAG_CLASS,
             className,
           )}
         />
