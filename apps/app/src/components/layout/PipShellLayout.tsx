@@ -157,14 +157,14 @@ const RESIZE_HANDLE_CONFIGS: readonly {
   className: string;
   edge: PipResizeEdge;
 }[] = [
-  { className: "top-0 right-5 left-5 h-2 cursor-ns-resize", edge: "n" },
-  { className: "right-5 bottom-0 left-5 h-2 cursor-ns-resize", edge: "s" },
-  { className: "top-5 right-0 bottom-5 w-2 cursor-ew-resize", edge: "e" },
-  { className: "top-5 bottom-5 left-0 w-2 cursor-ew-resize", edge: "w" },
-  { className: "top-0 left-0 size-5 cursor-nwse-resize", edge: "nw" },
-  { className: "top-0 right-0 size-5 cursor-nesw-resize", edge: "ne" },
-  { className: "bottom-0 left-0 size-5 cursor-nesw-resize", edge: "sw" },
-  { className: "right-0 bottom-0 size-5 cursor-nwse-resize", edge: "se" },
+  { className: "top-0 right-4 left-4 h-1 cursor-ns-resize", edge: "n" },
+  { className: "right-4 bottom-0 left-4 h-1.5 cursor-ns-resize", edge: "s" },
+  { className: "top-4 right-0 bottom-4 w-1.5 cursor-ew-resize", edge: "e" },
+  { className: "top-4 bottom-4 left-0 w-1.5 cursor-ew-resize", edge: "w" },
+  { className: "top-0 left-0 size-4 cursor-nwse-resize", edge: "nw" },
+  { className: "top-0 right-0 size-4 cursor-nesw-resize", edge: "ne" },
+  { className: "bottom-0 left-0 size-4 cursor-nesw-resize", edge: "sw" },
+  { className: "right-0 bottom-0 size-4 cursor-nwse-resize", edge: "se" },
 ];
 
 function PipResizeHandles() {
@@ -254,6 +254,24 @@ function PipResizeHandles() {
         />
       ))}
     </>
+  );
+}
+
+function DragGripIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 12 16"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="3.5" cy="4" r="1.15" />
+      <circle cx="8.5" cy="4" r="1.15" />
+      <circle cx="3.5" cy="8" r="1.15" />
+      <circle cx="8.5" cy="8" r="1.15" />
+      <circle cx="3.5" cy="12" r="1.15" />
+      <circle cx="8.5" cy="12" r="1.15" />
+    </svg>
   );
 }
 
@@ -473,10 +491,16 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
       <header
         data-testid="pip-header"
         className={cn(
-          "flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-border/60 bg-surface-raised px-2.5",
+          "flex h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-surface-raised px-2",
           MACOS_WINDOW_DRAG_CLASS,
         )}
       >
+        <div
+          data-testid="pip-drag-grip"
+          className="flex h-7 w-5 shrink-0 cursor-grab items-center justify-center text-muted-foreground/60"
+        >
+          <DragGripIcon className="h-3.5 w-2.5" />
+        </div>
         <Popover
           open={pickerOpen}
           onOpenChange={(open) => {
@@ -489,7 +513,7 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
               type="button"
               data-testid="pip-session-picker-trigger"
               className={cn(
-                "flex h-7 min-w-0 max-w-[230px] cursor-pointer items-center gap-1.5 rounded-lg px-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-state-hover",
+                "flex h-7 min-w-0 max-w-[175px] shrink cursor-pointer items-center gap-1.5 rounded-lg px-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-state-hover",
                 MACOS_WINDOW_NO_DRAG_CLASS,
               )}
               title="Переключить сессию или создать новую"
@@ -603,6 +627,8 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
           </PopoverContent>
         </Popover>
 
+        <div className="h-full min-w-[28px] flex-1" />
+
         <div
           className={cn(
             "flex shrink-0 items-center gap-0.5",
@@ -623,7 +649,7 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
                     : "Закрепить поверх окон"
                 }
                 className={cn(
-                  "inline-flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors",
+                  "inline-flex size-6 cursor-pointer items-center justify-center rounded-md transition-colors",
                   pipState.alwaysOnTop
                     ? "bg-primary/12 text-primary hover:bg-primary/20"
                     : "text-muted-foreground hover:bg-state-hover hover:text-foreground",
@@ -652,7 +678,7 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
                   void setDesktopPipCollapsed(true);
                 }}
                 aria-label="Свернуть в пилюлю"
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
               >
                 <Icon name="Minus" className="size-3.5" aria-hidden="true" />
               </button>
@@ -669,7 +695,7 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
                   void expandDesktopPipToMainWindow(location.pathname);
                 }}
                 aria-label="Открыть в основной IDE"
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground"
               >
                 <Icon
                   name="ExternalLink"
@@ -692,7 +718,7 @@ export function PipShellLayout({ children }: PipShellLayoutProps) {
                   void closeDesktopPipWindow();
                 }}
                 aria-label="Закрыть мини-окно"
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
               >
                 <Icon name="X" className="size-3.5" aria-hidden="true" />
               </button>
