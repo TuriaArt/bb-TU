@@ -1240,3 +1240,19 @@ body[data-pip-surface="true"],
   background: transparent !important;
   overflow: hidden;
 }
+
+[data-pip-surface="true"] [data-thread-composer-footer],
+[data-pip-surface="true"] [data-scroll-footer] {
+  padding: 6px 12px 12px !important;
+}
+
+[data-pip-surface="true"] [data-thread-composer-footer] > div,
+[data-pip-surface="true"] [data-scroll-footer] > div {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+[data-pip-surface="true"] .chat-prompt-box {
+  padding-bottom: 0 !important;
+}
