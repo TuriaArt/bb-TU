@@ -129,4 +129,28 @@ describe("useComposerPaneMaxHeight", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByTestId("shell").dataset.maxHeight).toBeUndefined();
   });
+
+  it("measures against data-bottom-anchored-scroll-shell to avoid grid sibling oscillation", async () => {
+    mockCompactTouch(true);
+    mockPaneGeometry({
+      viewportHeight: 120,
+      paneHeight: 240,
+      composerHeight: 200,
+    });
+
+    const { container } = render(
+      <div data-bottom-anchored-scroll-shell="" data-testid="scroll-shell">
+        <PaneHarness />
+      </div>,
+    );
+    const scrollShell = container.querySelector(
+      "[data-bottom-anchored-scroll-shell]",
+    );
+    Object.defineProperty(scrollShell, "clientHeight", { value: 360 });
+    window.dispatchEvent(new Event("resize"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("shell").dataset.maxHeight).toBe("320"),
+    );
+  });
 });
