@@ -157,14 +157,14 @@ const RESIZE_HANDLE_CONFIGS: readonly {
   className: string;
   edge: PipResizeEdge;
 }[] = [
-  { className: "top-0 right-3 left-3 h-1.5 cursor-ns-resize", edge: "n" },
-  { className: "right-3 bottom-0 left-3 h-1.5 cursor-ns-resize", edge: "s" },
-  { className: "top-3 right-0 bottom-3 w-1.5 cursor-ew-resize", edge: "e" },
-  { className: "top-3 bottom-3 left-0 w-1.5 cursor-ew-resize", edge: "w" },
-  { className: "top-0 left-0 size-3 cursor-nwse-resize", edge: "nw" },
-  { className: "top-0 right-0 size-3 cursor-nesw-resize", edge: "ne" },
-  { className: "bottom-0 left-0 size-3 cursor-nesw-resize", edge: "sw" },
-  { className: "right-0 bottom-0 size-3 cursor-nwse-resize", edge: "se" },
+  { className: "top-0 right-5 left-5 h-2 cursor-ns-resize", edge: "n" },
+  { className: "right-5 bottom-0 left-5 h-2 cursor-ns-resize", edge: "s" },
+  { className: "top-5 right-0 bottom-5 w-2 cursor-ew-resize", edge: "e" },
+  { className: "top-5 bottom-5 left-0 w-2 cursor-ew-resize", edge: "w" },
+  { className: "top-0 left-0 size-5 cursor-nwse-resize", edge: "nw" },
+  { className: "top-0 right-0 size-5 cursor-nesw-resize", edge: "ne" },
+  { className: "bottom-0 left-0 size-5 cursor-nesw-resize", edge: "sw" },
+  { className: "right-0 bottom-0 size-5 cursor-nwse-resize", edge: "se" },
 ];
 
 function PipResizeHandles() {
@@ -173,7 +173,37 @@ function PipResizeHandles() {
   const latestPointRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
+    const handleWindowMove = (event: PointerEvent) => {
+      const session = sessionRef.current;
+      if (!session || session.pointerId !== event.pointerId) return;
+      latestPointRef.current = { x: event.screenX, y: event.screenY };
+      if (rafRef.current !== null) return;
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        const activeSession = sessionRef.current;
+        const point = latestPointRef.current;
+        if (!activeSession || !point) return;
+        getBbDesktopInfo()?.setPipBounds?.(
+          computeResizedPipBounds(activeSession, point.x, point.y),
+        );
+      });
+    };
+
+    const handleWindowUp = (event: PointerEvent) => {
+      if (sessionRef.current?.pointerId === event.pointerId) {
+        sessionRef.current = null;
+        latestPointRef.current = null;
+      }
+    };
+
+    window.addEventListener("pointermove", handleWindowMove, true);
+    window.addEventListener("pointerup", handleWindowUp, true);
+    window.addEventListener("pointercancel", handleWindowUp, true);
+
     return () => {
+      window.removeEventListener("pointermove", handleWindowMove, true);
+      window.removeEventListener("pointerup", handleWindowUp, true);
+      window.removeEventListener("pointercancel", handleWindowUp, true);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -188,50 +218,25 @@ function PipResizeHandles() {
   ) => {
     if (event.button !== 0) return;
     const desktop = getBbDesktopInfo();
-    if (!desktop?.getPipBounds || !desktop.setPipBounds) return;
+    if (!desktop?.setPipBounds) return;
     event.preventDefault();
     event.stopPropagation();
-    const target = event.currentTarget;
-    const pointerId = event.pointerId;
-    const startX = event.screenX;
-    const startY = event.screenY;
-    target.setPointerCapture(pointerId);
-    void desktop.getPipBounds().then((bounds) => {
-      if (!bounds) return;
-      if (!target.hasPointerCapture(pointerId)) return;
-      sessionRef.current = {
-        edge,
-        pointerId,
-        startBounds: bounds,
-        startX,
-        startY,
-      };
-    });
-  };
-
-  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const session = sessionRef.current;
-    if (!session || session.pointerId !== event.pointerId) return;
-    latestPointRef.current = { x: event.screenX, y: event.screenY };
-    if (rafRef.current !== null) return;
-    rafRef.current = window.requestAnimationFrame(() => {
-      rafRef.current = null;
-      const activeSession = sessionRef.current;
-      const point = latestPointRef.current;
-      if (!activeSession || !point) return;
-      getBbDesktopInfo()?.setPipBounds?.(
-        computeResizedPipBounds(activeSession, point.x, point.y),
-      );
-    });
-  };
-
-  const finishResize = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (sessionRef.current?.pointerId === event.pointerId) {
-      sessionRef.current = null;
-    }
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
+    const startBounds: BbDesktopPipBounds = {
+      height: Math.round(window.outerHeight),
+      width: Math.round(window.outerWidth),
+      x: Math.round(window.screenX),
+      y: Math.round(window.screenY),
+    };
+    sessionRef.current = {
+      edge,
+      pointerId: event.pointerId,
+      startBounds,
+      startX: event.screenX,
+      startY: event.screenY,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {}
   };
 
   return (
@@ -241,9 +246,6 @@ function PipResizeHandles() {
           key={edge}
           data-testid={`pip-resize-${edge}`}
           onPointerDown={(event) => handlePointerDown(edge, event)}
-          onPointerMove={handlePointerMove}
-          onPointerUp={finishResize}
-          onPointerCancel={finishResize}
           className={cn(
             "fixed z-50 touch-none select-none",
             MACOS_APP_REGION_NO_DRAG_CLASS,

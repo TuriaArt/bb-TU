@@ -560,16 +560,23 @@ export function createDesktopPipWindowController(
 
   function setBounds(next: BbDesktopPipBounds): void {
     if (pipWindow === null || pipWindow.isDestroyed() || collapsed) return;
-    const workArea = screen.getDisplayMatching(next).workArea;
-    const clamped = clampRectangleToWorkArea(
-      {
-        height: Math.max(PIP_MIN_HEIGHT, next.height),
-        width: Math.max(PIP_MIN_WIDTH, next.width),
-        x: next.x,
-        y: next.y,
-      },
-      workArea,
+    const displayBounds = screen.getDisplayMatching(next).bounds;
+    const width = Math.min(
+      Math.max(PIP_MIN_WIDTH, Math.round(next.width)),
+      displayBounds.width,
     );
+    const height = Math.min(
+      Math.max(PIP_MIN_HEIGHT, Math.round(next.height)),
+      displayBounds.height,
+    );
+    const maxX = displayBounds.x + Math.max(0, displayBounds.width - width);
+    const maxY = displayBounds.y + Math.max(0, displayBounds.height - height);
+    const clamped: Rectangle = {
+      height,
+      width,
+      x: Math.min(Math.max(Math.round(next.x), displayBounds.x), maxX),
+      y: Math.min(Math.max(Math.round(next.y), displayBounds.y), maxY),
+    };
     pipWindow.setBounds(clamped, false);
     expandedBounds = clamped;
     schedulePersist();
