@@ -71,9 +71,10 @@ describe("BentoGrid 2D placement, drag-to-move, and corner resize", () => {
           scope="office"
           scopeKey="office"
           scopeLayouts={{
+            gridVersion: 2,
             desktop: [
-              { id: "t-main", widgetId: "w-main", x: 1, y: 1, w: 4, h: 2, order: 0 },
-              { id: "t-quick", widgetId: "w-quick", x: 5, y: 1, w: 2, h: 1, order: 1 },
+              { id: "t-main", widgetId: "w-main", x: 1, y: 1, w: 8, h: 4, order: 0 },
+              { id: "t-quick", widgetId: "w-quick", x: 9, y: 1, w: 4, h: 2, order: 1 },
             ],
           }}
           defaultDeviceLayouts={TEST_DEFAULT_LAYOUTS}
@@ -106,15 +107,15 @@ describe("BentoGrid 2D placement, drag-to-move, and corner resize", () => {
 
     const dragHandle = screen.getByTestId("bento-drag-handle-w-quick");
     fireEvent.pointerDown(dragHandle, { button: 0, clientX: 100, clientY: 100 });
-    fireEvent.pointerMove(window, { clientX: 100, clientY: 556 });
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 352 });
     expect(screen.getByTestId("bento-grid-preview")).toBeTruthy();
-    fireEvent.pointerUp(window, { clientX: 100, clientY: 556 });
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 352 });
 
     expect(onUpdateDevicePlacements).toHaveBeenCalledTimes(1);
     expect(onUpdateDevicePlacements.mock.calls[0]?.[0]).toBe("desktop");
     const movedPlacements = onUpdateDevicePlacements.mock.calls[0]?.[1];
     expect(movedPlacements.find((p: { id: string }) => p.id === "t-quick")).toMatchObject({
-      x: 5,
+      x: 9,
       y: 4,
     });
     expect(movedPlacements.find((p: { id: string }) => p.id === "t-main")).toMatchObject({
@@ -125,14 +126,14 @@ describe("BentoGrid 2D placement, drag-to-move, and corner resize", () => {
     onUpdateDevicePlacements.mockClear();
     const resizeHandle = screen.getByTestId("bento-resize-handle-w-quick");
     fireEvent.pointerDown(resizeHandle, { button: 0, clientX: 200, clientY: 200 });
-    fireEvent.pointerMove(window, { clientX: 372, clientY: 504 });
-    fireEvent.pointerUp(window, { clientX: 372, clientY: 504 });
+    fireEvent.pointerMove(window, { clientX: 286, clientY: 368 });
+    fireEvent.pointerUp(window, { clientX: 286, clientY: 368 });
 
     expect(onUpdateDevicePlacements).toHaveBeenCalledTimes(1);
     const resizedPlacements = onUpdateDevicePlacements.mock.calls[0]?.[1];
     expect(resizedPlacements.find((p: { id: string }) => p.id === "t-quick")).toMatchObject({
-      w: 3,
-      h: 3,
+      w: 5,
+      h: 4,
     });
   });
 

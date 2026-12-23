@@ -6,6 +6,7 @@ import {
   hydratePlacements2D,
 } from "./grid-math.js";
 import {
+  BENTO_GRID_VERSION,
   getColsForDevice,
   type BentoDeviceLayoutsMap,
   type BentoDeviceProfile,
@@ -108,8 +109,8 @@ export function buildProjectPresetPlacementsForDevice(
       mobileRaw.push({
         id: `tile-${preset.id}-${spec.widgetId}`,
         widgetId: spec.widgetId,
-        w: meta.mobileSize?.[0] ?? 2,
-        h: meta.mobileSize?.[1] ?? clampTileRows(spec.h, meta.minRows ?? 1),
+        w: meta.mobileSize?.[0] ?? 4,
+        h: meta.mobileSize?.[1] ?? clampTileRows(spec.h * 2, meta.minRows ?? 1),
         order: mobileRaw.length,
       });
     }
@@ -126,11 +127,15 @@ export function buildProjectPresetPlacementsForDevice(
     const meta = widgetsById.get(spec.widgetId);
     if (!meta) continue;
     const minCols = Math.min(meta.minCols ?? 1, cols);
+    const scaledW =
+      device === "tablet" && spec.wDesktop >= 5
+        ? Math.floor(spec.wDesktop * scale)
+        : Math.round(spec.wDesktop * scale);
     raw.push({
       id: `tile-${preset.id}-${spec.widgetId}`,
       widgetId: spec.widgetId,
-      w: clampTileCols(Math.round(spec.wDesktop * scale), cols, minCols),
-      h: clampTileRows(spec.h, meta.minRows ?? 1),
+      w: clampTileCols(scaledW, cols, minCols),
+      h: clampTileRows(spec.h * 2, meta.minRows ?? 1),
       order: raw.length,
     });
   }
@@ -145,6 +150,7 @@ export function buildProjectPresetDeviceLayouts(
   > = PROJECT_WIDGET_META_BY_ID,
 ): BentoDeviceLayoutsMap {
   return {
+    gridVersion: BENTO_GRID_VERSION,
     mobile: buildProjectPresetPlacementsForDevice(
       presetId,
       "mobile",

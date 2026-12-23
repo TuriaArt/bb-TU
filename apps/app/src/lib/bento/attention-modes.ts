@@ -134,6 +134,7 @@ export function projectScopeLayoutsForAttentionMode({
     widgetsById,
   );
   return {
+    gridVersion: 2,
     mobile: applyAttentionModeToPlacements({
       placements: normalized.mobile,
       mode,

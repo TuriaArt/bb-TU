@@ -4,6 +4,7 @@ import { Input } from "@bb/shared-ui/input";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { invalidateSystemConfig } from "@/hooks/cache-owners/system-cache-effects";
 import { appQueryClient } from "@/lib/app-query-client";
+import { fetchWithAppSurface } from "@/lib/app-surface";
 
 type WhisperApiProvider = "groq" | "openai" | "custom";
 
@@ -40,19 +41,39 @@ const PROVIDER_DEFAULTS: Record<
 async function putWhisperApiConfig(
   payload: Record<string, unknown>,
 ): Promise<WhisperApiPublicConfig> {
-  const response = await fetch("/api/system/voice/whisper-api", {
+  const response = await fetchWithAppSurface("/api/v1/system/voice/whisper-api", {
     method: "PUT",
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as {
+        message?: string;
+        error?: { message?: string } | string;
+      };
+      const msg =
+        typeof body.message === "string"
+          ? body.message
+          : typeof body.error === "string"
+            ? body.error
+            : body.error?.message;
+      if (msg) detail = msg;
+    } catch {
+      // keep HTTP status fallback
+    }
+    throw new Error(detail);
   }
   return (await response.json()) as WhisperApiPublicConfig;
 }
 
 export function WhisperApiSettingsCard() {
   const [provider, setProvider] = useState<WhisperApiProvider>("groq");
+  const [savedProvider, setSavedProvider] = useState<WhisperApiProvider | null>(
+    null,
+  );
   const [apiKey, setApiKey] = useState("");
   const [baseUrl, setBaseUrl] = useState(PROVIDER_DEFAULTS.groq.baseUrl);
   const [model, setModel] = useState(PROVIDER_DEFAULTS.groq.model);
@@ -65,13 +86,16 @@ export function WhisperApiSettingsCard() {
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/system/voice/whisper-api")
+    void fetchWithAppSurface("/api/v1/system/voice/whisper-api", {
+      credentials: "same-origin",
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: WhisperApiPublicConfig | null) => {
         if (!active || !data) return;
         setConfigured(data.configured);
         setKeyPreview(data.keyPreview);
         setProvider(data.provider);
+        setSavedProvider(data.configured ? data.provider : null);
         setBaseUrl(data.baseUrl);
         setModel(data.model);
         setLanguage(data.language || "ru");
@@ -94,8 +118,14 @@ export function WhisperApiSettingsCard() {
 
   const handleSave = async () => {
     const trimmedKey = apiKey.trim();
-    if (!configured && trimmedKey.length === 0) {
-      setErrorMessage("Вставьте API-ключ (например, gsk_... для Groq)");
+    const switchedProvider =
+      configured && savedProvider !== null && savedProvider !== provider;
+    if ((!configured || switchedProvider) && trimmedKey.length === 0) {
+      setErrorMessage(
+        switchedProvider
+          ? "Введите API-ключ для нового провайдера"
+          : "Вставьте API-ключ (например, gsk_... для Groq)",
+      );
       return;
     }
     const payload: Record<string, unknown> = {
@@ -114,6 +144,7 @@ export function WhisperApiSettingsCard() {
       const data = await putWhisperApiConfig(payload);
       setConfigured(data.configured);
       setKeyPreview(data.keyPreview);
+      setSavedProvider(data.configured ? data.provider : null);
       setApiKey("");
       setStatusMessage("Сохранено · распознавание голоса активно");
       invalidateSystemConfig({ queryClient: appQueryClient });
@@ -133,8 +164,13 @@ export function WhisperApiSettingsCard() {
       const data = await putWhisperApiConfig({ clear: true });
       setConfigured(data.configured);
       setKeyPreview(data.keyPreview);
+      setSavedProvider(data.configured ? data.provider : null);
       setApiKey("");
-      setStatusMessage("Ключ удалён");
+      setStatusMessage(
+        data.configured
+          ? "Сохранённый ключ удалён (активен ключ из GROQ_API_KEY)"
+          : "Ключ удалён",
+      );
       invalidateSystemConfig({ queryClient: appQueryClient });
     } catch (error) {
       setErrorMessage(
@@ -214,11 +250,11 @@ export function WhisperApiSettingsCard() {
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted-foreground">Язык (опц.)</span>
+            <span className="text-muted-foreground">Язык (ru / auto)</span>
             <Input
               value={language}
               onChange={(event) => setLanguage(event.target.value)}
-              placeholder="ru"
+              placeholder="ru (или auto)"
               className="h-8 text-xs"
             />
           </label>

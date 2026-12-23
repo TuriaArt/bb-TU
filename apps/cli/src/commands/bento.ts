@@ -640,6 +640,7 @@ export function registerBentoCommands(
             byId,
           );
           updatedScope = {
+            gridVersion: 2,
             mobile: normalized.mobile,
             tablet: normalized.tablet,
             desktop: normalized.desktop,
@@ -693,6 +694,7 @@ export function registerBentoCommands(
             byId,
           );
           const next: BentoDeviceLayoutsMap = {
+            gridVersion: 2,
             mobile: normalized.mobile,
             tablet: normalized.tablet,
             desktop: normalized.desktop,

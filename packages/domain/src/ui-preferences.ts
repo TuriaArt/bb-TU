@@ -63,14 +63,15 @@ const sidebarHiddenGroupsSchema = z
 const bentoTilePlacementSchema = z.object({
   id: uiPreferenceStringSchema,
   widgetId: uiPreferenceStringSchema,
-  w: z.number().int().min(1).max(12),
-  h: z.number().int().min(1).max(12),
+  w: z.number().int().min(1).max(16),
+  h: z.number().int().min(1).max(24),
   order: z.number().int().min(0).max(500),
-  x: z.number().int().min(1).max(12).optional(),
-  y: z.number().int().min(1).max(200).optional(),
+  x: z.number().int().min(1).max(16).optional(),
+  y: z.number().int().min(1).max(400).optional(),
 });
 
 const bentoTierLayoutsSchema = z.object({
+  gridVersion: z.union([z.literal(1), z.literal(2)]).optional(),
   mobile: z.array(bentoTilePlacementSchema).max(64).optional(),
   tablet: z.array(bentoTilePlacementSchema).max(64).optional(),
   desktop: z.array(bentoTilePlacementSchema).max(64).optional(),

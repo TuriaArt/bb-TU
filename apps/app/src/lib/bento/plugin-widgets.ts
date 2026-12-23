@@ -22,18 +22,18 @@ export interface PluginBentoWidgetContext {
 }
 
 const DEFAULT_EXPLICIT_WIDGET_SIZES: readonly BentoWidgetSize[] = [
-  [2, 1],
-  [3, 1],
-  [4, 1],
-  [3, 2],
   [4, 2],
+  [6, 2],
+  [8, 2],
+  [6, 4],
+  [8, 4],
 ];
 
 const DEFAULT_AUTO_ADAPTED_WIDGET_SIZES: readonly BentoWidgetSize[] = [
-  [2, 1],
-  [3, 1],
-  [4, 1],
-  [3, 2],
+  [4, 2],
+  [6, 2],
+  [8, 2],
+  [6, 4],
 ];
 
 export function resolvePluginWidgetOpenTarget(
@@ -79,7 +79,7 @@ export function buildPluginBentoWidgets({
     );
     const sizes =
       slot.sizes && slot.sizes.length > 0
-        ? slot.sizes
+        ? slot.sizes.map(([w, h]): BentoWidgetSize => [w * 2, h * 2])
         : DEFAULT_EXPLICIT_WIDGET_SIZES;
 
     result.push({
@@ -90,10 +90,17 @@ export function buildPluginBentoWidgets({
       icon: slot.icon ?? "Plug02",
       scopes: slot.scopes,
       sizes,
-      minCols: slot.minCols ?? 2,
-      minRows: slot.minRows ?? 1,
+      minCols: (slot.minCols ?? 2) * 2,
+      minRows: (slot.minRows ?? 1) * 2,
       mobilePriority: slot.mobilePriority ?? 2,
-      ...(slot.mobileSize !== undefined ? { mobileSize: slot.mobileSize } : {}),
+      ...(slot.mobileSize !== undefined
+        ? {
+            mobileSize: [
+              slot.mobileSize[0] * 2,
+              slot.mobileSize[1] * 2,
+            ] as const,
+          }
+        : {}),
       ...(slot.projectIds !== undefined ? { projectIds: slot.projectIds } : {}),
       ...(openTarget !== undefined ? { openTarget } : {}),
       render: (ctx) =>
@@ -126,10 +133,10 @@ export function buildPluginBentoWidgets({
       icon: panel.icon,
       scopes: ["office", "project", "session"],
       sizes: DEFAULT_AUTO_ADAPTED_WIDGET_SIZES,
-      minCols: 2,
-      minRows: 1,
+      minCols: 4,
+      minRows: 2,
       mobilePriority: 3,
-      mobileSize: [2, 1],
+      mobileSize: [4, 2],
       openTarget,
       render: (ctx) =>
         createElement(AutoAdaptedPluginBentoWidgetBody, {

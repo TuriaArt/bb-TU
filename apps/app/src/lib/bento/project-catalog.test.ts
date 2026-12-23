@@ -20,11 +20,11 @@ import {
 } from "./project-catalog";
 
 describe("project-catalog & 3-device layouts", () => {
-  it("aligns office-quick-actions flush on desktop (4x1)", () => {
+  it("aligns office-quick-actions flush on desktop (8x2)", () => {
     const quickActions = DEFAULT_OFFICE_PLACEMENTS_DESKTOP.find(
       (placement) => placement.widgetId === "office-quick-actions",
     );
-    expect(quickActions).toMatchObject({ w: 4, h: 1 });
+    expect(quickActions).toMatchObject({ w: 8, h: 2 });
   });
 
   it("defines default project scope key and per-device layouts", () => {
@@ -38,20 +38,21 @@ describe("project-catalog & 3-device layouts", () => {
       "project-quick-actions",
       "project-media-cover",
       "project-notes",
+      "project-conflict-radar",
     ]);
 
     expect(
       DEFAULT_PROJECT_PLACEMENTS_DESKTOP.map((p) => [p.widgetId, p.w, p.h]),
     ).toEqual([
-      ["project-orchestrator", 4, 2],
-      ["project-anchor", 4, 2],
-      ["project-sessions", 4, 2],
-      ["project-pulse", 4, 2],
-      ["project-plugins", 4, 1],
-      ["project-quick-actions", 4, 1],
+      ["project-orchestrator", 8, 4],
+      ["project-anchor", 8, 4],
+      ["project-sessions", 8, 4],
+      ["project-pulse", 8, 4],
+      ["project-plugins", 8, 2],
+      ["project-quick-actions", 8, 2],
     ]);
     expect(DEFAULT_PROJECT_PLACEMENTS_TABLET.map((p) => p.w)).toEqual([
-      3, 3, 3, 3, 3, 3,
+      6, 6, 6, 6, 6, 6,
     ]);
     expect(
       DEFAULT_PROJECT_PLACEMENTS_MOBILE.map((p) => p.widgetId),
@@ -73,7 +74,7 @@ describe("project-catalog & 3-device layouts", () => {
         DEFAULT_PROJECT_DEVICE_LAYOUTS,
         PROJECT_WIDGET_META_BY_ID,
       ).tablet.map((p) => p.w),
-    ).toEqual([3, 3, 3, 3, 3, 3]);
+    ).toEqual([6, 6, 6, 6, 6, 6]);
 
     const customized = updateScopeDevicePlacements(
       DEFAULT_BENTO_LAYOUTS,

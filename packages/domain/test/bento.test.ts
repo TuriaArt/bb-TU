@@ -40,9 +40,9 @@ describe("domain bento 3-device engine", () => {
     expect(getDeviceProfileForWidth(1180)).toBe("desktop");
     expect(getDeviceProfileForWidth(2560)).toBe("desktop");
 
-    expect(getColsForDevice("mobile")).toBe(2);
-    expect(getColsForDevice("tablet")).toBe(6);
-    expect(getColsForDevice("desktop")).toBe(8);
+    expect(getColsForDevice("mobile")).toBe(4);
+    expect(getColsForDevice("tablet")).toBe(12);
+    expect(getColsForDevice("desktop")).toBe(16);
 
     expect(getGapForDevice("mobile")).toBe(10);
     expect(getGapForDevice("tablet")).toBe(12);
@@ -58,13 +58,13 @@ describe("domain bento 3-device engine", () => {
           [4, 2],
           [6, 2],
         ],
-        2,
+        4,
         3,
         2,
       ),
     ).toEqual([
+      [4, 2],
       [2, 2],
-      [1, 2],
     ]);
     expect(
       cycleTileSize(
@@ -127,7 +127,7 @@ describe("domain bento 3-device engine", () => {
     ]);
     for (const tile of normalized.mobile) {
       expect(tile.x).toBeGreaterThanOrEqual(1);
-      expect(tile.x + tile.w - 1).toBeLessThanOrEqual(2);
+      expect(tile.x + tile.w - 1).toBeLessThanOrEqual(4);
     }
   });
 
@@ -151,13 +151,13 @@ describe("domain bento 3-device engine", () => {
     );
 
     expect(normalized.mobile.map((p) => [p.widgetId, p.w, p.h])).toEqual([
-      ["office-media-cover", 2, 1],
-      ["office-orchestrator", 2, 2],
-      ["office-pulse", 1, 3],
-      ["office-recent", 1, 3],
+      ["office-media-cover", 4, 2],
+      ["office-orchestrator", 4, 4],
+      ["office-pulse", 2, 6],
+      ["office-recent", 2, 6],
     ]);
     expect(normalized.mobile[2]?.x).toBe(1);
-    expect(normalized.mobile[3]?.x).toBe(2);
+    expect(normalized.mobile[3]?.x).toBe(3);
     expect(normalized.mobile[2]?.y).toBe(normalized.mobile[3]?.y);
   });
 
@@ -183,10 +183,10 @@ describe("domain bento 3-device engine", () => {
 
     expect(packed).toEqual([
       { id: "t3", widgetId: "p1-orch", x: 1, y: 1, w: 2, h: 2, order: 0 },
-      { id: "t5", widgetId: "p1-pulse", x: 1, y: 3, w: 2, h: 2, order: 1 },
-      { id: "t2", widgetId: "p2-kpi-a", x: 1, y: 5, w: 1, h: 1, order: 2 },
-      { id: "t4", widgetId: "p2-kpi-b", x: 2, y: 5, w: 1, h: 1, order: 3 },
-      { id: "t1", widgetId: "p4-quick", x: 1, y: 6, w: 2, h: 1, order: 4 },
+      { id: "t5", widgetId: "p1-pulse", x: 3, y: 1, w: 2, h: 2, order: 1 },
+      { id: "t2", widgetId: "p2-kpi-a", x: 1, y: 3, w: 1, h: 1, order: 2 },
+      { id: "t4", widgetId: "p2-kpi-b", x: 2, y: 3, w: 1, h: 1, order: 3 },
+      { id: "t1", widgetId: "p4-quick", x: 1, y: 4, w: 4, h: 1, order: 4 },
     ]);
   });
 
@@ -255,9 +255,9 @@ describe("domain bento 3-device engine", () => {
     expect(packed.every((p) => p.x + p.w - 1 <= 6)).toBe(true);
 
     const presetLayouts = buildProjectPresetDeviceLayouts("ops");
-    expect(presetLayouts.desktop.every((p) => p.x + p.w - 1 <= 8)).toBe(true);
-    expect(presetLayouts.tablet.every((p) => p.x + p.w - 1 <= 6)).toBe(true);
-    expect(presetLayouts.mobile.every((p) => p.x + p.w - 1 <= 2)).toBe(true);
+    expect(presetLayouts.desktop.every((p) => p.x + p.w - 1 <= 16)).toBe(true);
+    expect(presetLayouts.tablet.every((p) => p.x + p.w - 1 <= 12)).toBe(true);
+    expect(presetLayouts.mobile.every((p) => p.x + p.w - 1 <= 4)).toBe(true);
     expect(presetLayouts.mobile[0]?.widgetId).toBe("project-orchestrator");
 
     const updatedState = updateSingleDevicePlacements(
@@ -337,14 +337,15 @@ describe("domain bento 3-device engine", () => {
 
   it("applies explicit desktop coordinates without leaking them into tablet/mobile on --device all", () => {
     const baseScope = {
+      gridVersion: 2 as const,
       desktop: [
-        { id: "base-d", widgetId: "office-orchestrator", x: 1, y: 1, w: 4, h: 2, order: 0 },
+        { id: "base-d", widgetId: "office-orchestrator", x: 1, y: 1, w: 8, h: 4, order: 0 },
       ],
       tablet: [
-        { id: "base-t", widgetId: "office-orchestrator", x: 1, y: 1, w: 6, h: 2, order: 0 },
+        { id: "base-t", widgetId: "office-orchestrator", x: 1, y: 1, w: 12, h: 4, order: 0 },
       ],
       mobile: [
-        { id: "base-m", widgetId: "office-orchestrator", x: 1, y: 1, w: 2, h: 2, order: 0 },
+        { id: "base-m", widgetId: "office-orchestrator", x: 1, y: 1, w: 4, h: 4, order: 0 },
       ],
     };
     const updated = addWidgetToScopeLayouts(
@@ -352,15 +353,41 @@ describe("domain bento 3-device engine", () => {
       DEFAULT_OFFICE_DEVICE_LAYOUTS,
       OFFICE_WIDGET_META_BY_ID,
       "office-notes",
-      { device: "all", tileId: "t-notes", x: 5, y: 1, w: 4, h: 2 },
+      { device: "all", tileId: "t-notes", x: 9, y: 1, w: 8, h: 4 },
     );
     const desktopTile = updated.desktop?.find((t) => t.id === "t-notes");
     const tabletTile = updated.tablet?.find((t) => t.id === "t-notes");
     const mobileTile = updated.mobile?.find((t) => t.id === "t-notes");
 
-    expect(desktopTile).toMatchObject({ x: 5, y: 1, w: 4, h: 2 });
-    expect(tabletTile).toMatchObject({ x: 1, y: 3, w: 3, h: 2 });
-    expect(mobileTile).toMatchObject({ x: 1, y: 3, w: 2, h: 2 });
+    expect(desktopTile).toMatchObject({ x: 9, y: 1, w: 8, h: 4 });
+    expect(tabletTile).toMatchObject({ x: 1, y: 5, w: 6, h: 4 });
+    expect(mobileTile).toMatchObject({ x: 1, y: 5, w: 4, h: 4 });
+  });
+
+  it("migrates legacy v1 layouts to v2 idempotently without double-scaling on repeated normalize calls", () => {
+    const legacyV1 = {
+      desktop: [
+        { id: "a", widgetId: "office-orchestrator", x: 1, y: 1, w: 4, h: 2, order: 0 },
+        { id: "b", widgetId: "office-projects", x: 5, y: 1, w: 4, h: 2, order: 1 },
+      ],
+    };
+    const once = normalizeScopeDeviceLayouts(
+      legacyV1,
+      DEFAULT_OFFICE_DEVICE_LAYOUTS,
+      OFFICE_WIDGET_META_BY_ID,
+    );
+    expect(once.gridVersion).toBe(2);
+    expect(once.desktop).toEqual([
+      { id: "a", widgetId: "office-orchestrator", x: 1, y: 1, w: 8, h: 4, order: 0 },
+      { id: "b", widgetId: "office-projects", x: 9, y: 1, w: 8, h: 4, order: 1 },
+    ]);
+
+    const twice = normalizeScopeDeviceLayouts(
+      once,
+      DEFAULT_OFFICE_DEVICE_LAYOUTS,
+      OFFICE_WIDGET_META_BY_ID,
+    );
+    expect(twice).toEqual(once);
   });
 
   it("validates Bento media URLs strictly against unsafe schemes, SVG data URIs, and traversal", () => {

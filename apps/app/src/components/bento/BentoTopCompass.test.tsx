@@ -233,8 +233,8 @@ describe("BentoTopCompass (Level 3 & Compose)", () => {
 
     const updated = store.get(bentoLayoutsAtom)[OFFICE_SCOPE_KEY]?.desktop ?? [];
     expect(updated).toEqual([
-      { id: "t1", widgetId: "office-projects", x: 1, y: 1, w: 4, h: 2, order: 0 },
-      { id: "t2", widgetId: "office-pulse", x: 5, y: 1, w: 4, h: 2, order: 1 },
+      { id: "t1", widgetId: "office-projects", x: 1, y: 1, w: 8, h: 4, order: 0 },
+      { id: "t2", widgetId: "office-pulse", x: 9, y: 1, w: 8, h: 4, order: 1 },
     ]);
 
     fireEvent.click(screen.getByTestId("bento-device-preview-mobile"));

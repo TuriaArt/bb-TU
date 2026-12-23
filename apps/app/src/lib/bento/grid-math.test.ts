@@ -32,9 +32,9 @@ describe("bento grid-math (3-device)", () => {
     expect(getDeviceProfileForWidth(1180)).toBe("desktop");
     expect(getDeviceProfileForWidth(2600)).toBe("desktop");
 
-    expect(getColsForDevice("mobile")).toBe(2);
-    expect(getColsForDevice("tablet")).toBe(6);
-    expect(getColsForDevice("desktop")).toBe(8);
+    expect(getColsForDevice("mobile")).toBe(4);
+    expect(getColsForDevice("tablet")).toBe(12);
+    expect(getColsForDevice("desktop")).toBe(16);
 
     expect(getGapForDevice("mobile")).toBe(10);
     expect(getGapForDevice("tablet")).toBe(12);
@@ -83,8 +83,8 @@ describe("bento grid-math (3-device)", () => {
       widgetId: "office-notes",
       x: 1,
       y: 1,
-      w: 2,
-      h: 2,
+      w: 4,
+      h: 4,
     });
   });
 
@@ -95,7 +95,7 @@ describe("bento grid-math (3-device)", () => {
       [3, 2],
     ] as const;
     expect(cycleTileSize(4, 2, sizes, 4)).toEqual([3, 2]);
-    expect(cycleTileSize(3, 2, sizes, 4)).toEqual([4, 2]);
+    expect(cycleTileSize(3, 2, sizes, 4)).toEqual([4, 1]);
     expect(cycleTileSize(4, 2, sizes, 8)).toEqual([6, 2]);
   });
 
@@ -110,7 +110,10 @@ describe("bento grid-math (3-device)", () => {
       [8, 2],
       [2, 3],
     ] as const;
-    expect(getValidSizesForWidget(candidateSizes, 4, 3, 2)).toEqual([[4, 2]]);
+    expect(getValidSizesForWidget(candidateSizes, 4, 3, 2)).toEqual([
+      [4, 2],
+      [2, 2],
+    ]);
     expect(getValidSizesForWidget(candidateSizes, 6, 2, 1)).toEqual([
       [2, 1],
       [3, 1],
@@ -118,10 +121,10 @@ describe("bento grid-math (3-device)", () => {
       [6, 2],
       [2, 3],
     ]);
-    expect(getValidSizesForWidget(candidateSizes, 2, 2, 2)).toEqual([
+    expect(getValidSizesForWidget(candidateSizes, 4, 2, 2)).toEqual([
+      [4, 2],
       [2, 3],
       [2, 2],
-      [1, 2],
     ]);
   });
 
@@ -194,7 +197,7 @@ describe("bento grid-math (3-device)", () => {
       messyPlacements,
       OFFICE_WIDGET_META_BY_ID,
     );
-    expect(mobilePacked.every((p) => p.x >= 1 && p.x + p.w - 1 <= 2)).toBe(true);
+    expect(mobilePacked.every((p) => p.x >= 1 && p.x + p.w - 1 <= 4)).toBe(true);
   });
 
   it("supports per-device add and remove helpers cleanly", () => {

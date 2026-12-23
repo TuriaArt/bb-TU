@@ -37,9 +37,9 @@ import type {
 } from "@/lib/bento/types";
 import { BentoTileShell } from "./BentoTileShell";
 
-const MAX_DRAG_RESIZE_ROWS = 6;
-const FALLBACK_CELL_WIDTH = 160;
-const FALLBACK_CELL_HEIGHT = 140;
+const MAX_DRAG_RESIZE_ROWS = 12;
+const FALLBACK_CELL_WIDTH = 80;
+const FALLBACK_CELL_HEIGHT = 70;
 
 type ActiveInteraction =
   | {
@@ -452,7 +452,7 @@ export function BentoGrid({
       0,
     );
     const previewBottom = previewRect ? previewRect.y + previewRect.h - 1 : 0;
-    return Math.max(6, maxBottomRow + 2, previewBottom + 1);
+    return Math.max(12, maxBottomRow + 2, previewBottom + 1);
   }, [isEditMode, placements, previewRect]);
 
   const guideCells = useMemo(() => {

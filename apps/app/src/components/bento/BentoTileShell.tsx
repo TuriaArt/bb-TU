@@ -37,7 +37,7 @@ interface BentoTileErrorBoundaryState {
 function DefaultTileErrorFallback({
   error,
   widgetTitle,
-  rows = 2,
+  rows = 4,
   onRetry,
   onFixWithAgent,
 }: {
@@ -75,7 +75,7 @@ function DefaultTileErrorFallback({
     openNewThread({ focusPrompt: true });
   }, [error, onFixWithAgent, openNewThread, widgetTitle]);
 
-  if (rows === 1) {
+  if (rows <= 2) {
     return (
       <div
         role="alert"

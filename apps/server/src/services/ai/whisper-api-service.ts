@@ -30,6 +30,26 @@ export const OPENAI_WHISPER_BASE_URL =
 export const OPENAI_WHISPER_DEFAULT_MODEL = "whisper-1";
 
 const SETTING_KEY = "voice.whisperApi";
+const DEFAULT_WHISPER_LANGUAGE = "ru";
+const DEFAULT_WHISPER_PROMPT =
+  "GG, BB, Bento, сайдбар, виджет, сетка, колонки, ячейки, провайдер, модель, коммит, релиз, сборка, деплой, плагин, PR, API.";
+
+export function validateWhisperBaseUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("Некорректный URL эндпоинта Whisper API");
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error("URL эндпоинта Whisper API должен использовать http:// или https://");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "169.254.169.254" || host === "metadata.google.internal") {
+    throw new Error("Запрещённый адрес эндпоинта Whisper API");
+  }
+  return parsed.toString();
+}
 
 function maskApiKey(apiKey: string): string {
   const trimmed = apiKey.trim();
@@ -148,20 +168,26 @@ export function writeWhisperApiConfig(
       : input.provider === "groq"
         ? "groq"
         : (existing?.provider ?? "groq");
+  const providerChanged = existing !== null && existing.provider !== provider;
   const defaultUrl =
     provider === "openai" ? OPENAI_WHISPER_BASE_URL : GROQ_WHISPER_BASE_URL;
   const defaultModel =
     provider === "openai"
       ? OPENAI_WHISPER_DEFAULT_MODEL
       : GROQ_WHISPER_DEFAULT_MODEL;
-  const baseUrl =
+  const rawBaseUrl =
     typeof input.baseUrl === "string" && input.baseUrl.trim().length > 0
       ? input.baseUrl.trim()
-      : (existing?.baseUrl ?? defaultUrl);
+      : providerChanged
+        ? defaultUrl
+        : (existing?.baseUrl ?? defaultUrl);
+  const baseUrl = validateWhisperBaseUrl(rawBaseUrl);
   const model =
     typeof input.model === "string" && input.model.trim().length > 0
       ? input.model.trim()
-      : (existing?.model ?? defaultModel);
+      : providerChanged
+        ? defaultModel
+        : (existing?.model ?? defaultModel);
   const language =
     typeof input.language === "string"
       ? input.language.trim()
@@ -225,11 +251,22 @@ export function createWhisperApiRegistration(
         file.name && file.name.trim().length > 0 ? file.name : "voice.webm";
       form.append("file", file, fileName);
       form.append("model", cfg.model);
-      if (cfg.language) {
-        form.append("language", cfg.language);
+      const normalizedLang = cfg.language?.trim().toLowerCase();
+      const resolvedLanguage =
+        normalizedLang === "auto"
+          ? undefined
+          : cfg.language?.trim() || DEFAULT_WHISPER_LANGUAGE;
+      if (resolvedLanguage) {
+        form.append("language", resolvedLanguage);
       }
-      if (options.hint) {
-        form.append("prompt", options.hint);
+      const explicitHint = options.hint?.trim();
+      const promptHint =
+        explicitHint ||
+        (resolvedLanguage?.toLowerCase() === "ru"
+          ? DEFAULT_WHISPER_PROMPT
+          : undefined);
+      if (promptHint) {
+        form.append("prompt", promptHint);
       }
 
       const response = await fetch(cfg.baseUrl, {
@@ -248,7 +285,15 @@ export function createWhisperApiRegistration(
         );
       }
 
-      const json = (await response.json()) as { text?: unknown };
+      const bodyText = await response.text();
+      let json: { text?: unknown };
+      try {
+        json = JSON.parse(bodyText) as { text?: unknown };
+      } catch {
+        throw new Error(
+          `Whisper API returned non-JSON payload: ${bodyText.slice(0, 120)}`,
+        );
+      }
       if (typeof json.text !== "string") {
         throw new Error("Whisper API returned an unexpected payload");
       }

@@ -834,11 +834,11 @@ export function registerSystemRoutes(
     });
   });
 
-  app.get("/api/system/voice/whisper-api", (context) =>
+  app.get("/system/voice/whisper-api", (context) =>
     context.json(readWhisperApiPublicConfig(deps.db)),
   );
 
-  app.put("/api/system/voice/whisper-api", async (context) => {
+  app.put("/system/voice/whisper-api", async (context) => {
     const raw = (await context.req.json().catch(() => ({}))) as {
       provider?: WhisperApiProvider;
       apiKey?: string;
@@ -847,7 +847,16 @@ export function registerSystemRoutes(
       language?: string;
       clear?: boolean;
     };
-    const updated = writeWhisperApiConfig(deps.db, raw);
+    let updated;
+    try {
+      updated = writeWhisperApiConfig(deps.db, raw);
+    } catch (error) {
+      throw new ApiError(
+        400,
+        "invalid_request",
+        error instanceof Error ? error.message : "Invalid Whisper API config",
+      );
+    }
     await deps.aiServices.status({
       pluginId: "bb--core",
       serviceId: "whisper-api",

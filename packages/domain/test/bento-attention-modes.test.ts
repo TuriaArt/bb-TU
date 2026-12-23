@@ -92,7 +92,7 @@ describe("bento attention modes", () => {
       });
       expect(resOfficeMobile.length).toBeGreaterThan(0);
       for (const tile of resOfficeMobile) {
-        expect(tile.w).toBeLessThanOrEqual(2);
+        expect(tile.w).toBeLessThanOrEqual(4);
       }
 
       const resProjectDesktop = applyAttentionModeToPlacements({

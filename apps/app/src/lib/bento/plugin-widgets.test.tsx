@@ -130,12 +130,12 @@ describe("plugin bentoWidgets contract & auto-adapter", () => {
     expect(alphaWidgets[0]).toMatchObject({
       description: "Live release status",
       mobilePriority: 1,
-      mobileSize: [2, 2],
+      mobileSize: [4, 4],
       projectIds: ["proj_alpha"],
     });
     expect(alphaWidgets[1]).toMatchObject({
       mobilePriority: 3,
-      mobileSize: [2, 1],
+      mobileSize: [4, 2],
     });
 
     const betaWidgets = buildPluginBentoWidgets({
@@ -202,10 +202,10 @@ describe("plugin bentoWidgets contract & auto-adapter", () => {
       title: "База знаний",
       icon: "Book",
       sizes: [
-        [2, 1],
-        [3, 1],
-        [4, 1],
-        [3, 2],
+        [4, 2],
+        [6, 2],
+        [8, 2],
+        [6, 4],
       ],
       openTarget: "/plugins/docs/docs",
     });

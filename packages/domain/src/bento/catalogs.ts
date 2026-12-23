@@ -1,31 +1,47 @@
-import type {
-  BentoDeviceLayoutsMap,
-  BentoMobilePriority,
-  BentoPluginCatalogItem,
-  BentoPluginCatalogSource,
-  BentoScope,
-  BentoWidgetCatalogMeta,
-  BentoWidgetSize,
-  HydratedBentoTilePlacement,
+import {
+  BENTO_GRID_VERSION,
+  scalePlacementV1ToV2,
+  type BentoDeviceLayoutsMap,
+  type BentoMobilePriority,
+  type BentoPluginCatalogItem,
+  type BentoPluginCatalogSource,
+  type BentoScope,
+  type BentoWidgetCatalogMeta,
+  type BentoWidgetSize,
+  type HydratedBentoTilePlacement,
 } from "./types.js";
+
+function scaleWidgetMetaV1ToV2(
+  meta: BentoWidgetCatalogMeta,
+): BentoWidgetCatalogMeta {
+  return {
+    ...meta,
+    sizes: meta.sizes.map(([w, h]): BentoWidgetSize => [w * 2, h * 2]),
+    minCols: Math.max(2, meta.minCols * 2 - (meta.minCols >= 3 ? 2 : 0)),
+    minRows: Math.max(2, (meta.minRows ?? 1) * 2 - ((meta.minRows ?? 1) >= 2 ? 1 : 0)),
+    ...(meta.mobileSize
+      ? { mobileSize: [meta.mobileSize[0] * 2, meta.mobileSize[1] * 2] as const }
+      : {}),
+  };
+}
 
 export const DEFAULT_EXPLICIT_PLUGIN_WIDGET_SIZES: readonly BentoWidgetSize[] =
   [
-    [2, 1],
-    [3, 1],
-    [4, 1],
-    [3, 2],
     [4, 2],
+    [6, 2],
+    [8, 2],
+    [6, 4],
+    [8, 4],
   ];
 
 export const DEFAULT_AUTO_PLUGIN_WIDGET_SIZES: readonly BentoWidgetSize[] = [
-  [2, 1],
-  [3, 1],
-  [4, 1],
-  [3, 2],
+  [4, 2],
+  [6, 2],
+  [8, 2],
+  [6, 4],
 ];
 
-export const BUILTIN_OFFICE_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] =
+export const BUILTIN_OFFICE_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] = (
   [
     {
       id: "office-orchestrator",
@@ -221,9 +237,10 @@ export const BUILTIN_OFFICE_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] =
       mobilePriority: "hidden",
       mobileSize: [2, 1],
     },
-  ];
+  ] satisfies readonly BentoWidgetCatalogMeta[]
+).map(scaleWidgetMetaV1ToV2);
 
-export const BUILTIN_PROJECT_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] =
+export const BUILTIN_PROJECT_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] = (
   [
     {
       id: "project-anchor",
@@ -402,7 +419,8 @@ export const BUILTIN_PROJECT_WIDGET_CATALOG: readonly BentoWidgetCatalogMeta[] =
       mobilePriority: 2,
       mobileSize: [2, 2],
     },
-  ];
+  ] satisfies readonly BentoWidgetCatalogMeta[]
+).map(scaleWidgetMetaV1ToV2);
 
 export const OFFICE_WIDGET_META_BY_ID: ReadonlyMap<
   string,
@@ -472,7 +490,7 @@ export const DEFAULT_OFFICE_PLACEMENTS_DESKTOP: readonly HydratedBentoTilePlacem
       h: 1,
       order: 5,
     },
-  ];
+  ].map((p) => scalePlacementV1ToV2(p) as HydratedBentoTilePlacement);
 
 export const DEFAULT_OFFICE_PLACEMENTS_TABLET: readonly HydratedBentoTilePlacement[] =
   [
@@ -530,7 +548,7 @@ export const DEFAULT_OFFICE_PLACEMENTS_TABLET: readonly HydratedBentoTilePlaceme
       h: 1,
       order: 5,
     },
-  ];
+  ].map((p) => scalePlacementV1ToV2(p) as HydratedBentoTilePlacement);
 
 export const DEFAULT_OFFICE_PLACEMENTS_MOBILE: readonly HydratedBentoTilePlacement[] =
   [
@@ -588,9 +606,10 @@ export const DEFAULT_OFFICE_PLACEMENTS_MOBILE: readonly HydratedBentoTilePlaceme
       h: 1,
       order: 5,
     },
-  ];
+  ].map((p) => scalePlacementV1ToV2(p) as HydratedBentoTilePlacement);
 
 export const DEFAULT_OFFICE_DEVICE_LAYOUTS: BentoDeviceLayoutsMap = {
+  gridVersion: BENTO_GRID_VERSION,
   mobile: DEFAULT_OFFICE_PLACEMENTS_MOBILE.map((p) => ({ ...p })),
   tablet: DEFAULT_OFFICE_PLACEMENTS_TABLET.map((p) => ({ ...p })),
   desktop: DEFAULT_OFFICE_PLACEMENTS_DESKTOP.map((p) => ({ ...p })),
@@ -652,7 +671,7 @@ export const DEFAULT_PROJECT_PLACEMENTS_DESKTOP: readonly HydratedBentoTilePlace
       h: 1,
       order: 5,
     },
-  ];
+  ].map((p) => scalePlacementV1ToV2(p) as HydratedBentoTilePlacement);
 
 export const DEFAULT_PROJECT_PLACEMENTS_TABLET: readonly HydratedBentoTilePlacement[] =
   [
@@ -710,7 +729,7 @@ export const DEFAULT_PROJECT_PLACEMENTS_TABLET: readonly HydratedBentoTilePlacem
       h: 1,
       order: 5,
     },
-  ];
+  ].map((p) => scalePlacementV1ToV2(p) as HydratedBentoTilePlacement);
 
 export const DEFAULT_PROJECT_PLACEMENTS_MOBILE: readonly HydratedBentoTilePlacement[] =
   [
@@ -768,9 +787,10 @@ export const DEFAULT_PROJECT_PLACEMENTS_MOBILE: readonly HydratedBentoTilePlacem
       h: 1,
       order: 5,
     },
-  ];
+  ].map((p) => scalePlacementV1ToV2(p) as HydratedBentoTilePlacement);
 
 export const DEFAULT_PROJECT_DEVICE_LAYOUTS: BentoDeviceLayoutsMap = {
+  gridVersion: BENTO_GRID_VERSION,
   mobile: DEFAULT_PROJECT_PLACEMENTS_MOBILE.map((p) => ({ ...p })),
   tablet: DEFAULT_PROJECT_PLACEMENTS_TABLET.map((p) => ({ ...p })),
   desktop: DEFAULT_PROJECT_PLACEMENTS_DESKTOP.map((p) => ({ ...p })),
@@ -827,13 +847,18 @@ export function buildPluginBentoWidgetCatalogMeta({
         scopes: widget.scopes,
         sizes:
           widget.sizes && widget.sizes.length > 0
-            ? widget.sizes
+            ? widget.sizes.map(([w, h]): BentoWidgetSize => [w * 2, h * 2])
             : DEFAULT_EXPLICIT_PLUGIN_WIDGET_SIZES,
-        minCols: widget.minCols ?? 2,
-        minRows: widget.minRows ?? 1,
+        minCols: (widget.minCols ?? 2) * 2,
+        minRows: (widget.minRows ?? 1) * 2,
         mobilePriority: (widget.mobilePriority ?? 2) as BentoMobilePriority,
         ...(widget.mobileSize !== undefined
-          ? { mobileSize: widget.mobileSize }
+          ? {
+              mobileSize: [
+                widget.mobileSize[0] * 2,
+                widget.mobileSize[1] * 2,
+              ] as const,
+            }
           : {}),
         ...(widget.projectIds !== undefined
           ? { projectIds: widget.projectIds }
@@ -854,10 +879,10 @@ export function buildPluginBentoWidgetCatalogMeta({
           icon: panel.icon ?? plugin.pluginIcon ?? "Plug02",
           scopes: ["office", "project", "session"],
           sizes: DEFAULT_AUTO_PLUGIN_WIDGET_SIZES,
-          minCols: 2,
-          minRows: 1,
+          minCols: 4,
+          minRows: 2,
           mobilePriority: 3,
-          mobileSize: [2, 1],
+          mobileSize: [4, 2],
           openTarget: resolvePluginPanelOpenTarget(plugin.pluginId, panel.path),
           source: "plugin-auto",
         });

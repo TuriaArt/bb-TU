@@ -8,6 +8,7 @@ import {
 } from "./grid-math.js";
 import { buildProjectPresetDeviceLayouts } from "./presets.js";
 import {
+  BENTO_GRID_VERSION,
   getColsForDevice,
   type BentoDeviceLayoutsMap,
   type BentoMobilePriority,
@@ -35,8 +36,8 @@ export const bentoProjectPresetIdSchema = z.enum([
 
 export const bentoBlueprintExtraWidgetSchema = z.object({
   widgetId: z.string().trim().min(1),
-  wDesktop: z.number().int().min(1).max(8).optional(),
-  h: z.number().int().min(1).max(6).optional(),
+  wDesktop: z.number().int().min(1).max(16).optional(),
+  h: z.number().int().min(1).max(12).optional(),
   mobilePriority: bentoMobilePrioritySchema.optional(),
 });
 
@@ -431,8 +432,8 @@ export function buildBlueprintDeviceLayouts(
   for (const item of additions) {
     if (!sizingMap.has(item.widgetId)) {
       sizingMap.set(item.widgetId, {
-        minCols: 2,
-        minRows: 1,
+        minCols: 4,
+        minRows: 2,
         ...(item.mobilePriority !== undefined
           ? { mobilePriority: item.mobilePriority }
           : {}),
@@ -457,13 +458,13 @@ export function buildBlueprintDeviceLayouts(
       if (seen.has(item.widgetId)) continue;
       seen.add(item.widgetId);
       const meta = sizingMap.get(item.widgetId);
-      const minCols = Math.min(meta?.minCols ?? 2, cols);
-      const minRows = meta?.minRows ?? 1;
+      const minCols = Math.min(meta?.minCols ?? 4, cols);
+      const minRows = meta?.minRows ?? 2;
       next.push({
         id: `tile-bp-${item.widgetId}`,
         widgetId: item.widgetId,
         w: clampTileCols(Math.round(item.wDesktop * scale), cols, minCols),
-        h: clampTileRows(item.h, minRows),
+        h: clampTileRows(item.h * 2, minRows),
         order: next.length,
       });
     }
@@ -481,13 +482,14 @@ export function buildBlueprintDeviceLayouts(
     mobileTiles.push({
       id: `tile-bp-${item.widgetId}`,
       widgetId: item.widgetId,
-      w: meta?.mobileSize?.[0] ?? 2,
-      h: meta?.mobileSize?.[1] ?? clampTileRows(item.h, meta?.minRows ?? 1),
+      w: meta?.mobileSize?.[0] ?? 4,
+      h: meta?.mobileSize?.[1] ?? clampTileRows(item.h * 2, meta?.minRows ?? 2),
       order: mobileTiles.length,
     });
   }
 
   return {
+    gridVersion: BENTO_GRID_VERSION,
     desktop: hydratePlacements2D(
       appendForCols(base.desktop, getColsForDevice("desktop")),
       getColsForDevice("desktop"),

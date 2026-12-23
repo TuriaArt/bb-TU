@@ -84,7 +84,7 @@ export function AutoAdaptedPluginBentoWidgetBody({
   const navigate = useNavigate();
   const displayName = usePluginDisplayName(pluginId);
 
-  if (height === 1) {
+  if (height <= 2) {
     return (
       <div
         data-compact-plugin-tile="true"

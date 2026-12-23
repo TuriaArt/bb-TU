@@ -291,12 +291,12 @@ export function getValidSizesForWidget(
     }
   }
 
-  if (safeMaxCols === 2) {
+  if (safeMaxCols === 4) {
+    if (!deduped.some(([w, h]) => w === 4 && h === safeMinRows)) {
+      deduped.push([4, safeMinRows]);
+    }
     if (!deduped.some(([w, h]) => w === 2 && h === safeMinRows)) {
       deduped.push([2, safeMinRows]);
-    }
-    if (!deduped.some(([w, h]) => w === 1 && h === safeMinRows)) {
-      deduped.push([1, safeMinRows]);
     }
   }
 
@@ -518,21 +518,24 @@ export function autoLayoutMobileByPriority(
     return left.order - right.order;
   });
 
+  const MOBILE_COLS = 4;
+  const HALF_COL = 2;
+
   const normalized = ordered.map((placement) => {
     const meta = widgetsById.get(placement.widgetId);
     const minRows = meta?.minRows ?? 1;
     const w = preserveSizes
-      ? clampTileCols(placement.w, 2, 1)
+      ? clampTileCols(placement.w, MOBILE_COLS, 1)
       : meta?.mobileSize
-        ? clampTileCols(meta.mobileSize[0], 2, 1)
-        : placement.w === 1
-          ? 1
-          : 2;
+        ? clampTileCols(meta.mobileSize[0], MOBILE_COLS, 1)
+        : placement.w <= HALF_COL
+          ? HALF_COL
+          : MOBILE_COLS;
     const h = preserveSizes
       ? clampTileRows(placement.h, minRows)
       : meta?.mobileSize
         ? clampTileRows(meta.mobileSize[1], minRows)
-        : clampTileRows(Math.min(2, placement.h), minRows);
+        : clampTileRows(Math.min(4, placement.h), minRows);
     return { placement, w, h };
   });
 
@@ -542,12 +545,12 @@ export function autoLayoutMobileByPriority(
 
   while (index < normalized.length) {
     const current = normalized[index]!;
-    if (current.w === 2) {
+    if (current.w > HALF_COL) {
       result.push({
         ...current.placement,
         x: 1,
         y: currentY,
-        w: 2,
+        w: current.w,
         h: current.h,
         order: result.length,
       });
@@ -557,22 +560,22 @@ export function autoLayoutMobileByPriority(
     }
 
     const next = normalized[index + 1];
-    if (next && next.w === 1) {
+    if (next && next.w <= HALF_COL && current.w + next.w <= MOBILE_COLS) {
       const rowH = Math.max(current.h, next.h);
       result.push(
         {
           ...current.placement,
           x: 1,
           y: currentY,
-          w: 1,
+          w: current.w,
           h: rowH,
           order: result.length,
         },
         {
           ...next.placement,
-          x: 2,
+          x: 1 + current.w,
           y: currentY,
-          w: 1,
+          w: next.w,
           h: rowH,
           order: result.length + 1,
         },
@@ -586,7 +589,7 @@ export function autoLayoutMobileByPriority(
       ...current.placement,
       x: 1,
       y: currentY,
-      w: 2,
+      w: MOBILE_COLS,
       h: current.h,
       order: result.length,
     });

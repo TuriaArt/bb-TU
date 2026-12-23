@@ -8,10 +8,12 @@ export const BENTO_DEVICE_PROFILES: readonly BentoDeviceProfile[] = [
   "desktop",
 ];
 
+export const BENTO_GRID_VERSION = 2;
+
 export const BENTO_DEVICE_COLS: Readonly<Record<BentoDeviceProfile, number>> = {
-  mobile: 2,
-  tablet: 6,
-  desktop: 8,
+  mobile: 4,
+  tablet: 12,
+  desktop: 16,
 };
 
 export type BentoLegacyTier = "xs4" | "sm6" | "md8" | "lg10" | "xl12";
@@ -36,6 +38,7 @@ export interface HydratedBentoTilePlacement extends BentoTilePlacement {
 }
 
 export interface BentoScopeLayouts {
+  gridVersion?: 1 | 2;
   mobile?: BentoTilePlacement[];
   tablet?: BentoTilePlacement[];
   desktop?: BentoTilePlacement[];
@@ -46,10 +49,28 @@ export interface BentoScopeLayouts {
   xl12?: BentoTilePlacement[];
 }
 
+export function scalePlacementV1ToV2(
+  placement: BentoTilePlacement,
+): BentoTilePlacement {
+  return {
+    ...placement,
+    w: placement.w * 2,
+    h: placement.h * 2,
+    ...(typeof placement.x === "number" && Number.isFinite(placement.x)
+      ? { x: (Math.max(1, Math.floor(placement.x)) - 1) * 2 + 1 }
+      : {}),
+    ...(typeof placement.y === "number" && Number.isFinite(placement.y)
+      ? { y: (Math.max(1, Math.floor(placement.y)) - 1) * 2 + 1 }
+      : {}),
+  };
+}
+
 export type BentoDeviceLayoutsMap = Record<
   BentoDeviceProfile,
   HydratedBentoTilePlacement[]
->;
+> & {
+  gridVersion?: 1 | 2;
+};
 
 export type BentoLayoutState = Record<string, BentoScopeLayouts>;
 

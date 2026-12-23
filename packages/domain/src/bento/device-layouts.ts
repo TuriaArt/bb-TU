@@ -10,7 +10,9 @@ import {
   sortPlacements,
 } from "./grid-math.js";
 import {
+  BENTO_GRID_VERSION,
   getColsForDevice,
+  scalePlacementV1ToV2,
   type BentoDeviceLayoutsMap,
   type BentoDeviceProfile,
   type BentoLayoutState,
@@ -106,23 +108,39 @@ export function normalizeScopeDeviceLayouts(
   defaultLayouts: BentoDeviceLayoutsMap,
   widgetsById: ReadonlyMap<string, Partial<BentoWidgetSizingMeta>>,
 ): BentoDeviceLayoutsMap {
+  const desktopCols = getColsForDevice("desktop");
+  const tabletCols = getColsForDevice("tablet");
+  const mobileCols = getColsForDevice("mobile");
+
   if (!rawScope) {
     return {
-      mobile: clampPlacementsForCols(defaultLayouts.mobile, 2, asSizingMap(widgetsById)),
-      tablet: clampPlacementsForCols(defaultLayouts.tablet, 6, asSizingMap(widgetsById)),
-      desktop: clampPlacementsForCols(defaultLayouts.desktop, 8, asSizingMap(widgetsById)),
+      gridVersion: BENTO_GRID_VERSION,
+      mobile: clampPlacementsForCols(defaultLayouts.mobile, mobileCols, asSizingMap(widgetsById)),
+      tablet: clampPlacementsForCols(defaultLayouts.tablet, tabletCols, asSizingMap(widgetsById)),
+      desktop: clampPlacementsForCols(defaultLayouts.desktop, desktopCols, asSizingMap(widgetsById)),
     };
   }
 
+  const isLegacyV1 = rawScope.gridVersion !== BENTO_GRID_VERSION;
+  const upgrade = (list: readonly BentoTilePlacement[] | undefined) =>
+    list
+      ? isLegacyV1
+        ? list.map(scalePlacementV1ToV2)
+        : list
+      : undefined;
+
   const sizing = asSizingMap(widgetsById);
-  const hasExplicitDesktop = Array.isArray(rawScope.desktop);
-  const hasExplicitTablet = Array.isArray(rawScope.tablet);
-  const hasExplicitMobile = Array.isArray(rawScope.mobile);
-  const legacyMd8 = nonEmpty(rawScope.md8);
-  const legacyLg10 = nonEmpty(rawScope.lg10);
-  const legacyXl12 = nonEmpty(rawScope.xl12);
-  const legacySm6 = nonEmpty(rawScope.sm6);
-  const legacyXs4 = nonEmpty(rawScope.xs4);
+  const rawDesktop = upgrade(rawScope.desktop);
+  const rawTablet = upgrade(rawScope.tablet);
+  const rawMobile = upgrade(rawScope.mobile);
+  const hasExplicitDesktop = Array.isArray(rawDesktop);
+  const hasExplicitTablet = Array.isArray(rawTablet);
+  const hasExplicitMobile = Array.isArray(rawMobile);
+  const legacyMd8 = upgrade(nonEmpty(rawScope.md8));
+  const legacyLg10 = upgrade(nonEmpty(rawScope.lg10));
+  const legacyXl12 = upgrade(nonEmpty(rawScope.xl12));
+  const legacySm6 = upgrade(nonEmpty(rawScope.sm6));
+  const legacyXs4 = upgrade(nonEmpty(rawScope.xs4));
 
   const hasAny =
     hasExplicitDesktop ||
@@ -132,54 +150,55 @@ export function normalizeScopeDeviceLayouts(
 
   if (!hasAny) {
     return {
-      mobile: clampPlacementsForCols(defaultLayouts.mobile, 2, sizing),
-      tablet: clampPlacementsForCols(defaultLayouts.tablet, 6, sizing),
-      desktop: clampPlacementsForCols(defaultLayouts.desktop, 8, sizing),
+      gridVersion: BENTO_GRID_VERSION,
+      mobile: clampPlacementsForCols(defaultLayouts.mobile, mobileCols, sizing),
+      tablet: clampPlacementsForCols(defaultLayouts.tablet, tabletCols, sizing),
+      desktop: clampPlacementsForCols(defaultLayouts.desktop, desktopCols, sizing),
     };
   }
 
-  const nonEmptyTablet = nonEmpty(rawScope.tablet);
-  const nonEmptyMobile = nonEmpty(rawScope.mobile);
+  const nonEmptyTablet = nonEmpty(rawTablet);
+  const nonEmptyMobile = nonEmpty(rawMobile);
 
   let desktop: HydratedBentoTilePlacement[];
   if (hasExplicitDesktop) {
-    desktop = clampPlacementsForCols(rawScope.desktop!, 8, sizing);
+    desktop = clampPlacementsForCols(rawDesktop!, desktopCols, sizing);
   } else if (legacyMd8) {
-    desktop = clampPlacementsForCols(legacyMd8, 8, sizing);
+    desktop = clampPlacementsForCols(legacyMd8, desktopCols, sizing);
   } else if (legacyLg10) {
-    desktop = deriveDevicePlacementsFromSource(legacyLg10, 10, "desktop", widgetsById);
+    desktop = deriveDevicePlacementsFromSource(legacyLg10, 20, "desktop", widgetsById);
   } else if (legacyXl12) {
-    desktop = deriveDevicePlacementsFromSource(legacyXl12, 12, "desktop", widgetsById);
+    desktop = deriveDevicePlacementsFromSource(legacyXl12, 24, "desktop", widgetsById);
   } else if (nonEmptyTablet) {
-    desktop = deriveDevicePlacementsFromSource(nonEmptyTablet, 6, "desktop", widgetsById);
+    desktop = deriveDevicePlacementsFromSource(nonEmptyTablet, tabletCols, "desktop", widgetsById);
   } else if (legacySm6) {
-    desktop = deriveDevicePlacementsFromSource(legacySm6, 6, "desktop", widgetsById);
+    desktop = deriveDevicePlacementsFromSource(legacySm6, tabletCols, "desktop", widgetsById);
   } else if (nonEmptyMobile) {
-    desktop = deriveDevicePlacementsFromSource(nonEmptyMobile, 2, "desktop", widgetsById);
+    desktop = deriveDevicePlacementsFromSource(nonEmptyMobile, mobileCols, "desktop", widgetsById);
   } else if (legacyXs4) {
-    desktop = deriveDevicePlacementsFromSource(legacyXs4, 4, "desktop", widgetsById);
+    desktop = deriveDevicePlacementsFromSource(legacyXs4, 8, "desktop", widgetsById);
   } else {
     desktop = [];
   }
 
   let tablet: HydratedBentoTilePlacement[];
   if (hasExplicitTablet) {
-    tablet = clampPlacementsForCols(rawScope.tablet!, 6, sizing);
+    tablet = clampPlacementsForCols(rawTablet!, tabletCols, sizing);
   } else if (legacySm6) {
-    tablet = clampPlacementsForCols(legacySm6, 6, sizing);
+    tablet = clampPlacementsForCols(legacySm6, tabletCols, sizing);
   } else {
-    tablet = deriveDevicePlacementsFromSource(desktop, 8, "tablet", widgetsById);
+    tablet = deriveDevicePlacementsFromSource(desktop, desktopCols, "tablet", widgetsById);
   }
 
   let mobile: HydratedBentoTilePlacement[];
   if (hasExplicitMobile) {
-    mobile = clampPlacementsForCols(rawScope.mobile!, 2, sizing);
+    mobile = clampPlacementsForCols(rawMobile!, mobileCols, sizing);
   } else if (legacyXs4) {
     const migratedFromXs4 = sortPlacements(legacyXs4).map((placement) => ({
       ...placement,
       x: undefined,
       y: undefined,
-      w: clampTileCols(Math.round(placement.w / 2), 2, 1),
+      w: clampTileCols(Math.round(placement.w / 2), mobileCols, 1),
       h: clampTileRows(
         placement.h,
         widgetsById.get(placement.widgetId)?.minRows ?? 1,
@@ -190,10 +209,10 @@ export function normalizeScopeDeviceLayouts(
       preserveSizes: true,
     });
   } else {
-    mobile = deriveDevicePlacementsFromSource(desktop, 8, "mobile", widgetsById);
+    mobile = deriveDevicePlacementsFromSource(desktop, desktopCols, "mobile", widgetsById);
   }
 
-  return { mobile, tablet, desktop };
+  return { gridVersion: BENTO_GRID_VERSION, mobile, tablet, desktop };
 }
 
 export function addWidgetToScopeLayouts(
@@ -253,12 +272,13 @@ export function addWidgetToScopeLayouts(
     const isSingleTarget = targetDevice !== "all";
 
     if (device === "mobile") {
+      const mobileCols = getColsForDevice("mobile");
       const targetW =
         isSingleTarget && options?.w !== undefined
-          ? clampTileCols(options.w, 2, 1)
+          ? clampTileCols(options.w, mobileCols, 1)
           : meta?.mobileSize
-            ? clampTileCols(meta.mobileSize[0], 2, 1)
-            : 2;
+            ? clampTileCols(meta.mobileSize[0], mobileCols, 1)
+            : mobileCols;
       const targetH =
         options?.h !== undefined
           ? clampTileRows(options.h, minRows)
@@ -273,14 +293,14 @@ export function addWidgetToScopeLayouts(
             {
               id: tileId,
               widgetId,
-              x: clampTileX(options.x, targetW, 2),
+              x: clampTileX(options.x, targetW, mobileCols),
               y: clampTileY(options.y),
               w: targetW,
               h: targetH,
               order: currentList.length,
             },
           ],
-          2,
+          mobileCols,
         );
       } else {
         nextScope.mobile = autoLayoutMobileByPriority(
@@ -302,13 +322,15 @@ export function addWidgetToScopeLayouts(
     }
 
     const applyExplicitCoords = isSingleTarget || device === "desktop";
+    const desktopCols = getColsForDevice("desktop");
+    const tabletCols = getColsForDevice("tablet");
     const preferredW =
       options?.w !== undefined
         ? !isSingleTarget && device === "tablet"
-          ? Math.round((options.w * 6) / 8)
+          ? Math.round((options.w * tabletCols) / desktopCols)
           : options.w
         : device === "tablet"
-          ? Math.round((defaultSize[0] * 6) / 8)
+          ? Math.round((defaultSize[0] * tabletCols) / desktopCols)
           : defaultSize[0];
     const targetW = clampTileCols(preferredW, cols, Math.min(minCols, cols));
     const targetH = clampTileRows(options?.h ?? defaultSize[1], minRows);
@@ -333,7 +355,7 @@ export function addWidgetToScopeLayouts(
     );
   }
 
-  return nextScope;
+  return { gridVersion: BENTO_GRID_VERSION, ...nextScope };
 }
 
 export function removeTileFromScopeLayouts(
@@ -370,7 +392,7 @@ export function removeTileFromScopeLayouts(
       .map((placement, index) => ({ ...placement, order: index }));
   }
 
-  return nextScope;
+  return { gridVersion: BENTO_GRID_VERSION, ...nextScope };
 }
 
 export function updateSingleDevicePlacements(
@@ -397,6 +419,7 @@ export function updateSingleDevicePlacements(
   return {
     ...state,
     [scopeKey]: {
+      gridVersion: BENTO_GRID_VERSION,
       mobile: normalized.mobile,
       tablet: normalized.tablet,
       desktop: normalized.desktop,

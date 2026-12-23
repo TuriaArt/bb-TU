@@ -28,19 +28,19 @@ export const BENTO_PIN_INLINE_VIS_EVENT = "bb:bento-pin-inline-vis";
 export const PINNED_ARTIFACT_WIDGET_PREFIX = "pinned-artifact:";
 
 export const PINNED_ARTIFACT_SIZES: readonly BentoWidgetSize[] = [
-  [4, 2],
-  [3, 2],
-  [4, 3],
-  [6, 3],
-  [2, 2],
+  [8, 4],
+  [6, 4],
+  [8, 6],
+  [12, 6],
+  [4, 4],
 ];
 
 export const PINNED_ARTIFACT_SIZING_META: BentoWidgetSizingMeta = {
   sizes: PINNED_ARTIFACT_SIZES,
-  minCols: 2,
-  minRows: 2,
+  minCols: 4,
+  minRows: 4,
   mobilePriority: 2,
-  mobileSize: [2, 2],
+  mobileSize: [4, 4],
   allowMultiple: false,
 };
 
