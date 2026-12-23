@@ -69,6 +69,24 @@ async function putWhisperApiConfig(
   return (await response.json()) as WhisperApiPublicConfig;
 }
 
+type WhisperApiSubmitResult =
+  | { ok: true; data: WhisperApiPublicConfig }
+  | { ok: false; message: string };
+
+async function submitWhisperApiConfig(
+  payload: Record<string, unknown>,
+  fallbackError: string,
+): Promise<WhisperApiSubmitResult> {
+  try {
+    const data = await putWhisperApiConfig(payload);
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : fallbackError,
+    };
+  }
+}
 export function WhisperApiSettingsCard() {
   const [provider, setProvider] = useState<WhisperApiProvider>("groq");
   const [savedProvider, setSavedProvider] = useState<WhisperApiProvider | null>(
@@ -140,18 +158,19 @@ export function WhisperApiSettingsCard() {
     setIsSaving(true);
     setErrorMessage(null);
     setStatusMessage(null);
-    try {
-      const data = await putWhisperApiConfig(payload);
-      setConfigured(data.configured);
-      setKeyPreview(data.keyPreview);
-      setSavedProvider(data.configured ? data.provider : null);
+    const result = await submitWhisperApiConfig(
+      payload,
+      "Не удалось сохранить ключ",
+    );
+    if (result.ok) {
+      setConfigured(result.data.configured);
+      setKeyPreview(result.data.keyPreview);
+      setSavedProvider(result.data.configured ? result.data.provider : null);
       setApiKey("");
       setStatusMessage("Сохранено · распознавание голоса активно");
       invalidateSystemConfig({ queryClient: appQueryClient });
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Не удалось сохранить ключ",
-      );
+    } else {
+      setErrorMessage(result.message);
     }
     setIsSaving(false);
   };
@@ -160,22 +179,23 @@ export function WhisperApiSettingsCard() {
     setIsSaving(true);
     setErrorMessage(null);
     setStatusMessage(null);
-    try {
-      const data = await putWhisperApiConfig({ clear: true });
-      setConfigured(data.configured);
-      setKeyPreview(data.keyPreview);
-      setSavedProvider(data.configured ? data.provider : null);
+    const result = await submitWhisperApiConfig(
+      { clear: true },
+      "Не удалось удалить ключ",
+    );
+    if (result.ok) {
+      setConfigured(result.data.configured);
+      setKeyPreview(result.data.keyPreview);
+      setSavedProvider(result.data.configured ? result.data.provider : null);
       setApiKey("");
       setStatusMessage(
-        data.configured
+        result.data.configured
           ? "Сохранённый ключ удалён (активен ключ из GROQ_API_KEY)"
           : "Ключ удалён",
       );
       invalidateSystemConfig({ queryClient: appQueryClient });
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Не удалось удалить ключ",
-      );
+    } else {
+      setErrorMessage(result.message);
     }
     setIsSaving(false);
   };
