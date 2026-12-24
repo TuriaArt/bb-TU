@@ -932,7 +932,7 @@ export function ThreadDetailPromptArea({
       thread.providerId,
     ],
   );
-  const reviewOriginalDraftRef = useRef<{
+  const [reviewOriginalDraft, setReviewOriginalDraft] = useState<{
     threadId: string;
     draft: PromptDraftState;
   } | null>(null);
@@ -944,21 +944,21 @@ export function ThreadDetailPromptArea({
       let sourceDraft: PromptDraftState;
       if (options?.baseDraft !== undefined) {
         sourceDraft = options.baseDraft;
-        reviewOriginalDraftRef.current = {
+        setReviewOriginalDraft({
           threadId: thread.id,
           draft: sourceDraft,
-        };
-      } else if (reviewOriginalDraftRef.current?.threadId === thread.id) {
-        sourceDraft = reviewOriginalDraftRef.current.draft;
+        });
+      } else if (isHandoffSelection && reviewOriginalDraft?.threadId === thread.id) {
+        sourceDraft = reviewOriginalDraft.draft;
       } else {
         const current = promptDraft.getCurrent();
         sourceDraft = isHandoffSelection
           ? (stripThreadHandoffPrefix(handoffSeed, current) ?? current)
           : current;
-        reviewOriginalDraftRef.current = {
+        setReviewOriginalDraft({
           threadId: thread.id,
           draft: sourceDraft,
-        };
+        });
       }
       beginHandoff(
         buildReviewFollowUpDraft(sourceDraft, {
@@ -967,7 +967,14 @@ export function ThreadDetailPromptArea({
         }),
       );
     },
-    [beginHandoff, handoffSeed, isHandoffSelection, promptDraft, thread.id],
+    [
+      beginHandoff,
+      handoffSeed,
+      isHandoffSelection,
+      promptDraft,
+      reviewOriginalDraft,
+      thread.id,
+    ],
   );
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -991,9 +998,9 @@ export function ThreadDetailPromptArea({
       handoffSourceSelection.overriddenFallbackIdentity,
     );
     setHandoffSourceSelection(null);
-    if (reviewOriginalDraftRef.current?.threadId === thread.id) {
-      const originalDraft = reviewOriginalDraftRef.current.draft;
-      reviewOriginalDraftRef.current = null;
+    if (reviewOriginalDraft?.threadId === thread.id) {
+      const originalDraft = reviewOriginalDraft.draft;
+      setReviewOriginalDraft(null);
       promptDraft.setDraft(originalDraft);
       return;
     }
@@ -1008,6 +1015,7 @@ export function ThreadDetailPromptArea({
     handoffSeed,
     handoffSourceSelection,
     promptDraft,
+    reviewOriginalDraft,
     setPermissionMode,
     setProviderModelReasoning,
     setServiceTier,
@@ -1044,9 +1052,6 @@ export function ThreadDetailPromptArea({
   useEffect(() => {
     if (isHandoffSelection) {
       return;
-    }
-    if (reviewOriginalDraftRef.current?.threadId === thread.id) {
-      reviewOriginalDraftRef.current = null;
     }
     const restoredDraft = stripThreadHandoffPrefix(
       handoffSeed,
