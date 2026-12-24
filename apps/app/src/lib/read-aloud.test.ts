@@ -97,10 +97,8 @@ it("keeps a single player, docks offscreen, restores position and clears on end"
     const buttons = Array.from(bar?.querySelectorAll("button") ?? []);
     const pauseButton = buttons.find((btn) => btn.textContent === "Пауза");
     const plusTenButton = buttons.find((btn) => btn.textContent === "+10");
-    // Completion immediately clears the streaming ellipsis and reflects total duration.
     expect(time?.textContent).toBe("0:00 / 0:10");
     expect(slider?.max).toBe("10");
-    // Seeking while paused immediately updates displayed time without waiting for ontimeupdate.
     pauseButton?.click();
     plusTenButton?.click();
     expect(time?.textContent).toBe("0:09 / 0:10");
@@ -187,8 +185,6 @@ it("advances cleanly across multi-chunk tracks without IEEE-754 looping", async 
       }
     },
   );
-  // Choose chunk byte sizes whose durations (bytes / 48000) suffer IEEE-754 sum/subtract drift:
-  // (14400 + 28800 + 48000*7 + ...) -> 0.3 + 0.6 + 0.7 etc.
   const sizes = [14400, 28800, 33600, 480000];
   let callIndex = 0;
   const load = async () => {
@@ -220,6 +216,59 @@ it("advances cleanly across multi-chunk tracks without IEEE-754 looping", async 
     ).toHaveLength(0);
   } finally {
     reading.stop();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("syncs dataset.ggReadAloudKey, emits gg:read-aloud-state, and hides jump button for file/doc keys", async () => {
+  const { default: reading } = await import("./read-aloud");
+  const { toggleReading } = reading;
+  const events: (string | null)[] = [];
+  const onState = (event: Event) => {
+    events.push(
+      (event as CustomEvent<{ key: string | null }>).detail?.key ?? null,
+    );
+  };
+  window.addEventListener("gg:read-aloud-state", onState);
+  vi.stubGlobal("CSS", { escape: (text: string) => text });
+  vi.stubGlobal("URL", {
+    createObjectURL: () => "blob:doc-chunk-1",
+    revokeObjectURL: vi.fn(),
+  });
+  vi.stubGlobal(
+    "Audio",
+    class {
+      src = "";
+      currentTime = 0;
+      playbackRate = 1;
+      preservesPitch = true;
+      onended: ((ev: Event) => void) | null = null;
+      ontimeupdate: ((ev: Event) => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      removeAttribute = vi.fn();
+    },
+  );
+  try {
+    await toggleReading("file:notes/readme.md", "Привет из файла.", async () => ({
+      audio: btoa("a".repeat(48044)),
+    }));
+    expect(document.documentElement.dataset.ggReadAloudKey).toBe(
+      "file:notes/readme.md",
+    );
+    expect(events).toContain("file:notes/readme.md");
+    const bar = document.querySelector('[aria-label="Озвучка ответа"]');
+    const jump = Array.from(bar?.querySelectorAll("button") ?? []).find((btn) =>
+      btn.textContent?.includes("К ответу"),
+    );
+    expect(jump?.hidden).toBe(true);
+
+    reading.stop();
+    expect(document.documentElement.dataset.ggReadAloudKey).toBeUndefined();
+    expect(events[events.length - 1]).toBeNull();
+  } finally {
+    reading.stop();
+    window.removeEventListener("gg:read-aloud-state", onState);
     vi.unstubAllGlobals();
   }
 });

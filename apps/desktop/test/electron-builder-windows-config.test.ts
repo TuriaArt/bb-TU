@@ -9,7 +9,11 @@ const desktopPackageRoot = process.cwd();
 const printedConfigSchema = z
   .object({
     extraMetadata: z.object({ name: z.string() }).optional(),
-    nsis: z.object({ oneClick: z.boolean(), perMachine: z.boolean() }),
+    nsis: z.object({
+      oneClick: z.boolean(),
+      perMachine: z.boolean(),
+      include: z.string(),
+    }),
     win: z.object({
       icon: z.string(),
       target: z.array(
@@ -40,8 +44,12 @@ describe("electron-builder Windows config", () => {
 
     expect(config.win.target).toEqual([{ arch: ["x64"], target: "nsis" }]);
     expect(config.win.icon).toBe("assets/icon-prism.ico");
-    expect(config.nsis).toEqual({ oneClick: true, perMachine: false });
-    expect(config.extraMetadata).toEqual({ name: "bb" });
+    expect(config.nsis).toEqual({
+      oneClick: true,
+      perMachine: false,
+      include: "build/installer.nsh",
+    });
+    expect(config.extraMetadata).toEqual({ name: "GG" });
   });
 
   it("keeps the nightly install apart from the stable one", async () => {

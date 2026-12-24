@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { observeSharedResize } from "@bb/shared-ui/lib/shared-resize-observer";
 
 function speechChunks(markdown: string) {
   const text = markdown
@@ -54,12 +55,28 @@ function useReading() {
     () => undefined,
   );
 }
+function notifyListeners() {
+  const currentKey = active?.key ?? null;
+  if (typeof document !== "undefined") {
+    if (currentKey) {
+      document.documentElement.dataset.ggReadAloudKey = currentKey;
+    } else {
+      delete document.documentElement.dataset.ggReadAloudKey;
+    }
+  }
+  listeners.forEach((fn) => fn());
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("gg:read-aloud-state", { detail: { key: currentKey } }),
+    );
+  }
+}
 function stop() {
   const old = active;
   active = undefined;
   old?.controller.abort();
   old?.dispose();
-  listeners.forEach((fn) => fn());
+  notifyListeners();
 }
 if (typeof window !== "undefined") window.addEventListener("pagehide", stop);
 
@@ -179,7 +196,8 @@ function player(key: string, rowId: string, signal: AbortSignal) {
       ?.getBoundingClientRect();
     const floor = composer?.top || innerHeight;
     const visible = rect && rect.bottom > 0 && rect.top < floor;
-    jump.hidden = !!visible;
+    const isThreadMessage = !key.startsWith("file:") && !key.startsWith("doc:");
+    jump.hidden = !isThreadMessage || !!visible;
     const anchor = visible ? rect : composer;
     bar.style.left =
       Math.max(
@@ -199,13 +217,15 @@ function player(key: string, rowId: string, signal: AbortSignal) {
       clock(elapsed()) + " / " + clock(total) + (done ? "" : " …");
   }
   layout();
-  const resizeObserver =
-    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(layout);
-  resizeObserver?.observe(bar);
-  const currentRow = row();
-  if (currentRow) resizeObserver?.observe(currentRow);
-  const composerEl = document.querySelector("[data-composer-box]");
-  if (composerEl) resizeObserver?.observe(composerEl);
+  const observedElements = [
+    bar,
+    row(),
+    document.querySelector("[data-composer-box]"),
+  ].filter((el): el is HTMLElement => el instanceof HTMLElement);
+  const unobserveResize = observeSharedResize(observedElements, {
+    read: () => undefined,
+    write: layout,
+  });
   const scrollOptions: AddEventListenerOptions = { capture: true, passive: true };
   window.addEventListener("resize", layout);
   window.addEventListener("scroll", layout, scrollOptions);
@@ -256,7 +276,7 @@ function player(key: string, rowId: string, signal: AbortSignal) {
     dispose() {
       if (resume === 0 && elapsed() > 0)
         localStorage.setItem(bookmark, String(elapsed()));
-      resizeObserver?.disconnect();
+      unobserveResize();
       window.removeEventListener("resize", layout);
       window.removeEventListener("scroll", layout, scrollOptions);
       audio.ontimeupdate = null;
@@ -285,7 +305,7 @@ async function toggleReading(
   const { signal } = controller;
   let view: ReturnType<typeof player> | undefined;
   active = { key, controller, dispose: () => view?.dispose() };
-  listeners.forEach((fn) => fn());
+  notifyListeners();
   try {
     let skipped = 0;
     for (const chunk of chunks) {

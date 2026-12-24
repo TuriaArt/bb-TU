@@ -1,12 +1,43 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ActivityMotion } from "@/components/ui/activity-motion";
 import {
   definePluginApp,
   experimental_copyToClipboard,
   experimental_Icon as Icon,
+  useRpc,
   type PluginFileOpenerProps,
 } from "@get-bb/plugin-sdk/app";
 import { loadPdfBlob, resolvePdfUrl } from "./pdf-source.js";
+import type { pdfRpcContract } from "./server.js";
+
+const GG_READ_ALOUD_EVENT = "gg:read-aloud";
+const GG_READ_ALOUD_STATE_EVENT = "gg:read-aloud-state";
+
+function subscribeReadAloud(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(GG_READ_ALOUD_STATE_EVENT, callback);
+  return () => window.removeEventListener(GG_READ_ALOUD_STATE_EVENT, callback);
+}
+
+function getReadAloudKeySnapshot(): string | null {
+  if (typeof document === "undefined") return null;
+  return document.documentElement.dataset.ggReadAloudKey ?? null;
+}
+
+function useReadAloudKey(): string | null {
+  return useSyncExternalStore(
+    subscribeReadAloud,
+    getReadAloudKeySnapshot,
+    () => null,
+  );
+}
 
 type PreviewState =
   | { status: "loading" }
@@ -53,7 +84,22 @@ function PdfFileOpener({
 }: PluginFileOpenerProps) {
   const [reloadNonce, setReloadNonce] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  const [extractingText, setExtractingText] = useState(false);
+  const [textNotice, setTextNotice] = useState<string | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copiedTextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const extractedTextRef = useRef<{ key: string; text: string } | null>(null);
+  const mountedRef = useRef(true);
+  const rpc = useRpc<typeof pdfRpcContract>();
+  const activeReadAloudKey = useReadAloudKey();
+  const sourceScope =
+    source.environmentId ?? source.projectId ?? source.threadId ?? "local";
+  const readAloudKey = `doc:${source.kind}:${sourceScope}:${path}`;
+  const isReadingThis = activeReadAloudKey === readAloudKey;
   const [state, setState] = useState<PreviewState>({ status: "loading" });
   const url = useMemo(
     () => resolvePdfUrl(path, source),
@@ -67,13 +113,158 @@ function PdfFileOpener({
       source.threadId,
     ],
   );
+  const activeFileKey = `${readAloudKey}:${reloadNonce}`;
+  const activeFileKeyRef = useRef(activeFileKey);
+  useEffect(() => {
+    activeFileKeyRef.current = activeFileKey;
+  }, [activeFileKey]);
 
-  useEffect(
-    () => () => {
+  const flashNotice = useCallback((message: string) => {
+    if (!mountedRef.current) return;
+    setTextNotice(message);
+    if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) setTextNotice(null);
+    }, 3500);
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       if (copiedTimerRef.current !== null) clearTimeout(copiedTimerRef.current);
-    },
-    [],
-  );
+      if (copiedTextTimerRef.current !== null)
+        clearTimeout(copiedTextTimerRef.current);
+      if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
+
+  const loadExtractedText = useCallback(async (): Promise<string> => {
+    const requestKey = activeFileKey;
+    const cacheKey = `${url ?? path}:${reloadNonce}`;
+    if (extractedTextRef.current?.key === cacheKey) {
+      return extractedTextRef.current.text;
+    }
+    setExtractingText(true);
+    try {
+      const result = await rpc.call("extractText", {
+        path,
+        source: {
+          kind: source.kind,
+          threadId: source.threadId,
+          environmentId: source.environmentId,
+          projectId: source.projectId,
+          ...(source.experimental_hostId !== undefined
+            ? { experimental_hostId: source.experimental_hostId }
+            : {}),
+        },
+      });
+      extractedTextRef.current = { key: cacheKey, text: result.text };
+      return result.text;
+    } finally {
+      if (mountedRef.current && activeFileKeyRef.current === requestKey) {
+        setExtractingText(false);
+      }
+    }
+  }, [
+    activeFileKey,
+    path,
+    reloadNonce,
+    rpc,
+    source.environmentId,
+    source.experimental_hostId,
+    source.kind,
+    source.projectId,
+    source.threadId,
+    url,
+  ]);
+
+  const handleToggleReadAloud = useCallback(() => {
+    if (isReadingThis) {
+      window.dispatchEvent(
+        new CustomEvent(GG_READ_ALOUD_EVENT, {
+          detail: { key: readAloudKey, text: "" },
+        }),
+      );
+      return;
+    }
+    const requestKey = activeFileKey;
+    const isRu =
+      typeof document !== "undefined" &&
+      document.documentElement.lang.toLowerCase().startsWith("ru");
+    void loadExtractedText()
+      .then((text) => {
+        if (!mountedRef.current || activeFileKeyRef.current !== requestKey) {
+          return;
+        }
+        if (!text.trim()) {
+          flashNotice(
+            isRu
+              ? "В PDF нет текстового слоя"
+              : "This PDF has no selectable text layer",
+          );
+          return;
+        }
+        window.dispatchEvent(
+          new CustomEvent(GG_READ_ALOUD_EVENT, {
+            detail: { key: readAloudKey, text },
+          }),
+        );
+      })
+      .catch((error: unknown) => {
+        if (!mountedRef.current || activeFileKeyRef.current !== requestKey) {
+          return;
+        }
+        const detail = error instanceof Error ? error.message : String(error);
+        flashNotice(
+          isRu
+            ? `Не удалось извлечь текст PDF: ${detail}`
+            : `Failed to extract PDF text: ${detail}`,
+        );
+      });
+  }, [activeFileKey, flashNotice, isReadingThis, loadExtractedText, readAloudKey]);
+
+  const handleCopyPdfText = useCallback(() => {
+    const requestKey = activeFileKey;
+    const isRu =
+      typeof document !== "undefined" &&
+      document.documentElement.lang.toLowerCase().startsWith("ru");
+    void loadExtractedText()
+      .then(async (text) => {
+        if (!mountedRef.current || activeFileKeyRef.current !== requestKey) {
+          return;
+        }
+        if (!text.trim()) {
+          flashNotice(
+            isRu
+              ? "В PDF нет текстового слоя"
+              : "This PDF has no selectable text layer",
+          );
+          return;
+        }
+        const ok = await experimental_copyToClipboard({ text });
+        if (!ok || !mountedRef.current || activeFileKeyRef.current !== requestKey) {
+          return;
+        }
+        setCopiedText(true);
+        if (copiedTextTimerRef.current !== null)
+          clearTimeout(copiedTextTimerRef.current);
+        copiedTextTimerRef.current = setTimeout(() => {
+          if (mountedRef.current) setCopiedText(false);
+        }, 1500);
+      })
+      .catch((error: unknown) => {
+        if (!mountedRef.current || activeFileKeyRef.current !== requestKey) {
+          return;
+        }
+        const detail = error instanceof Error ? error.message : String(error);
+        flashNotice(
+          isRu
+            ? `Не удалось извлечь текст PDF: ${detail}`
+            : `Failed to extract PDF text: ${detail}`,
+        );
+      });
+  }, [activeFileKey, flashNotice, loadExtractedText]);
 
   const copyPath = useCallback(() => {
     void experimental_copyToClipboard({ text: path }).then((ok) => {
@@ -154,6 +345,86 @@ function PdfFileOpener({
             <Icon name="RotateCcw" className="size-3.5" aria-hidden />
           </button>
         </div>
+        {state.status === "ready" ? (
+          <>
+            <button
+              type="button"
+              disabled={extractingText}
+              onClick={handleToggleReadAloud}
+              title={
+                isReadingThis
+                  ? revealLabels.isRu
+                    ? "Остановить озвучку"
+                    : "Stop reading"
+                  : revealLabels.isRu
+                    ? "Озвучить PDF"
+                    : "Read PDF aloud"
+              }
+              aria-label={
+                isReadingThis
+                  ? revealLabels.isRu
+                    ? "Остановить озвучку"
+                    : "Stop reading"
+                  : revealLabels.isRu
+                    ? "Озвучить PDF"
+                    : "Read PDF aloud"
+              }
+              className={`inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-1.5 text-xs font-medium transition-colors hover:bg-state-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 ${
+                isReadingThis
+                  ? "border-primary/50 bg-background/60 text-primary"
+                  : "border-border/70 bg-background/60 text-foreground/90"
+              }`}
+            >
+              {extractingText ? (
+                <ActivityMotion
+                  motion="spin"
+                  icon="Spinner"
+                  iconClassName="size-3.5"
+                  aria-hidden
+                />
+              ) : (
+                <Icon
+                  name={isReadingThis ? "StopSpeech" : "VolumeHigh"}
+                  className="size-3.5 shrink-0"
+                  aria-hidden
+                />
+              )}
+              <span>
+                {isReadingThis
+                  ? revealLabels.isRu
+                    ? "Стоп"
+                    : "Stop"
+                  : revealLabels.isRu
+                    ? "Озвучить"
+                    : "Read"}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={extractingText}
+              onClick={handleCopyPdfText}
+              title={
+                copiedText
+                  ? revealLabels.isRu
+                    ? "Текст скопирован"
+                    : "Text copied"
+                  : revealLabels.isRu
+                    ? "Копировать текст PDF"
+                    : "Copy PDF text"
+              }
+              aria-label={
+                revealLabels.isRu ? "Копировать текст PDF" : "Copy PDF text"
+              }
+              className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-state-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+            >
+              <Icon
+                name={copiedText ? "Check" : "Copy"}
+                className="size-3.5"
+                aria-hidden
+              />
+            </button>
+          </>
+        ) : null}
         {experimental_revealInFileManager ? (
           <button
             type="button"
@@ -167,6 +438,22 @@ function PdfFileOpener({
           </button>
         ) : null}
       </div>
+      {textNotice ? (
+        <div
+          className="flex items-center justify-between gap-2 border-b border-border/60 bg-primary/10 px-4 py-1 text-xs text-foreground"
+          role="status"
+        >
+          <span>{textNotice}</span>
+          <button
+            type="button"
+            onClick={() => setTextNotice(null)}
+            aria-label={revealLabels.isRu ? "Закрыть" : "Dismiss"}
+            className="cursor-pointer text-muted-foreground hover:text-foreground"
+          >
+            ✕
+          </button>
+        </div>
+      ) : null}
       <div className="relative min-h-0 flex-1 overflow-hidden bg-background">
         {state.status === "error" ? (
           <div className="flex h-full min-h-0 items-center justify-center p-6">

@@ -1341,4 +1341,42 @@ describe("FilePreview", () => {
     fireEvent.click(revealButton);
     expect(onReveal).toHaveBeenCalledExactlyOnceWith("notes/call.txt");
   });
+
+  it("keeps the Read Aloud button visible in narrow / compact headers and hides it for empty files", () => {
+    const { rerender } = render(
+      <CompactViewportOverrideProvider isCompactViewport>
+        <FilePreview
+          path="notes/speech.md"
+          state={{
+            kind: "ready",
+            lineRange: null,
+            textPreviewKind: null,
+            file: { name: "speech.md", contents: "Привет из документа" },
+          }}
+        />
+      </CompactViewportOverrideProvider>,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Озвучить документ" }),
+    ).toBeTruthy();
+
+    rerender(
+      <CompactViewportOverrideProvider isCompactViewport>
+        <FilePreview
+          path="notes/empty.md"
+          state={{
+            kind: "ready",
+            lineRange: null,
+            textPreviewKind: null,
+            file: { name: "empty.md", contents: "   \n  " },
+          }}
+        />
+      </CompactViewportOverrideProvider>,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Озвучить документ" }),
+    ).toBeNull();
+  });
 });

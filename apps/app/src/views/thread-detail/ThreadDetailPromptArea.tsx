@@ -137,6 +137,13 @@ import { promptHistoryEntriesToDrafts } from "@/lib/prompt-history";
 import { usePromptHistoryEnabled } from "@/hooks/usePromptHistoryEnabled";
 import { getThreadDisplayTitle } from "@/lib/thread-title";
 import {
+  buildReviewFollowUpDraft,
+  GG_SEND_TO_REVIEW_EVENT,
+  stripLeadingThreadReviewCommand,
+  THREAD_REVIEW_COMMAND_SUGGESTION,
+  type GgSendToReviewEventDetail,
+} from "@/lib/review-handoff";
+import {
   buildThreadHandoffCreateRequest,
   buildThreadHandoffFollowUpDraft,
   stripLeadingThreadHandoffCommand,
@@ -925,6 +932,56 @@ export function ThreadDetailPromptArea({
       thread.providerId,
     ],
   );
+  const reviewOriginalDraftRef = useRef<{
+    threadId: string;
+    draft: PromptDraftState;
+  } | null>(null);
+  const beginReviewHandoff = useCallback(
+    (options?: {
+      messageSeq?: number | null;
+      baseDraft?: PromptDraftState;
+    }) => {
+      let sourceDraft: PromptDraftState;
+      if (options?.baseDraft !== undefined) {
+        sourceDraft = options.baseDraft;
+        reviewOriginalDraftRef.current = {
+          threadId: thread.id,
+          draft: sourceDraft,
+        };
+      } else if (reviewOriginalDraftRef.current?.threadId === thread.id) {
+        sourceDraft = reviewOriginalDraftRef.current.draft;
+      } else {
+        const current = promptDraft.getCurrent();
+        sourceDraft = isHandoffSelection
+          ? (stripThreadHandoffPrefix(handoffSeed, current) ?? current)
+          : current;
+        reviewOriginalDraftRef.current = {
+          threadId: thread.id,
+          draft: sourceDraft,
+        };
+      }
+      beginHandoff(
+        buildReviewFollowUpDraft(sourceDraft, {
+          sourceThreadId: thread.id,
+          messageSeq: options?.messageSeq,
+        }),
+      );
+    },
+    [beginHandoff, handoffSeed, isHandoffSelection, promptDraft, thread.id],
+  );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onSendToReview = (event: Event) => {
+      const detail = (
+        event as CustomEvent<GgSendToReviewEventDetail | undefined>
+      ).detail;
+      if (!detail || detail.threadId !== thread.id) return;
+      beginReviewHandoff({ messageSeq: detail.messageSeq ?? null });
+    };
+    window.addEventListener(GG_SEND_TO_REVIEW_EVENT, onSendToReview);
+    return () =>
+      window.removeEventListener(GG_SEND_TO_REVIEW_EVENT, onSendToReview);
+  }, [beginReviewHandoff, thread.id]);
   const exitHandoff = useCallback(() => {
     if (handoffSourceSelection?.threadId !== thread.id) return;
     setProviderModelReasoning(handoffSourceSelection.execution);
@@ -934,6 +991,12 @@ export function ThreadDetailPromptArea({
       handoffSourceSelection.overriddenFallbackIdentity,
     );
     setHandoffSourceSelection(null);
+    if (reviewOriginalDraftRef.current?.threadId === thread.id) {
+      const originalDraft = reviewOriginalDraftRef.current.draft;
+      reviewOriginalDraftRef.current = null;
+      promptDraft.setDraft(originalDraft);
+      return;
+    }
     const restoredDraft = stripThreadHandoffPrefix(
       handoffSeed,
       promptDraft.getCurrent(),
@@ -982,6 +1045,9 @@ export function ThreadDetailPromptArea({
     if (isHandoffSelection) {
       return;
     }
+    if (reviewOriginalDraftRef.current?.threadId === thread.id) {
+      reviewOriginalDraftRef.current = null;
+    }
     const restoredDraft = stripThreadHandoffPrefix(
       handoffSeed,
       getCurrentPromptDraft(),
@@ -989,7 +1055,13 @@ export function ThreadDetailPromptArea({
     if (restoredDraft !== null) {
       setPromptDraft(restoredDraft);
     }
-  }, [getCurrentPromptDraft, handoffSeed, isHandoffSelection, setPromptDraft]);
+  }, [
+    getCurrentPromptDraft,
+    handoffSeed,
+    isHandoffSelection,
+    setPromptDraft,
+    thread.id,
+  ]);
   const hasSentMessageEdit = sentMessageEdit !== undefined;
   const [handoffExitSelection, setHandoffExitSelection] =
     useState<typeof handoffSourceSelection>(null);
@@ -1053,13 +1125,18 @@ export function ThreadDetailPromptArea({
     () =>
       isHandoffSelection || hasSentMessageEdit
         ? []
-        : [THREAD_HANDOFF_COMMAND_SUGGESTION],
+        : [THREAD_HANDOFF_COMMAND_SUGGESTION, THREAD_REVIEW_COMMAND_SUGGESTION],
     [hasSentMessageEdit, isHandoffSelection],
   );
   const startHandoffFromCommand = useCallback(
     (draft: PromptDraftState) => {
       if (isHandoffSelection) {
         return false;
+      }
+      const reviewDraft = stripLeadingThreadReviewCommand(draft);
+      if (reviewDraft !== null) {
+        beginReviewHandoff({ baseDraft: reviewDraft });
+        return true;
       }
       const followUpDraft = stripLeadingThreadHandoffCommand(draft);
       if (followUpDraft === null) {
@@ -1068,7 +1145,7 @@ export function ThreadDetailPromptArea({
       beginHandoff(followUpDraft);
       return true;
     },
-    [beginHandoff, isHandoffSelection],
+    [beginHandoff, beginReviewHandoff, isHandoffSelection],
   );
   const { typeaheadConfig, promptActions } = useComposerTypeahead({
     projectId: thread.projectId,
@@ -1779,6 +1856,7 @@ export function ThreadDetailPromptArea({
         sourceProviderId: thread.providerId,
         active: isHandoffSelection,
         onStart: () => beginHandoff(),
+        onStartReview: () => beginReviewHandoff(),
         onExit: exitHandoff,
         onSelect: handleHandoffSelect,
       },
@@ -1799,6 +1877,7 @@ export function ThreadDetailPromptArea({
       hasMultipleProviders,
       handleHandoffSelect,
       beginHandoff,
+      beginReviewHandoff,
       isHandoffSelection,
       exitHandoff,
       handleModelChange,

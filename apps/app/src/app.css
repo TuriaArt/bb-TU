@@ -1261,6 +1261,14 @@
   transition: none !important;
 }
 
+/* Hide closed mobile drawer behind transparent/mesh themes so it never bleeds through */
+[data-sidebar="panel"][data-vaul-drawer-direction="left"][data-state="closed"]:not([data-vaul-animate="false"]) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: visibility 0s linear 220ms, opacity 220ms ease;
+}
+
 html[data-pip-surface="true"],
 body[data-pip-surface="true"],
 [data-pip-surface="true"] #root {

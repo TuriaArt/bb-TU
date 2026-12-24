@@ -89,6 +89,7 @@ export interface ModelReasoningMenuProps {
   agentSections: readonly SessionOptionMenuSection[];
   onAgentOptionChange: (optionId: string, value: SessionOptionChoice) => void;
   onStartHandoff: (() => void) | null;
+  onStartReview?: (() => void) | null;
 }
 
 export function ModelReasoningMenu({
@@ -126,6 +127,7 @@ export function ModelReasoningMenu({
   agentSections,
   onAgentOptionChange,
   onStartHandoff,
+  onStartReview,
 }: ModelReasoningMenuProps) {
   const { t } = useTranslation();
   const isCompactViewport = useIsCompactViewport();
@@ -498,18 +500,27 @@ export function ModelReasoningMenu({
           );
         })}
 
-        {onStartHandoff ? (
+        {onStartHandoff || onStartReview ? (
           <>
             <div className="shrink-0 border-t border-border" />
             <div className="shrink-0 p-1">
-              <MenuActionButton
-                label={t(
-                  "pickers.model.handOffToNewThread",
-                  "Hand off to new thread",
-                )}
-                iconName="MessageSquarePlus"
-                onClick={onStartHandoff}
-              />
+              {onStartHandoff ? (
+                <MenuActionButton
+                  label={t(
+                    "pickers.model.handOffToNewThread",
+                    "Hand off to new thread",
+                  )}
+                  iconName="MessageSquarePlus"
+                  onClick={onStartHandoff}
+                />
+              ) : null}
+              {onStartReview ? (
+                <MenuActionButton
+                  label="На ревью в новый тред"
+                  iconName="Search"
+                  onClick={onStartReview}
+                />
+              ) : null}
             </div>
           </>
         ) : null}

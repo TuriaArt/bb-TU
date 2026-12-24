@@ -438,6 +438,8 @@ function NewThreadActionTabContent({
 const REVEAL_AWARE_FILE_OPENER_PLUGINS = new Set([
   "monaco-editor",
   "pdf-preview",
+  "office-preview",
+  "bb--office-preview",
   "simple-notes",
   "inline-vis",
 ]);

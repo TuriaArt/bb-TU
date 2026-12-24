@@ -33,6 +33,7 @@ import {
 } from "@bb/shared-ui/coarse-pointer-sizing";
 import { EmptyStatePanel } from "@bb/shared-ui/empty-state";
 import { CopyButton } from "@/components/ui/copy-button.js";
+import { toggleSpeech, useReadingKey } from "@/lib/read-aloud-runner";
 import { ActivityMotion } from "@bb/shared-ui/activity-motion";
 import { Icon } from "@bb/shared-ui/icon";
 import { OpenInEditorButton } from "@bb/shared-ui/open-in-editor-button";
@@ -164,6 +165,7 @@ interface FilePreviewHeaderProps {
   previewIcon: ReactNode;
   path: string;
   copyPath: string | null;
+  readAloudScope: string;
   rawContents: string | null;
   externalUrl: string | null;
   onOpenInEditor?: (path: string) => void;
@@ -639,6 +641,14 @@ export function FilePreview({
           }
           path={path}
           copyPath={copyPath}
+          readAloudScope={
+            copyPath ??
+            download?.url ??
+            (state.kind === "ready" || state.kind === "html"
+              ? state.file.cacheKey
+              : null) ??
+            "local"
+          }
           rawContents={rawContents}
           externalUrl={externalUrl}
           onOpenInEditor={onOpenInEditor}
@@ -784,6 +794,7 @@ function FilePreviewHeader({
   previewIcon,
   path,
   copyPath,
+  readAloudScope,
   rawContents,
   externalUrl,
   onOpenInEditor,
@@ -806,6 +817,12 @@ function FilePreviewHeader({
   const isNarrow = width > 0 ? width < 560 : isCompactViewport;
   const showHeaderControls = showLineOverflowToggle || toggleKind !== null;
   const copyFileContentsLabel = getFileContentsCopyLabel(toggleKind);
+  const readingKey = useReadingKey();
+  const readAloudKey = `file:${readAloudScope}:${path}`;
+  const isReadingThis = readingKey === readAloudKey;
+  const readAloudLabel = isReadingThis
+    ? "Остановить озвучку"
+    : "Озвучить документ";
   const { label: revealLabel, shortLabel: revealShortLabel } =
     getRevealInFileManagerLabels(t, fileManagerLabel);
 
@@ -899,6 +916,30 @@ function FilePreviewHeader({
                 </Tooltip>
               )}
             </>
+          ) : null}
+          {rawContents !== null && rawContents.trim().length > 0 ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn(
+                    FILE_PREVIEW_HEADER_ICON_BUTTON_CLASS,
+                    "shrink-0 rounded-md hover:bg-state-hover hover:text-foreground",
+                    isReadingThis && "text-primary",
+                  )}
+                  onClick={() => toggleSpeech(readAloudKey, rawContents)}
+                  aria-label={readAloudLabel}
+                >
+                  <Icon
+                    name={isReadingThis ? "StopSpeech" : "VolumeHigh"}
+                    aria-hidden
+                  />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{readAloudLabel}</TooltipContent>
+            </Tooltip>
           ) : null}
           {externalUrl === null ? null : (
             <Tooltip>
@@ -1077,6 +1118,17 @@ function FilePreviewHeader({
                   <Icon name="Copy" aria-hidden />{" "}
                   {t("panels.filePreview.copyFilePath", "Copy file path")}
                 </DropdownMenuItem>
+                {rawContents !== null && rawContents.trim().length > 0 ? (
+                  <DropdownMenuItem
+                    onSelect={() => toggleSpeech(readAloudKey, rawContents)}
+                  >
+                    <Icon
+                      name={isReadingThis ? "StopSpeech" : "VolumeHigh"}
+                      aria-hidden
+                    />{" "}
+                    {readAloudLabel}
+                  </DropdownMenuItem>
+                ) : null}
                 {rawContents !== null ? (
                   <DropdownMenuItem
                     onSelect={() => {

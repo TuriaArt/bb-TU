@@ -111,6 +111,7 @@ export interface ModelReasoningPickerHandoff {
   sourceProviderId: string;
   active: boolean;
   onStart: () => void;
+  onStartReview?: () => void;
   onExit: () => void;
   onSelect: (selection: ModelReasoningPickerHandoffSelection) => void;
 }
@@ -724,6 +725,10 @@ export function ModelReasoningPicker({
     handoff?.onStart();
     handleHandoffProviderSelect(selectedProviderId);
   }, [handoff, handleHandoffProviderSelect, selectedProviderId]);
+  const startReviewHandoffMode = useCallback(() => {
+    handoff?.onStartReview?.();
+    handleHandoffProviderSelect(selectedProviderId);
+  }, [handoff, handleHandoffProviderSelect, selectedProviderId]);
   const exitHandoffMode = useCallback(() => {
     setHandoffMode(false);
     setHandoffReasoningLevel(null);
@@ -1296,6 +1301,13 @@ export function ModelReasoningPicker({
           onStartHandoff={
             handoff !== undefined && !handoffMode && providerOptions.length > 0
               ? startHandoffMode
+              : null
+          }
+          onStartReview={
+            handoff?.onStartReview !== undefined &&
+            !handoffMode &&
+            providerOptions.length > 0
+              ? startReviewHandoffMode
               : null
           }
         />

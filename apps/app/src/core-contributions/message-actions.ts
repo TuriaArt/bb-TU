@@ -1,5 +1,4 @@
-import reading from "./read-aloud";
-const { toggleReading, useReading } = reading;
+import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import {
   experimental_MESSAGE_ACTION_GROUPS as GROUPS,
@@ -86,6 +85,29 @@ function useForkable({ threadId }: ExperimentalMessageActionDataInput) {
   );
 }
 
+const GG_READ_ALOUD_EVENT = "gg:read-aloud";
+const GG_READ_ALOUD_STATE_EVENT = "gg:read-aloud-state";
+const GG_SEND_TO_REVIEW_EVENT = "gg:send-to-review";
+
+function subscribeReadAloud(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(GG_READ_ALOUD_STATE_EVENT, callback);
+  return () => window.removeEventListener(GG_READ_ALOUD_STATE_EVENT, callback);
+}
+
+function getReadAloudKeySnapshot(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  return document.documentElement.dataset.ggReadAloudKey || undefined;
+}
+
+function useReadAloudKey(): string | undefined {
+  return useSyncExternalStore(
+    subscribeReadAloud,
+    getReadAloudKeySnapshot,
+    () => undefined,
+  );
+}
+
 const forksInFlight = new Set<string>();
 
 export default definePluginApp((app) => {
@@ -140,8 +162,8 @@ export default definePluginApp((app) => {
     icon: "VolumeHigh",
     experimental_group: GROUPS.copy,
     experimental_order: 25,
-    experimental_useData: useReading,
-    experimental_item: ({ message, data, sdk }) => {
+    experimental_useData: useReadAloudKey,
+    experimental_item: ({ message, data }) => {
       if (
         message.role !== "assistant" ||
         !message.experimental_settled ||
@@ -153,59 +175,41 @@ export default definePluginApp((app) => {
         label: data === key ? "Остановить озвучку" : "Озвучить",
         icon: data === key ? "StopSpeech" : "VolumeHigh",
         run: () => {
-          let prepared = false;
-          void toggleReading(
-            key,
-            message.text,
-            async (text, signal) => {
-              if (!prepared) {
-                let state = await sdk.system.speechSetup(true, signal, true);
-                const owner = state.owner;
-                if (owner && !signal.aborted) {
-                  let checking = false;
-                  const timer = setInterval(async () => {
-                    if (checking) return;
-                    checking = true;
-                    try {
-                      const status = await sdk.system.speechSetup(
-                        false,
-                        signal,
-                      );
-                      if (!signal.aborted && status.owner !== owner)
-                        reading.stop();
-                    } catch {
-                      if (!signal.aborted) reading.stop();
-                    } finally {
-                      checking = false;
-                    }
-                  }, 750);
-                  signal.addEventListener("abort", () => clearInterval(timer), {
-                    once: true,
-                  });
-                }
-                const id = "speech:" + key;
-                const dismiss = () => {
-                  toast.dismiss(id);
-                };
-                signal.addEventListener("abort", dismiss, { once: true });
-                try {
-                  while (state.busy) {
-                    toast.loading(state.stage, { id });
-                    await new Promise((resolve) => setTimeout(resolve, 1000));
-                    signal.throwIfAborted();
-                    state = await sdk.system.speechSetup(false, signal);
-                  }
-                  if (!state.ready) throw new Error(state.stage);
-                  prepared = true;
-                } finally {
-                  signal.removeEventListener("abort", dismiss);
-                  if (!signal.aborted) dismiss();
-                }
-              }
-              return sdk.system.synthesizeSpeech({ text, signal });
-            },
-            message.id,
+          window.dispatchEvent(
+            new CustomEvent(GG_READ_ALOUD_EVENT, {
+              detail: { key, text: message.text, rowId: message.id },
+            }),
           );
+        },
+      };
+    },
+  });
+  app.slots.messageAction({
+    id: "sendToReview",
+    title: "На ревью",
+    icon: "Search",
+    experimental_group: GROUPS.copy,
+    experimental_order: 27,
+    experimental_item: ({ message, composer }) => {
+      if (
+        message.role !== "assistant" ||
+        !message.experimental_settled ||
+        !message.text.trim()
+      )
+        return null;
+      return {
+        label: "На ревью",
+        icon: "Search",
+        run: () => {
+          window.dispatchEvent(
+            new CustomEvent(GG_SEND_TO_REVIEW_EVENT, {
+              detail: {
+                threadId: message.threadId,
+                messageSeq: message.experimental_messageSeq,
+              },
+            }),
+          );
+          composer?.focus();
         },
       };
     },

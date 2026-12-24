@@ -57,7 +57,7 @@ export function SplitPaneMiniMap({
 
   return (
     <ActivityMotion
-      motion="shine"
+      motion="pulse"
       active={isWorking}
       className="pointer-events-none inline-flex shrink-0"
     >
@@ -67,9 +67,8 @@ export function SplitPaneMiniMap({
         viewBox={`0 0 ${GLYPH_SIZE} ${GLYPH_SIZE}`}
         className={cn(
           "pointer-events-none !size-3.5 shrink-0",
-          !representsFocusedPane && "opacity-60",
+          !representsFocusedPane && "opacity-55",
         )}
-        shapeRendering="crispEdges"
         role="img"
         aria-label={label}
       >
@@ -82,6 +81,8 @@ export function SplitPaneMiniMap({
               y={geometry.y}
               width={geometry.width}
               height={geometry.height}
+              rx={2}
+              ry={2}
               strokeWidth={geometry.strokeWidth}
               className={cn(
                 slot.isMe

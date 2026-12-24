@@ -1042,6 +1042,37 @@ function DocumentAction({
   );
 }
 
+const GG_READ_ALOUD_EVENT = "gg:read-aloud";
+const GG_READ_ALOUD_STATE_EVENT = "gg:read-aloud-state";
+
+function subscribeReadAloud(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(GG_READ_ALOUD_STATE_EVENT, callback);
+  return () => window.removeEventListener(GG_READ_ALOUD_STATE_EVENT, callback);
+}
+
+function getReadAloudKeySnapshot(): string | null {
+  if (typeof document === "undefined") return null;
+  return document.documentElement.dataset.ggReadAloudKey ?? null;
+}
+
+function useReadAloudKey(): string | null {
+  return useSyncExternalStore(
+    subscribeReadAloud,
+    getReadAloudKeySnapshot,
+    () => null,
+  );
+}
+
+function dispatchReadAloud(key: string, text: string): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(GG_READ_ALOUD_EVENT, {
+      detail: { key, text },
+    }),
+  );
+}
+
 function InlineDocument({
   document,
   openInTab,
@@ -1090,6 +1121,10 @@ function InlineDocument({
       toast.error("Could not copy the document");
     }
   };
+  const activeReadAloudKey = useReadAloudKey();
+  const readAloudKey = `doc:${document.vaultId}:${document.path}`;
+  const isReadingThis = activeReadAloudKey === readAloudKey;
+  const readableDraft = state.loaded ? state.draft.trim() : "";
   const ask = async () => {
     setAsking(true);
     setAskError(null);
@@ -1190,6 +1225,12 @@ function InlineDocument({
               icon="MessageSquare"
               disabled={!state.loaded || state.busy || asking}
               onClick={() => void ask()}
+            />
+            <DocumentAction
+              label={isReadingThis ? "Остановить озвучку" : "Озвучить документ"}
+              icon={isReadingThis ? "StopSpeech" : "VolumeHigh"}
+              disabled={!state.loaded || readableDraft.length === 0}
+              onClick={() => dispatchReadAloud(readAloudKey, readableDraft)}
             />
             <DocumentAction
               label="Copy"
@@ -1757,9 +1798,22 @@ function DocsFileOpener({
     },
   });
   const revealLabels = getDocsRevealLabels(experimental_fileManagerLabel);
+  const sourceScope =
+    openerSource.environmentId ??
+    openerSource.projectId ??
+    openerSource.threadId ??
+    "local";
+  const readAloudKey = `doc:${openerSource.kind}:${sourceScope}:${filePath}`;
+  const activeReadAloudKey = useReadAloudKey();
+  const isReadingThis = activeReadAloudKey === readAloudKey;
+  const readableContent = (
+    state.loaded ? state.draft : (snapshot?.content ?? "")
+  ).trim();
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {liveFileTarget !== null || experimental_revealInFileManager !== undefined ? (
+      {liveFileTarget !== null ||
+      experimental_revealInFileManager !== undefined ||
+      readableContent.length > 0 ? (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs">
           {liveFileTarget !== null ? (
             <FileLink className="min-w-0 flex-1 truncate" target={liveFileTarget}>
@@ -1770,6 +1824,39 @@ function DocsFileOpener({
               {filePath}
             </span>
           )}
+          {readableContent.length > 0 ? (
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={cn(
+                      "h-6 shrink-0 gap-1 rounded-md border border-border/70 bg-background/60 px-1.5 text-xs font-medium text-foreground/90 hover:bg-state-hover hover:text-foreground",
+                      isReadingThis && "border-primary/50 text-primary",
+                    )}
+                    aria-label={
+                      isReadingThis ? "Остановить озвучку" : "Озвучить документ"
+                    }
+                    onClick={() =>
+                      dispatchReadAloud(readAloudKey, readableContent)
+                    }
+                  >
+                    <Icon
+                      name={isReadingThis ? "StopSpeech" : "VolumeHigh"}
+                      className="size-3.5 shrink-0"
+                      aria-hidden
+                    />
+                    <span>{isReadingThis ? "Стоп" : "Озвучить"}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {isReadingThis ? "Остановить озвучку" : "Озвучить документ"}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : null}
           {experimental_revealInFileManager !== undefined ? (
             <TooltipProvider delayDuration={300}>
               <Tooltip>

@@ -856,6 +856,20 @@ function FollowUpPromptBoxWithComposer({
             {isCompactViewport ? compactEnvironmentSummary : environmentSummary}
           </div>
           <div className="flex shrink-0 items-center gap-2 max-md:gap-0">
+            {execution.handoff?.onStartReview && !execution.handoff.active ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs font-medium text-subtle-foreground hover:bg-state-hover hover:text-foreground"
+                disabled={executionControlsDisabled}
+                onClick={execution.handoff.onStartReview}
+                aria-label="Отправить на ревью в новый тред"
+              >
+                <Icon name="Search" className="size-3 shrink-0" aria-hidden />
+                <span className="hidden sm:inline">На ревью</span>
+              </Button>
+            ) : null}
             {sessionOptionsControl}
             {permissionControl}
             {contextWindowUsage ? (

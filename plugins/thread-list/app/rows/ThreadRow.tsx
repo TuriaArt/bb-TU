@@ -760,7 +760,7 @@ function ThreadRowComponent({
                   "absolute inset-0 flex items-center justify-center",
                 )}
               >
-                {miniMap ? (
+                {miniMap && !trailingStatus.isWorking ? (
                   <span
                     data-sidebar-thread-trailing-indicator=""
                     className={cn(
@@ -771,7 +771,7 @@ function ThreadRowComponent({
                     <SplitPaneMiniMap
                       slots={miniMap}
                       label={splitIndicatorLabel}
-                      isWorking={trailingStatus.isWorking}
+                      isWorking={false}
                     />
                   </span>
                 ) : (

@@ -27,6 +27,10 @@
     "lint": "oxlint --ignore-pattern node_modules --ignore-pattern dist .",
     "prepare:bundled": "bb-plugin-build prepare-bundled"
   },
+  "dependencies": {
+    "unpdf": "^1.4.0",
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
     "@bb/plugin-build": "workspace:*",
     "@bb/shared-ui": "workspace:*",
