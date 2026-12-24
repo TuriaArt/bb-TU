@@ -396,6 +396,27 @@ async function afterPack(context) {
   });
   const { smokePackagedNpm } = await import("./smoke-packaged-npm.mjs");
   await smokePackagedNpm(appBinary);
+  if (platform === "darwin" && !process.env.CSC_LINK) {
+    const appBundlePath = path.join(context.appOutDir, `${productName}.app`);
+    const entitlementsPath = path.join(
+      desktopPackageRoot,
+      "build",
+      "entitlements.mac.plist",
+    );
+    execFileSync(
+      "codesign",
+      [
+        "--force",
+        "--deep",
+        "--sign",
+        "-",
+        "--entitlements",
+        entitlementsPath,
+        appBundlePath,
+      ],
+      { stdio: "inherit" },
+    );
+  }
 }
 
 function parseStandaloneArguments(argv) {

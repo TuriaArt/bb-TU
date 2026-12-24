@@ -1214,6 +1214,8 @@
 [data-bento-hide-sidebar="true"] [data-sidebar="wrapper"] {
   --bb-window-frame-lip: 0px;
   --bb-window-frame-leading-lip: 0px;
+  --bb-frame-card-radius: 0px;
+  --bb-bento-compass-height: var(--bb-window-title-bar-height, 40px);
   background-color: var(--background);
 }
 
@@ -1224,9 +1226,34 @@
   box-shadow: none !important;
 }
 
+[data-bento-frame="true"] [data-sidebar="inset"]::after,
+[data-bento-hide-sidebar="true"] [data-sidebar="inset"]::after {
+  display: none !important;
+}
+
 [data-bento-frame="true"] [data-sidebar="inset-edge"],
 [data-bento-hide-sidebar="true"] [data-sidebar="inset-edge"] {
   display: none !important;
+}
+
+/* Seamless flush sidebar-to-compass chrome in Bento mode */
+[data-bento-frame="true"] [data-sidebar="panel"] {
+  background-color: var(--sidebar);
+  border-right: 1px solid var(--bb-bento-divider, var(--border));
+}
+
+[data-bento-frame="true"] [data-sidebar="sidebar"] {
+  margin-top: -1px;
+  border-top: 1px solid var(--bb-bento-divider, var(--border));
+}
+
+[data-bento-frame="true"] [data-sidebar="collapsible-body"] {
+  border-radius: 0 !important;
+  clip-path: none !important;
+  border-top: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 0 !important;
+  border-left: 1px solid color-mix(in oklab, var(--bb-bento-divider, var(--border)) 65%, transparent) !important;
 }
 
 [data-bento-frame="true"] [data-sidebar="gap"],
