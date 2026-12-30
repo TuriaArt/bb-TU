@@ -237,7 +237,6 @@ export function createWhisperApiRegistration(
       }
       return {
         ready: true,
-        message: `${cfg.provider === "groq" ? "Groq" : cfg.provider === "openai" ? "OpenAI" : "Custom"} · ${cfg.model}`,
       };
     },
     transcribe: async (file, options) => {
@@ -269,7 +268,12 @@ export function createWhisperApiRegistration(
         form.append("prompt", promptHint);
       }
 
-      const response = await fetch(cfg.baseUrl, {
+      const trimmedBase = cfg.baseUrl.replace(/\/+$/, "");
+      const endpointUrl = trimmedBase.endsWith("/v1")
+        ? `${trimmedBase}/audio/transcriptions`
+        : cfg.baseUrl;
+
+      const response = await fetch(endpointUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${cfg.apiKey}`,
