@@ -1036,6 +1036,18 @@ export function buildPendingSteerMessagesFromEvents(
     }
     explicitRejectionNeedsCompanionError = false;
   }
+  let lastTurnBoundarySeq = -1;
+  for (const { event, meta } of orderedEvents) {
+    if (
+      event.type === "turn/completed" ||
+      event.type === "system/thread/interrupted"
+    ) {
+      if (meta.seq > lastTurnBoundarySeq) {
+        lastTurnBoundarySeq = meta.seq;
+      }
+    }
+  }
+
   const pendingSteerMessages: EventProjectionUserMessage[] = [];
 
   for (const { event, meta } of orderedEvents) {
@@ -1085,6 +1097,9 @@ export function buildPendingSteerMessagesFromEvents(
           options,
         }),
       );
+      continue;
+    }
+    if (meta.seq <= lastTurnBoundarySeq) {
       continue;
     }
     const pendingSteers = parsePendingSteersFromClientRequest({
